@@ -35,7 +35,7 @@ class SolWhaleV160UnitTest {
             assertFalse(it, src(it).contains("glyphColor = ToolsPalette.White"))
         }
         assertEquals(
-            listOf(ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Blue, ToolsPalette.Teal, ToolsPalette.Amber, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Teal, ToolsPalette.Violet),
+            listOf(ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Blue, ToolsPalette.Teal, ToolsPalette.Amber, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Violet, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Blue, ToolsPalette.Teal, ToolsPalette.Violet),
             securitySuiteRows.map { it.tileColor },
         )
     }
@@ -115,7 +115,7 @@ class SolWhaleV160UnitTest {
         val code = Regex("versionCode\\s*=\\s*(\\d+)").find(gradle)!!.groupValues[1].toInt()
         assertTrue(code >= 14)
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
-        assertTrue(src("SolWhaleApp.kt").contains("APP_VERSION_LABEL = \"v1.8."))
+        assertTrue(src("SolWhaleApp.kt").contains("APP_VERSION_LABEL = \"v1.9."))
         val manifest = File("src/main/AndroidManifest.xml").readText()
         assertFalse(manifest.contains("android.permission.CAMERA"))
         assertFalse(manifest.contains("android.permission.READ_SMS"))

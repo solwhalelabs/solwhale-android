@@ -19,8 +19,8 @@ class SolWhaleV11UnitTest {
 
     @Test
     fun directory_hasAllEighteenToolsWithAntiHackingSubtitles() {
-        assertEquals(34, ToolDirectory.entries.size)
-        assertEquals(34, ToolDirectory.entries.map { it.id }.toSet().size)
+        assertEquals(39, ToolDirectory.entries.size)
+        assertEquals(39, ToolDirectory.entries.map { it.id }.toSet().size)
         ToolDirectory.entries.forEach {
             assertTrue(it.title.isNotBlank())
             assertTrue(it.subtitle.isNotBlank())
@@ -68,16 +68,16 @@ class SolWhaleV11UnitTest {
 
     @Test
     fun search_blankReturnsAllAndUnknownReturnsEmpty() {
-        assertEquals(34, ToolDirectory.search("").size)
-        assertEquals(34, ToolDirectory.search("   ").size)
+        assertEquals(39, ToolDirectory.search("").size)
+        assertEquals(39, ToolDirectory.search("   ").size)
         assertTrue(ToolDirectory.search("zzqxv").isEmpty())
     }
 
     @Test
     fun categoryFiltering_returnsOnlyToolsInThatCategory() {
-        assertEquals(34, ToolDirectory.inCategory(ToolCategory.ALL).size)
+        assertEquals(39, ToolDirectory.inCategory(ToolCategory.ALL).size)
         val crypto = ToolDirectory.inCategory(ToolCategory.CRYPTO).map { it.id }
-        assertEquals(listOf("wallet-drainer-check", "totp-auth"), crypto)
+        assertEquals(listOf("wallet-drainer-check", "totp-auth", "drainer-sim"), crypto)
         val apps = ToolDirectory.inCategory(ToolCategory.APPS).map { it.id }
         assertEquals(setOf("nullspy", "passgen", "wifi-radar", "scam-scanner", "qr-detonator", "exif-stripper", "password-leak-check", "device-health-check", "room-sweep", "wiretap-check"), apps.toSet())
         val personal = ToolDirectory.inCategory(ToolCategory.PERSONAL).map { it.id }
@@ -88,7 +88,7 @@ class SolWhaleV11UnitTest {
         ToolCategory.entries.filter { it != ToolCategory.ALL }.forEach { cat ->
             assertTrue("category $cat should not be empty", ToolDirectory.inCategory(cat).isNotEmpty())
         }
-        assertEquals(listOf("wallet-drainer-check"), ToolDirectory.search("wallet", ToolCategory.CRYPTO).map { it.id })
+        assertEquals(listOf("wallet-drainer-check", "drainer-sim"), ToolDirectory.search("wallet", ToolCategory.CRYPTO).map { it.id })
         assertTrue(ToolDirectory.search("wallet", ToolCategory.APPS).isEmpty())
     }
 

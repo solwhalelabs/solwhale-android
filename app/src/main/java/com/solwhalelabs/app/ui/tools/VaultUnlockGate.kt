@@ -42,6 +42,8 @@ import androidx.fragment.app.FragmentActivity
 import com.solwhalelabs.app.ui.SolWhaleColors
 import com.solwhalelabs.app.vault.PinHasher
 import com.solwhalelabs.app.vault.VaultLockManager
+import com.solwhalelabs.app.tools.intruder.IntruderAttemptType
+import com.solwhalelabs.app.tools.intruder.IntruderLogStore
 import com.solwhalelabs.app.vault.VaultUnlockMode
 
 @Composable
@@ -167,9 +169,13 @@ fun VaultUnlockGate(
                 } else {
                     val mode = lockManager.unlockWithPin(pinInput)
                     if (mode != null) {
+                        if (mode == VaultUnlockMode.DECOY) {
+                            runCatching { IntruderLogStore(context).record(IntruderAttemptType.DECOY_OPEN, "Duress PIN entered") }
+                        }
                         onUnlockedMode?.invoke(mode)
                         onUnlocked()
                     } else {
+                        runCatching { IntruderLogStore(context).record(IntruderAttemptType.WRONG_PIN, "Incorrect 6-digit PIN attempt") }
                         errorMsg = "Incorrect PIN"
                     }
                 }

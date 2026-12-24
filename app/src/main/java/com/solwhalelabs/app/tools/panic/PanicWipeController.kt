@@ -10,7 +10,10 @@ import android.provider.Settings
 import com.solwhalelabs.app.auth.AuthSessionStore
 import com.solwhalelabs.app.data.LocalHistoryStore
 import com.solwhalelabs.app.tools.brokers.DataBrokerChecklistStore
+import com.solwhalelabs.app.tools.burner.BurnerAliasStore
 import com.solwhalelabs.app.tools.canary.CanaryTrapStore
+import com.solwhalelabs.app.tools.disguise.DisguiseModeManager
+import com.solwhalelabs.app.tools.intruder.IntruderLogStore
 import com.solwhalelabs.app.tools.eviltwin.EvilTwinBaselineStore
 import com.solwhalelabs.app.tools.leakwatch.LeakWatchStore
 import com.solwhalelabs.app.tools.passgen.PasswordVaultStore
@@ -37,6 +40,9 @@ object PanicWipeController {
         runCatching { TotpVaultStore(appCtx).wipeAll(); wiped.add("2FA Authenticator") }
         runCatching { LeakWatchStore(appCtx).wipeAll(); wiped.add("Leak Watch") }
         runCatching { CanaryTrapStore(appCtx).wipeAll(); wiped.add("Canary Traps") }
+        runCatching { BurnerAliasStore(appCtx).wipeAll(); wiped.add("Burner Email Aliases") }
+        runCatching { IntruderLogStore(appCtx).wipeAll(); wiped.add("Intruder Log") }
+        runCatching { DisguiseModeManager.restoreDefault(appCtx); wiped.add("Disguise Mode") }
         runCatching { EvilTwinBaselineStore(appCtx).clear(); wiped.add("Wi-Fi Baselines") }
         runCatching { VaultLockManager(appCtx).wipePin(); wiped.add("Vault & Duress PINs") }
         runCatching { LocalHistoryStore(appCtx).clearRecent(); wiped.add("Recent Scans") }

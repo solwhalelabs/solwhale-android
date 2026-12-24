@@ -26,6 +26,8 @@ class SolWhaleV152UnitTest {
                 "Stalker Tracker Sweep" to "Shield",
                 "Evil-Twin Wi-Fi Trap" to "Command",
                 "Mic & Camera Tripwire" to "Shield",
+                "USB Juice-Jacking Guard" to "Shield",
+                "Fake-Vault Intruder Log" to "Command",
                 "PassGen Vault" to "Core",
                 "2FA Authenticator" to "Core",
                 "App Permission Spy" to "Core",
@@ -33,11 +35,14 @@ class SolWhaleV152UnitTest {
                 "Photo Cleaner" to "Core",
                 "Hacker's-Eye Dossier" to "Command",
                 "Canary Trap Link" to "Command",
+                "Disguise Mode" to "Command",
+                "Burner Email Aliases" to "Shield",
+                "Wallet Drainer Simulator" to "Command",
             ),
             securitySuiteRows.associate { it.title to it.tierBadge },
         )
-        assertEquals(10, protectionRows.size)
-        assertEquals(7, utilityRows.size)
+        assertEquals(12, protectionRows.size)
+        assertEquals(10, utilityRows.size)
         assertEquals(1, securitySuiteRows.count { it.showsLiveStatus })
         assertEquals("Shield", securitySuiteRows.first { it.showsLiveStatus }.tierBadge)
     }

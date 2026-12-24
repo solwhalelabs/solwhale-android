@@ -25,6 +25,11 @@ enum class NativeToolKind(val id: String, val title: String) {
     HACKERS_EYE("hackers-eye", "Hacker's-Eye Dossier"),
     CANARY_TRAP("canary-trap", "Canary Trap Link"),
     MIC_CAM_TRIPWIRE("mic-cam-tripwire", "Mic & Camera Tripwire"),
+    DISGUISE_MODE("disguise-mode", "Disguise Mode"),
+    BURNER_ALIASES("burner-aliases", "Burner Email Aliases"),
+    USB_GUARD("usb-guard", "USB Juice-Jacking Guard"),
+    INTRUDER_LOG("intruder-log", "Fake-Vault Intruder Log"),
+    DRAINER_SIM("drainer-sim", "Wallet Drainer Simulator"),
 }
 
 /** Where a directory entry takes the user. */
@@ -415,6 +420,46 @@ object ToolDirectory {
             categories = setOf(ToolCategory.PERSONAL),
             keywords = listOf("mic", "microphone", "camera", "tripwire", "sensor", "privacy"),
             target = ToolTarget.NativeTool(NativeToolKind.MIC_CAM_TRIPWIRE),
+        ),
+        ToolEntry(
+            id = "disguise-mode",
+            title = "Disguise Mode",
+            subtitle = "Switch launcher icon to Calculator or Notes",
+            categories = setOf(ToolCategory.PERSONAL),
+            keywords = listOf("disguise", "icon", "calculator", "notes", "stealth", "launcher"),
+            target = ToolTarget.NativeTool(NativeToolKind.DISGUISE_MODE),
+        ),
+        ToolEntry(
+            id = "burner-aliases",
+            title = "Burner Email Aliases",
+            subtitle = "Tag sign-up emails & track who leaked them",
+            categories = setOf(ToolCategory.PERSONAL),
+            keywords = listOf("burner", "alias", "email", "plus", "spam", "leak"),
+            target = ToolTarget.NativeTool(NativeToolKind.BURNER_ALIASES),
+        ),
+        ToolEntry(
+            id = "usb-guard",
+            title = "USB Juice-Jacking Guard",
+            subtitle = "Spot USB chargers asking for data transfer",
+            categories = setOf(ToolCategory.PERSONAL),
+            keywords = listOf("usb", "juice", "charger", "mtp", "adb", "cable", "data"),
+            target = ToolTarget.NativeTool(NativeToolKind.USB_GUARD),
+        ),
+        ToolEntry(
+            id = "intruder-log",
+            title = "Fake-Vault Intruder Log",
+            subtitle = "Encrypted log of wrong PINs & decoy opens",
+            categories = setOf(ToolCategory.PERSONAL),
+            keywords = listOf("intruder", "log", "pin", "duress", "decoy", "vault"),
+            target = ToolTarget.NativeTool(NativeToolKind.INTRUDER_LOG),
+        ),
+        ToolEntry(
+            id = "drainer-sim",
+            title = "Wallet Drainer Simulator",
+            subtitle = "Practice spotting crypto drainer traps offline",
+            categories = setOf(ToolCategory.CRYPTO, ToolCategory.PERSONAL),
+            keywords = listOf("wallet", "drainer", "crypto", "permit2", "approval", "airdrop", "simulator"),
+            target = ToolTarget.NativeTool(NativeToolKind.DRAINER_SIM),
         ),
     )
 

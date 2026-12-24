@@ -93,7 +93,12 @@ import com.solwhalelabs.app.ui.tools.DataBrokerTakedownScreen
 import com.solwhalelabs.app.ui.tools.EvilTwinWifiScreen
 import com.solwhalelabs.app.ui.tools.HackersEyeScreen
 import com.solwhalelabs.app.ui.tools.MicCameraTripwireScreen
+import com.solwhalelabs.app.ui.tools.BurnerAliasScreen
+import com.solwhalelabs.app.ui.tools.DisguiseModeScreen
+import com.solwhalelabs.app.ui.tools.DrainerSimulatorScreen
+import com.solwhalelabs.app.ui.tools.IntruderLogScreen
 import com.solwhalelabs.app.ui.tools.StalkerTrackerScreen
+import com.solwhalelabs.app.ui.tools.UsbGuardScreen
 import com.solwhalelabs.app.ui.tools.LeakWatchToolScreen
 import com.solwhalelabs.app.ui.tools.LinkUnshortenerScreen
 import com.solwhalelabs.app.ui.tools.PanicWipeToolScreen
@@ -111,7 +116,7 @@ import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 import com.solwhalelabs.app.ui.tools.RoomSweepToolScreen
 import com.solwhalelabs.app.ui.tools.WiretapCheckToolScreen
 
-const val APP_VERSION_LABEL = "v1.8.0"
+const val APP_VERSION_LABEL = "v1.9.0"
 
 enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
@@ -585,6 +590,32 @@ private fun SolWhaleAppContent(
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.MIC_CAM_TRIPWIRE -> MicCameraTripwireScreen(
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.DISGUISE_MODE -> DisguiseModeScreen(
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.BURNER_ALIASES -> BurnerAliasScreen(
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
+                    onCopyText = actions.onCopySensitive,
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.USB_GUARD -> UsbGuardScreen(
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.INTRUDER_LOG -> IntruderLogScreen(
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.DRAINER_SIM -> DrainerSimulatorScreen(
                     hasShieldAccess = hasShieldAccess,
                     onRequireShield = { upgradeFeature = it },
                     onClose = { activeNativeTool = null },
