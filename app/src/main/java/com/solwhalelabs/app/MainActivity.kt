@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         history = LocalHistoryStore(this)
-        val canvas = android.graphics.Color.parseColor("#141414")
+        val canvas = android.graphics.Color.parseColor("#0B0C0F")
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(canvas),
             navigationBarStyle = SystemBarStyle.dark(canvas),
@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
             onCopySensitive = ::copySensitive,
             onWipeClipboard = ::wipeClipboard,
             onSetScreenshotBlock = ::setScreenshotBlock,
+            onOpenCustomTab = ::openCustomTab,
         )
         setContent {
             SolWhaleTheme {
@@ -61,6 +62,16 @@ class MainActivity : ComponentActivity() {
         runCatching {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+    }
+
+    private fun openCustomTab(url: String) {
+        val opened = runCatching {
+            androidx.browser.customtabs.CustomTabsIntent.Builder()
+                .setShowTitle(true)
+                .build()
+                .launchUrl(this, Uri.parse(url))
+        }.isSuccess
+        if (!opened) openExternal(url)
     }
 
     private fun openSupportEmail(email: String) {

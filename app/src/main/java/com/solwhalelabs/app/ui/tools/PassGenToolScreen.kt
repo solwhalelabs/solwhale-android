@@ -163,7 +163,7 @@ fun PassGenToolScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                text = "100% offline SecureRandom generator. Secrets are never saved to disk or sent over the network.",
+                text = "100% offline generator. Passwords are never saved to disk or sent over the network.",
                 color = SolWhaleColors.TextMuted,
                 fontSize = 13.sp,
                 lineHeight = 18.sp,

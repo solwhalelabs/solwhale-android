@@ -7,6 +7,9 @@ enum class NativeToolKind(val id: String, val title: String) {
     SCAM_SCANNER("scam-scanner", "Scam Text & Link Scanner"),
     QR_DETONATOR("qr-detonator", "QR & Link Detonator"),
     EXIF_STRIPPER("exif-stripper", "EXIF Photo Stripper"),
+    PASSWORD_LEAK("password-leak-check", "Password Leak Check"),
+    FAKE_EMAIL("fake-email-check", "Fake Email Check"),
+    DEVICE_HEALTH("device-health-check", "Device Health Check"),
 }
 
 /** Where a directory entry takes the user. */
@@ -199,6 +202,39 @@ object ToolDirectory {
                 "dependencies", "typosquat", "tampering", "supply chain", "malicious",
             ),
             target = ToolTarget.NativeCheck(CheckType.PACKAGES),
+        ),
+        ToolEntry(
+            id = "password-leak-check",
+            title = "Password Leak Check",
+            subtitle = "Check if a password was leaked",
+            categories = setOf(ToolCategory.PERSONAL, ToolCategory.APPS),
+            keywords = listOf(
+                "password", "passwords", "leak", "leaked", "password leak", "pwned", "exposed password",
+                "breach", "credentials", "check password",
+            ),
+            target = ToolTarget.NativeTool(NativeToolKind.PASSWORD_LEAK),
+        ),
+        ToolEntry(
+            id = "fake-email-check",
+            title = "Fake Email Check",
+            subtitle = "Spot spoofed senders & fake invoices",
+            categories = setOf(ToolCategory.BUSINESS, ToolCategory.PERSONAL),
+            keywords = listOf(
+                "fake email", "email", "spoof", "spoofed", "sender", "headers", "spf", "dmarc", "dkim",
+                "invoice", "phishing", "impersonation",
+            ),
+            target = ToolTarget.NativeTool(NativeToolKind.FAKE_EMAIL),
+        ),
+        ToolEntry(
+            id = "device-health-check",
+            title = "Device Health Check",
+            subtitle = "Flag risky phone security settings",
+            categories = setOf(ToolCategory.PERSONAL, ToolCategory.APPS),
+            keywords = listOf(
+                "device", "health", "phone", "android", "settings", "screen lock", "developer options",
+                "usb debugging", "adb", "security patch", "patch", "posture",
+            ),
+            target = ToolTarget.NativeTool(NativeToolKind.DEVICE_HEALTH),
         ),
         ToolEntry(
             id = "ddos-bot-lockdown",

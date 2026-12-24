@@ -206,7 +206,7 @@ fun HomeScreen(
                             ShortcutPill("Breach check") {
                                 onOpenTool(ToolDirectory.byId("breach-check")!!)
                             }
-                            ShortcutPill("Apps", onClick = onOpenAppsTab)
+                            ShortcutPill("Tools", onClick = onOpenAppsTab)
                         }
                         if (recent.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(26.dp))
@@ -218,13 +218,6 @@ fun HomeScreen(
                         }
                     }
                     XPill(onClick = onOpenX, modifier = Modifier.align(Alignment.CenterHorizontally))
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = Catalog.FOOTER_TEXT,
-                        color = SolWhaleColors.Placeholder,
-                        fontSize = 12.sp,
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
-                    )
                     Spacer(modifier = Modifier.height(14.dp))
                 }
             } else {

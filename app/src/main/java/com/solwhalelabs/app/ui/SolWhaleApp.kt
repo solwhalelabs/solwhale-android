@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,13 +59,16 @@ import com.solwhalelabs.app.ui.tools.PassGenToolScreen
 import com.solwhalelabs.app.ui.tools.QrDetonatorToolScreen
 import com.solwhalelabs.app.ui.tools.ScamScannerToolScreen
 import com.solwhalelabs.app.ui.tools.WifiRadarToolScreen
+import com.solwhalelabs.app.ui.tools.PasswordLeakToolScreen
+import com.solwhalelabs.app.ui.tools.FakeEmailToolScreen
+import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 
-const val APP_VERSION_LABEL = "SolWhale v1.2.0"
+const val APP_VERSION_LABEL = "SolWhale v1.3.0"
 
 enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
     SCAN("Scan", Glyph.SCAN),
-    APPS("Apps", Glyph.APPS),
+    APPS("Tools", Glyph.APPS),
     ACCOUNT("Account", Glyph.ACCOUNT),
 }
 
@@ -82,6 +87,7 @@ class AppActions(
     val onCopySensitive: (String) -> Unit,
     val onWipeClipboard: (String) -> Unit,
     val onSetScreenshotBlock: (Boolean) -> Unit,
+    val onOpenCustomTab: (String) -> Unit,
 )
 
 @Composable
@@ -177,6 +183,18 @@ fun SolWhaleApp(actions: AppActions) {
                     onShareImage = actions.onShareImage,
                     onClose = { activeNativeTool = null },
                 )
+                NativeToolKind.PASSWORD_LEAK -> PasswordLeakToolScreen(
+                    onSetScreenshotBlock = actions.onSetScreenshotBlock,
+                    onShare = actions.onShare,
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.FAKE_EMAIL -> FakeEmailToolScreen(
+                    onShare = actions.onShare,
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.DEVICE_HEALTH -> DeviceHealthToolScreen(
+                    onClose = { activeNativeTool = null },
+                )
             }
         }
         return
@@ -264,6 +282,8 @@ fun SolWhaleApp(actions: AppActions) {
                     AppTab.APPS -> AppsScreen(
                         isInstalled = actions.isAppInstalled,
                         onOpenApp = ::openTool,
+                        onOpenShadowMap = { actions.onOpenCustomTab(ToolDirectory.SITE + "/shadow-map/") },
+                        onOpenX = { actions.onOpenExternal(ShareText.X_URL) },
                     )
                     AppTab.ACCOUNT -> AccountScreen(
                         onOpenWeb = ::openWeb,
@@ -284,30 +304,39 @@ private fun BottomNavBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(SolWhaleColors.Canvas)
+            .background(SolWhaleColors.NavBar)
             .navigationBarsPadding(),
     ) {
         HorizontalDivider(thickness = 1.dp, color = SolWhaleColors.NavHairline)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             AppTab.entries.forEach { tab ->
                 val selected = tab == activeTab
-                val tint = if (selected) SolWhaleColors.TextPrimary else SolWhaleColors.Placeholder
+                val tint = if (selected) Color.White else SolWhaleColors.NavInactive
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 52.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .heightIn(min = 56.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .clickable { onSelect(tab) }
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    LineIcon(tab.glyph, tint, size = 22.dp, strokeWidth = 1.6.dp)
+                    Box(
+                        modifier = Modifier
+                            .width(56.dp)
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) SolWhaleColors.NavPill else Color.Transparent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LineIcon(tab.glyph, tint, size = 22.dp, strokeWidth = 1.6.dp)
+                    }
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
                         text = tab.label,
@@ -330,151 +359,92 @@ private fun AccountScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .background(SolWhaleColors.Canvas),
     ) {
-        Text(
-            text = "Account",
-            color = SolWhaleColors.TextPrimary,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.4).sp,
-        )
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = SolWhaleColors.SurfaceLow,
-            border = BorderStroke(1.dp, SolWhaleColors.Hairline),
+        ScreenTitle("Account")
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Text(
-                    text = "Sign in to SolWhale",
-                    color = SolWhaleColors.TextPrimary,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Manage your monitored domains, reports, and active Watchdog plans at solwhalelabs.com.",
-                    color = SolWhaleColors.TextMuted,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                Button(
+            Spacer(modifier = Modifier.height(8.dp))
+            SectionLabel("Your account")
+            GroupedContainer {
+                GroupedRow(
+                    icon = SuiteIcon.USER,
+                    accent = SolWhaleColors.AccentBlue,
+                    title = "Sign in",
+                    subtitle = "Access your SolWhale account",
                     onClick = { onOpenWeb("Sign in", Catalog.LOGIN_URL) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SolWhaleColors.ButtonPrimaryBg,
-                        contentColor = SolWhaleColors.ButtonPrimaryFg,
-                    ),
-                ) {
-                    Text("Sign in", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                OutlinedButton(
+                )
+                GroupDivider()
+                GroupedRow(
+                    icon = SuiteIcon.SHIELD_EYE,
+                    accent = SolWhaleColors.AccentEmerald,
+                    title = "Account portal",
+                    subtitle = "Domains, reports, and plans",
                     onClick = { onOpenWeb("Account", Catalog.ACCOUNT_URL) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, SolWhaleColors.HairlineStrong),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = SolWhaleColors.TextPrimary),
-                ) {
-                    Text("Open account portal", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                }
+                )
             }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = SolWhaleColors.SurfaceLow,
-            border = BorderStroke(1.dp, SolWhaleColors.Hairline),
-        ) {
-            Column {
-                AccountLinkRow(
+            Spacer(modifier = Modifier.height(16.dp))
+            SectionLabel("Plans & community")
+            GroupedContainer {
+                GroupedRow(
+                    icon = SuiteIcon.DOC,
+                    accent = SolWhaleColors.AccentAmber,
                     title = "Plans & Lockdowns",
-                    subtitle = "solwhalelabs.com/services/",
+                    subtitle = "Monitoring plans and lockdowns",
                     onClick = { onOpenWeb("Plans & Lockdowns", Catalog.SERVICES_URL) },
                 )
-                HorizontalDivider(thickness = 1.dp, color = SolWhaleColors.Hairline)
-                AccountLinkRow(
+                GroupDivider()
+                GroupedRow(
+                    icon = SuiteIcon.X_MARK,
+                    accent = Color.White,
+                    tileColor = Color(0xFF1F2437),
                     title = "@solwhalelabs on X",
-                    subtitle = "x.com/solwhalelabs",
+                    subtitle = "Security drops & updates",
                     onClick = { onOpenExternal(ShareText.X_URL) },
                 )
-                HorizontalDivider(thickness = 1.dp, color = SolWhaleColors.Hairline)
-                AccountLinkRow(
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            SectionLabel("Help & legal")
+            GroupedContainer {
+                GroupedRow(
+                    icon = SuiteIcon.DOC,
+                    accent = SolWhaleColors.AccentViolet,
                     title = "Terms",
                     subtitle = "solwhalelabs.com/terms/",
                     onClick = { onOpenWeb("Terms", Catalog.TERMS_URL) },
                 )
-                HorizontalDivider(thickness = 1.dp, color = SolWhaleColors.Hairline)
-                AccountLinkRow(
+                GroupDivider()
+                GroupedRow(
+                    icon = SuiteIcon.LEAK,
+                    accent = SolWhaleColors.AccentTeal,
                     title = "Privacy Policy",
                     subtitle = "solwhalelabs.com/privacy/",
                     onClick = { onOpenWeb("Privacy Policy", Catalog.PRIVACY_URL) },
                 )
-                HorizontalDivider(thickness = 1.dp, color = SolWhaleColors.Hairline)
-                AccountLinkRow(
+                GroupDivider()
+                GroupedRow(
+                    icon = SuiteIcon.LIFEBUOY,
+                    accent = SolWhaleColors.AccentCoral,
                     title = "Support",
                     subtitle = Catalog.SUPPORT_EMAIL,
                     onClick = { onOpenEmail(Catalog.SUPPORT_EMAIL) },
                 )
-                HorizontalDivider(thickness = 1.dp, color = SolWhaleColors.Hairline)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Version", color = SolWhaleColors.TextSecondary, fontSize = 14.sp)
-                    Text(APP_VERSION_LABEL, color = SolWhaleColors.TextMuted, fontSize = 14.sp)
-                }
+                GroupDivider()
+                GroupedRow(
+                    icon = SuiteIcon.PHONE,
+                    accent = SolWhaleColors.TextMuted,
+                    title = "Version",
+                    subtitle = "",
+                    trailing = APP_VERSION_LABEL,
+                    showChevron = false,
+                    onClick = {},
+                )
             }
+            Spacer(modifier = Modifier.height(24.dp))
         }
-
-        Spacer(modifier = Modifier.height(28.dp))
-        Text(
-            text = Catalog.FOOTER_TEXT,
-            color = SolWhaleColors.Placeholder,
-            fontSize = 12.sp,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-    }
-}
-
-@Composable
-private fun AccountLinkRow(
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, color = SolWhaleColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(text = subtitle, color = SolWhaleColors.TextMuted, fontSize = 12.sp)
-        }
-        LineIcon(Glyph.ARROW_RIGHT, SolWhaleColors.TextMuted, size = 16.dp)
     }
 }

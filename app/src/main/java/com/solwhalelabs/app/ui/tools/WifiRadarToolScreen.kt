@@ -113,7 +113,7 @@ fun WifiRadarToolScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                text = "On-device RFC1918 local network scanner, SSDP discovery, OUI vendor lookup & Wi-Fi defence check. Zero location permissions.",
+                text = "On-device scan of devices on your Wi-Fi, router exposure and Wi-Fi defence check. Zero location permissions.",
                 color = SolWhaleColors.TextMuted,
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
@@ -249,7 +249,7 @@ fun WifiRadarToolScreen(
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                text = "Checks common exposed router and camera ports (Telnet, FTP, SMB, RTSP, HTTP admin) on an RFC1918 local IP you own.",
+                                text = "Checks common exposed router and camera ports (Telnet, FTP, SMB, RTSP, HTTP admin) on a local network IP you own.",
                                 color = SolWhaleColors.TextMuted,
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp,
@@ -280,7 +280,7 @@ fun WifiRadarToolScreen(
                                 onClick = {
                                     val ip = portTargetIp.trim()
                                     if (!LanValidator.isRfc1918LanIp(ip)) {
-                                        portError = "Enter an RFC1918 local IPv4 address (10.x, 172.16-31.x, or 192.168.x)."
+                                        portError = "Enter a local network IPv4 address (10.x, 172.16-31.x, or 192.168.x)."
                                         return@ToolPillButton
                                     }
                                     portError = null

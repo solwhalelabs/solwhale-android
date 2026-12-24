@@ -148,27 +148,9 @@ internal fun ScanScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "SolWhale",
-                color = SolWhaleColors.TextPrimary,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.5).sp,
-            )
-            Text(
-                text = "Anti-Hacking Suite",
-                color = SolWhaleColors.TextMuted,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        }
+        ScreenTitle("Scan")
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
         // Pill shortcuts for all 7 anti-hacking checks
         Row(
@@ -181,12 +163,12 @@ internal fun ScanScreen(
                 val active = check == selectedCheck
                 Box(
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 38.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (active) SolWhaleColors.ButtonPrimaryBg else SolWhaleColors.SurfaceLow)
+                        .background(if (active) SolWhaleColors.SoftLight else SolWhaleColors.GroupSurface)
                         .border(
                             width = 1.dp,
-                            color = if (active) SolWhaleColors.ButtonPrimaryBg else SolWhaleColors.HairlineStrong,
+                            color = if (active) SolWhaleColors.SoftLight else SolWhaleColors.GroupBorder,
                             shape = RoundedCornerShape(999.dp),
                         )
                         .clickable {
@@ -213,11 +195,11 @@ internal fun ScanScreen(
         // Scanner Card
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = SolWhaleColors.SurfaceLow,
-            border = BorderStroke(1.dp, SolWhaleColors.Hairline),
+            shape = RoundedCornerShape(20.dp),
+            color = SolWhaleColors.GroupSurface,
+            border = BorderStroke(1.dp, SolWhaleColors.GroupBorder),
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(modifier = Modifier.padding(18.dp)) {
                 Text(
                     text = selectedCheck.title,
                     color = SolWhaleColors.TextPrimary,
@@ -291,8 +273,8 @@ internal fun ScanScreen(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = SolWhaleColors.TextPrimary,
                             unfocusedTextColor = SolWhaleColors.TextPrimary,
-                            focusedContainerColor = SolWhaleColors.SurfaceElevated,
-                            unfocusedContainerColor = SolWhaleColors.SurfaceElevated,
+                            focusedContainerColor = SolWhaleColors.InputSurface,
+                            unfocusedContainerColor = SolWhaleColors.InputSurface,
                             focusedBorderColor = SolWhaleColors.TextPrimary,
                             unfocusedBorderColor = SolWhaleColors.HairlineStrong,
                             cursorColor = SolWhaleColors.TextPrimary,
@@ -311,30 +293,31 @@ internal fun ScanScreen(
                     Spacer(modifier = Modifier.height(14.dp))
                 }
 
-                Button(
-                    onClick = { runCheck() },
-                    enabled = !loading,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SolWhaleColors.ButtonPrimaryBg,
-                        contentColor = SolWhaleColors.ButtonPrimaryFg,
-                        disabledContainerColor = SolWhaleColors.HairlineStrong,
-                        disabledContentColor = SolWhaleColors.TextMuted,
-                    ),
-                ) {
-                    if (loading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = SolWhaleColors.ButtonPrimaryFg,
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text("Checking...", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    } else {
-                        Text(selectedCheck.buttonLabel, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Box(
+                        modifier = Modifier
+                            .height(42.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (loading) SolWhaleColors.ActionSlate else SolWhaleColors.SoftLight)
+                            .clickable(enabled = !loading) { runCheck() }
+                            .padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (loading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = SolWhaleColors.TextPrimary,
+                            )
+                        } else {
+                            Text(
+                                text = if (selectedCheck == CheckType.WIFI_ROUTER) "See result" else "Run check",
+                                color = SolWhaleColors.Canvas,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     }
                 }
             }
@@ -359,34 +342,19 @@ internal fun ScanScreen(
         }
 
         if (recent.isNotEmpty() && scanResult == null && !loading) {
-            Spacer(modifier = Modifier.height(20.dp))
-            Text(
-                text = "RECENT CHECKS",
-                color = SolWhaleColors.Placeholder,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.4.sp,
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                recent.forEach { item ->
-                    Box(
-                        modifier = Modifier
-                            .heightIn(min = 40.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(SolWhaleColors.SurfaceLow)
-                            .border(1.dp, SolWhaleColors.Hairline, RoundedCornerShape(999.dp))
-                            .clickable { onOpenRecent(item) }
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(item.target, color = SolWhaleColors.TextSecondary, fontSize = 13.sp, maxLines = 1)
-                    }
+            Spacer(modifier = Modifier.height(24.dp))
+            SectionLabel("Recent checks")
+            GroupedContainer {
+                recent.take(5).forEachIndexed { index, item ->
+                    if (index > 0) GroupDivider()
+                    val check = CheckType.entries.firstOrNull { it.id == item.checkId }
+                    GroupedRow(
+                        icon = SuiteIcon.CLOCK,
+                        accent = SolWhaleColors.AccentBlue,
+                        title = item.target,
+                        subtitle = check?.pillLabel ?: "Check",
+                        onClick = { onOpenRecent(item) },
+                    )
                 }
             }
         }
@@ -416,11 +384,15 @@ internal fun ScanScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
+        Spacer(modifier = Modifier.height(24.dp))
+        SectionLabel("Explore")
+        GroupedContainer {
+            GroupedRow(
+                icon = SuiteIcon.MAP,
+                accent = SolWhaleColors.AccentEmerald,
+                title = "Attack-Surface Shadow Map",
+                subtitle = "Map exposed domains & mail",
+                onClick = {
                     val domain = com.solwhalelabs.app.data.DomainDetector.normaliseDomain(query)
                     val targetUrl = if (domain != null) {
                         "https://solwhalelabs.com/shadow-map/?domain=$domain"
@@ -429,47 +401,10 @@ internal fun ScanScreen(
                     }
                     onOpenUrl(targetUrl)
                 },
-            shape = RoundedCornerShape(14.dp),
-            color = SolWhaleColors.SurfaceLow,
-            border = BorderStroke(1.dp, SolWhaleColors.Hairline),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Attack-Surface Shadow Map",
-                        color = SolWhaleColors.TextPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Map exposed subdomains, DNS & mail posture",
-                        color = SolWhaleColors.TextMuted,
-                        fontSize = 12.sp,
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = "Open →",
-                    color = SolWhaleColors.TextSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+            )
         }
 
-        Spacer(modifier = Modifier.height(28.dp))
-        Text(
-            text = Catalog.FOOTER_TEXT,
-            color = SolWhaleColors.TextMuted,
-            fontSize = 12.sp,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 

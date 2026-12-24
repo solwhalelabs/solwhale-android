@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.SolWhale" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#FF141414</item>
-        <item name="android:statusBarColor">#FF141414</item>
-        <item name="android:navigationBarColor">#FF141414</item>
+        <item name="android:windowBackground">#FF0B0C0F</item>
+        <item name="android:statusBarColor">#FF0B0C0F</item>
+        <item name="android:navigationBarColor">#FF0D0E12</item>
         <item name="android:forceDarkAllowed">false</item>
     </style>
 </resources>

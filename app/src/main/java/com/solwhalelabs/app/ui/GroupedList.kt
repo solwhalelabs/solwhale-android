@@ -1,0 +1,322 @@
+package com.solwhalelabs.app.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+enum class SuiteIcon { SCAM, WIFI, KEY, QR, PHOTO, MAP, LEAK, MAIL, PHONE, SHIELD_EYE, X_MARK, CLOCK, LINK, USER, DOC, LIFEBUOY }
+
+enum class StatusTone { GREEN, SLATE }
+
+@Composable
+fun ScreenTitle(title: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = title,
+            color = SolWhaleColors.TextPrimary,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+@Composable
+fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        color = SolWhaleColors.TextMuted,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
+    )
+}
+
+@Composable
+fun GroupedContainer(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(SolWhaleColors.GroupSurface)
+            .border(1.dp, SolWhaleColors.GroupBorder, RoundedCornerShape(20.dp)),
+    ) {
+        content()
+    }
+}
+
+@Composable
+fun GroupDivider(inset: Dp = 72.dp) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = inset)
+            .height(1.dp)
+            .background(SolWhaleColors.RowDivider),
+    )
+}
+
+@Composable
+fun StatusPill(label: String, tone: StatusTone) {
+    val bg = if (tone == StatusTone.GREEN) SolWhaleColors.PillGreenBg else SolWhaleColors.PillSlateBg
+    val fg = if (tone == StatusTone.GREEN) SolWhaleColors.PillGreenFg else SolWhaleColors.PillSlateFg
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        Text(text = label, color = fg, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
+}
+
+@Composable
+fun Chevron() {
+    Text(text = "\u203A", color = SolWhaleColors.Chevron, fontSize = 22.sp, fontWeight = FontWeight.Normal)
+}
+
+@Composable
+fun IconTile(
+    icon: SuiteIcon,
+    accent: Color,
+    tileColor: Color = SolWhaleColors.IconTile,
+    tileBorder: Color = SolWhaleColors.IconTileBorder,
+    glyphColor: Color = accent,
+) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(tileColor)
+            .border(1.dp, tileBorder, RoundedCornerShape(10.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        SuiteGlyph(icon, glyphColor, 21.dp)
+    }
+}
+
+@Composable
+fun GroupedRow(
+    icon: SuiteIcon,
+    accent: Color,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    pill: String? = null,
+    pillTone: StatusTone = StatusTone.GREEN,
+    trailing: String? = null,
+    showChevron: Boolean = true,
+    tileColor: Color = SolWhaleColors.IconTile,
+    tileBorder: Color = SolWhaleColors.IconTileBorder,
+    glyphColor: Color = accent,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 68.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconTile(icon, accent, tileColor, tileBorder, glyphColor)
+        Spacer(modifier = Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    color = SolWhaleColors.TextPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (pill != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    StatusPill(pill, pillTone)
+                }
+            }
+            if (subtitle.isNotBlank()) {
+                Spacer(modifier = Modifier.size(2.dp))
+                Text(
+                    text = subtitle,
+                    color = SolWhaleColors.TextMuted,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (trailing != null) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(text = trailing, color = SolWhaleColors.TextMuted, fontSize = 13.sp)
+        }
+        if (showChevron) {
+            Spacer(modifier = Modifier.width(10.dp))
+            Chevron()
+        }
+    }
+}
+
+@Composable
+fun SuiteGlyph(icon: SuiteIcon, color: Color, size: Dp) {
+    Canvas(modifier = Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val sw = w * 0.085f
+        val stroke = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        fun p(x: Float, y: Float) = Offset(x * w, y * h)
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(color, p(x1, y1), p(x2, y2), sw, StrokeCap.Round)
+        when (icon) {
+            SuiteIcon.SCAM -> {
+                drawRoundRect(color, p(0.1f, 0.16f), Size(w * 0.8f, h * 0.56f), CornerRadius(w * 0.16f), stroke)
+                line(0.3f, 0.72f, 0.24f, 0.88f)
+                line(0.24f, 0.88f, 0.46f, 0.72f)
+                line(0.5f, 0.3f, 0.5f, 0.46f)
+                drawCircle(color, w * 0.045f, p(0.5f, 0.58f))
+            }
+            SuiteIcon.WIFI -> {
+                drawArc(color, 215f, 110f, false, p(0.08f, 0.22f), Size(w * 0.84f, h * 0.84f), style = stroke)
+                drawArc(color, 215f, 110f, false, p(0.24f, 0.4f), Size(w * 0.52f, h * 0.52f), style = stroke)
+                drawCircle(color, w * 0.07f, p(0.5f, 0.8f))
+            }
+            SuiteIcon.KEY -> {
+                drawCircle(color, w * 0.2f, p(0.34f, 0.5f), style = stroke)
+                line(0.52f, 0.5f, 0.9f, 0.5f)
+                line(0.78f, 0.5f, 0.78f, 0.66f)
+                line(0.9f, 0.5f, 0.9f, 0.64f)
+            }
+            SuiteIcon.QR -> {
+                drawRoundRect(color, p(0.12f, 0.12f), Size(w * 0.28f, h * 0.28f), CornerRadius(w * 0.05f), stroke)
+                drawRoundRect(color, p(0.6f, 0.12f), Size(w * 0.28f, h * 0.28f), CornerRadius(w * 0.05f), stroke)
+                drawRoundRect(color, p(0.12f, 0.6f), Size(w * 0.28f, h * 0.28f), CornerRadius(w * 0.05f), stroke)
+                line(0.6f, 0.6f, 0.72f, 0.6f)
+                line(0.88f, 0.6f, 0.88f, 0.72f)
+                line(0.6f, 0.76f, 0.6f, 0.88f)
+                line(0.74f, 0.88f, 0.88f, 0.88f)
+            }
+            SuiteIcon.PHOTO -> {
+                drawRoundRect(color, p(0.1f, 0.16f), Size(w * 0.8f, h * 0.68f), CornerRadius(w * 0.12f), stroke)
+                drawCircle(color, w * 0.08f, p(0.36f, 0.4f), style = stroke)
+                val path = Path().apply {
+                    moveTo(w * 0.16f, h * 0.76f)
+                    lineTo(w * 0.42f, h * 0.52f)
+                    lineTo(w * 0.58f, h * 0.66f)
+                    lineTo(w * 0.7f, h * 0.56f)
+                    lineTo(w * 0.84f, h * 0.74f)
+                }
+                drawPath(path, color, style = stroke)
+            }
+            SuiteIcon.MAP -> {
+                drawCircle(color, w * 0.1f, p(0.5f, 0.5f), style = stroke)
+                drawCircle(color, w * 0.38f, p(0.5f, 0.5f), style = stroke)
+                drawCircle(color, w * 0.07f, p(0.8f, 0.26f))
+                drawCircle(color, w * 0.06f, p(0.2f, 0.72f))
+            }
+            SuiteIcon.LEAK -> {
+                drawRoundRect(color, p(0.2f, 0.44f), Size(w * 0.6f, h * 0.44f), CornerRadius(w * 0.1f), stroke)
+                drawArc(color, 180f, 180f, false, p(0.32f, 0.12f), Size(w * 0.36f, h * 0.44f), style = stroke)
+                drawCircle(color, w * 0.05f, p(0.5f, 0.64f))
+            }
+            SuiteIcon.MAIL -> {
+                drawRoundRect(color, p(0.08f, 0.2f), Size(w * 0.84f, h * 0.6f), CornerRadius(w * 0.1f), stroke)
+                val path = Path().apply {
+                    moveTo(w * 0.12f, h * 0.26f)
+                    lineTo(w * 0.5f, h * 0.54f)
+                    lineTo(w * 0.88f, h * 0.26f)
+                }
+                drawPath(path, color, style = stroke)
+            }
+            SuiteIcon.PHONE -> {
+                drawRoundRect(color, p(0.26f, 0.06f), Size(w * 0.48f, h * 0.88f), CornerRadius(w * 0.12f), stroke)
+                val path = Path().apply {
+                    moveTo(w * 0.38f, h * 0.5f)
+                    lineTo(w * 0.47f, h * 0.6f)
+                    lineTo(w * 0.63f, h * 0.4f)
+                }
+                drawPath(path, color, style = stroke)
+            }
+            SuiteIcon.SHIELD_EYE -> {
+                val path = Path().apply {
+                    moveTo(w * 0.5f, h * 0.08f)
+                    lineTo(w * 0.84f, h * 0.22f)
+                    lineTo(w * 0.84f, h * 0.5f)
+                    quadraticTo(w * 0.84f, h * 0.78f, w * 0.5f, h * 0.92f)
+                    quadraticTo(w * 0.16f, h * 0.78f, w * 0.16f, h * 0.5f)
+                    lineTo(w * 0.16f, h * 0.22f)
+                    close()
+                }
+                drawPath(path, color, style = stroke)
+                drawOval(color, p(0.32f, 0.4f), Size(w * 0.36f, h * 0.2f), style = stroke)
+                drawCircle(color, w * 0.05f, p(0.5f, 0.5f))
+            }
+            SuiteIcon.X_MARK -> {
+                line(0.16f, 0.14f, 0.84f, 0.86f)
+                line(0.84f, 0.14f, 0.16f, 0.86f)
+            }
+            SuiteIcon.CLOCK -> {
+                drawCircle(color, w * 0.38f, p(0.5f, 0.5f), style = stroke)
+                line(0.5f, 0.28f, 0.5f, 0.52f)
+                line(0.5f, 0.52f, 0.66f, 0.62f)
+            }
+            SuiteIcon.LINK -> {
+                drawRoundRect(color, p(0.08f, 0.36f), Size(w * 0.5f, h * 0.28f), CornerRadius(w * 0.14f), stroke)
+                drawRoundRect(color, p(0.42f, 0.36f), Size(w * 0.5f, h * 0.28f), CornerRadius(w * 0.14f), stroke)
+            }
+            SuiteIcon.USER -> {
+                drawCircle(color, w * 0.17f, p(0.5f, 0.32f), style = stroke)
+                drawArc(color, 200f, 140f, false, p(0.18f, 0.56f), Size(w * 0.64f, h * 0.6f), style = stroke)
+            }
+            SuiteIcon.DOC -> {
+                drawRoundRect(color, p(0.2f, 0.08f), Size(w * 0.6f, h * 0.84f), CornerRadius(w * 0.08f), stroke)
+                line(0.34f, 0.36f, 0.66f, 0.36f)
+                line(0.34f, 0.52f, 0.66f, 0.52f)
+                line(0.34f, 0.68f, 0.56f, 0.68f)
+            }
+            SuiteIcon.LIFEBUOY -> {
+                drawCircle(color, w * 0.38f, p(0.5f, 0.5f), style = stroke)
+                drawCircle(color, w * 0.16f, p(0.5f, 0.5f), style = stroke)
+                line(0.23f, 0.23f, 0.38f, 0.38f)
+                line(0.77f, 0.23f, 0.62f, 0.38f)
+                line(0.23f, 0.77f, 0.38f, 0.62f)
+                line(0.77f, 0.77f, 0.62f, 0.62f)
+            }
+        }
+    }
+}

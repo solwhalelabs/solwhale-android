@@ -116,7 +116,7 @@ fun InAppToolView(
                 .weight(1f),
             factory = { context ->
                 WebView(context).apply {
-                    setBackgroundColor(android.graphics.Color.parseColor("#141414"))
+                    setBackgroundColor(android.graphics.Color.parseColor("#0B0C0F"))
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.allowFileAccess = false
