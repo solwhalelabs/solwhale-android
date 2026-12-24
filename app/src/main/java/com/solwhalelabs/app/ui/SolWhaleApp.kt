@@ -55,6 +55,7 @@ import com.solwhalelabs.app.data.Catalog
 import com.solwhalelabs.app.data.CheckType
 import com.solwhalelabs.app.data.InputGuard
 import com.solwhalelabs.app.data.RecentChecks.RecentCheck
+import com.solwhalelabs.app.data.ScanInputDetector
 import com.solwhalelabs.app.data.ShareText
 import com.solwhalelabs.app.data.SolWhaleApi
 import com.solwhalelabs.app.data.ToolDirectory
@@ -73,7 +74,7 @@ import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 import com.solwhalelabs.app.ui.tools.RoomSweepToolScreen
 import com.solwhalelabs.app.ui.tools.WiretapCheckToolScreen
 
-const val APP_VERSION_LABEL = "SolWhale v1.5.4"
+const val APP_VERSION_LABEL = "SolWhale v1.5.5"
 
 enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
@@ -112,6 +113,8 @@ fun SolWhaleApp(actions: AppActions) {
     var activeTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
     var webTarget by remember { mutableStateOf<WebTarget?>(null) }
     var activeNativeTool by remember { mutableStateOf<NativeToolKind?>(null) }
+    var activeScanner by remember { mutableStateOf<ScannerLaunch?>(null) }
+    var scannerNonce by remember { mutableIntStateOf(0) }
     val billingState by actions.billingState.collectAsState()
     val hasShieldAccess = billingState.activeTier.hasShieldAccess
     var showPlans by remember { mutableStateOf(false) }
@@ -144,9 +147,20 @@ fun SolWhaleApp(actions: AppActions) {
         activeTab = AppTab.SCAN
     }
 
+    fun openScanner(check: CheckType, query: String = "", autoRun: Boolean = false, walletChain: String = "solana") {
+        scannerNonce += 1
+        webTarget = null
+        activeNativeTool = null
+        activeScanner = ScannerLaunch(check, query, autoRun, walletChain, scannerNonce)
+    }
+
     fun openRecent(item: RecentCheck) {
         val check = CheckType.entries.firstOrNull { it.id == item.checkId } ?: CheckType.WEBSITE
         val q = if (check == CheckType.WIFI_ROUTER) "" else item.target
+        if (check == CheckType.WEBSITE || check == CheckType.BREACH || check == CheckType.WALLET || check == CheckType.AI_APP) {
+            openScanner(if (check == CheckType.BREACH) CheckType.WEBSITE else check, q, q.isNotBlank(), InputGuard.detectWalletChain(q))
+            return
+        }
         launchScan(check, q, check != CheckType.WIFI_ROUTER && q.isNotBlank())
     }
 
@@ -154,7 +168,11 @@ fun SolWhaleApp(actions: AppActions) {
         when (val t = tool.target) {
             is ToolTarget.NativeCheck -> {
                 activeNativeTool = null
-                launchScan(t.check, "", false)
+                if (t.check == CheckType.WEBSITE || t.check == CheckType.WALLET || t.check == CheckType.AI_APP || t.check == CheckType.BREACH) {
+                    openScanner(if (t.check == CheckType.BREACH) CheckType.WEBSITE else t.check)
+                } else {
+                    launchScan(t.check, "", false)
+                }
             }
             is ToolTarget.NativeTool -> {
                 webTarget = null
@@ -186,7 +204,6 @@ fun SolWhaleApp(actions: AppActions) {
             modifier = Modifier
                 .fillMaxSize()
                 .background(SolWhaleColors.Canvas)
-                .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
             PlansScreen(
@@ -203,6 +220,46 @@ fun SolWhaleApp(actions: AppActions) {
         return
     }
 
+    val scanner = activeScanner
+    if (scanner != null) {
+        BackHandler { activeScanner = null }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(SolWhaleColors.Canvas)
+                .navigationBarsPadding(),
+        ) {
+            DedicatedScannerScreen(
+                launch = scanner,
+                api = api,
+                onClose = { activeScanner = null },
+                onOpenUrl = { url ->
+                    activeScanner = null
+                    if (staysInApp(url)) openWeb("SolWhale", url) else actions.onOpenExternal(url)
+                },
+                onNavigatePlans = {
+                    activeScanner = null
+                    showPlans = true
+                },
+                onCheckCompleted = { check, target ->
+                    val stored = if (check == CheckType.BREACH) target.trim().lowercase() else target.trim()
+                    if (stored.isNotBlank() && !InputGuard.looksLikeWalletSecret(stored)) {
+                        val (r, c) = actions.recordCheck(check.id, stored)
+                        recent = r
+                        checksRun = c
+                    }
+                },
+                onShareResult = { result ->
+                    actions.onShare(
+                        result.checkType.title,
+                        ShareText.buildResult(result.checkType.title, result.target, result.headline),
+                    )
+                },
+            )
+        }
+        return
+    }
+
     val nativeTool = activeNativeTool
     if (nativeTool != null) {
         BackHandler { activeNativeTool = null }
@@ -210,7 +267,6 @@ fun SolWhaleApp(actions: AppActions) {
             modifier = Modifier
                 .fillMaxSize()
                 .background(SolWhaleColors.Canvas)
-                .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
             when (nativeTool) {
@@ -360,7 +416,7 @@ fun SolWhaleApp(actions: AppActions) {
                         recent = recent,
                         checksRun = checksRun,
                         onOpenTool = ::openTool,
-                        onScanDomain = { domain -> launchScan(CheckType.WEBSITE, domain, true) },
+                        onScanDomain = { domain -> openScanner(ScanInputDetector.detect(domain).check, domain, true, ScanInputDetector.detect(domain).walletChain) },
                         onOpenRecent = ::openRecent,
                         onRemoveRecent = { entry -> recent = actions.removeRecentCheck(entry) },
                         onClearRecent = { actions.clearRecentChecks(); recent = emptyList() },
@@ -393,6 +449,7 @@ fun SolWhaleApp(actions: AppActions) {
                         onOpenRecent = ::openRecent,
                         onRemoveRecent = { entry -> recent = actions.removeRecentCheck(entry) },
                         onClearRecent = { actions.clearRecentChecks(); recent = emptyList() },
+                        onOpenScanner = { check -> openScanner(check) },
                     )
                     AppTab.APPS -> AppsScreen(
                         scamShieldActive = hasShieldAccess && scamShieldActive,
@@ -493,6 +550,10 @@ private fun AccountScreen(
                 GroupedRow(
                     icon = SuiteIcon.SHIELD_EYE,
                     accent = SolWhaleColors.AccentAmber,
+                    tileColor = ToolsPalette.ElectricBlue,
+                    tileBorder = ToolsPalette.ElectricBlue,
+                    glyphColor = ToolsPalette.White,
+                    tileCornerRadius = 12.dp,
                     title = "Current plan: $currentPlanName",
                     subtitle = "Manage or upgrade via Google Play",
                     trailing = "View plans",
@@ -505,6 +566,10 @@ private fun AccountScreen(
                 GroupedRow(
                     icon = SuiteIcon.USER,
                     accent = SolWhaleColors.AccentBlue,
+                    tileColor = ToolsPalette.ElectricBlue,
+                    tileBorder = ToolsPalette.ElectricBlue,
+                    glyphColor = ToolsPalette.White,
+                    tileCornerRadius = 12.dp,
                     title = "Sign in",
                     subtitle = "Access your SolWhale account",
                     onClick = { onOpenWeb("Sign in", Catalog.LOGIN_URL) },
@@ -513,6 +578,10 @@ private fun AccountScreen(
                 GroupedRow(
                     icon = SuiteIcon.SHIELD_EYE,
                     accent = SolWhaleColors.AccentEmerald,
+                    tileColor = ToolsPalette.EmeraldTeal,
+                    tileBorder = ToolsPalette.EmeraldTeal,
+                    glyphColor = ToolsPalette.White,
+                    tileCornerRadius = 12.dp,
                     title = "Account portal",
                     subtitle = "Domains, reports, and plans",
                     onClick = { onOpenWeb("Account", Catalog.ACCOUNT_URL) },
@@ -524,6 +593,10 @@ private fun AccountScreen(
                 GroupedRow(
                     icon = SuiteIcon.DOC,
                     accent = SolWhaleColors.AccentAmber,
+                    tileColor = ToolsPalette.PunchyViolet,
+                    tileBorder = ToolsPalette.PunchyViolet,
+                    glyphColor = ToolsPalette.White,
+                    tileCornerRadius = 12.dp,
                     title = "Plans & Lockdowns",
                     subtitle = "Monitoring plans and lockdowns",
                     onClick = onOpenPlans,
@@ -532,7 +605,8 @@ private fun AccountScreen(
                 GroupedRow(
                     icon = SuiteIcon.X_MARK,
                     accent = Color.White,
-                    tileColor = Color(0xFF1F2437),
+                    tileColor = ToolsPalette.XTile,
+                    tileCornerRadius = 12.dp,
                     title = "@solwhalelabs on X",
                     subtitle = "Security drops & updates",
                     onClick = { onOpenExternal(ShareText.X_URL) },
@@ -544,6 +618,10 @@ private fun AccountScreen(
                 GroupedRow(
                     icon = SuiteIcon.DOC,
                     accent = SolWhaleColors.AccentViolet,
+                    tileColor = ToolsPalette.PunchyViolet,
+                    tileBorder = ToolsPalette.PunchyViolet,
+                    glyphColor = ToolsPalette.White,
+                    tileCornerRadius = 12.dp,
                     title = "Terms",
                     subtitle = "solwhalelabs.com/terms/",
                     onClick = { onOpenWeb("Terms", Catalog.TERMS_URL) },
@@ -552,6 +630,10 @@ private fun AccountScreen(
                 GroupedRow(
                     icon = SuiteIcon.LEAK,
                     accent = SolWhaleColors.AccentTeal,
+                    tileColor = ToolsPalette.EmeraldTeal,
+                    tileBorder = ToolsPalette.EmeraldTeal,
+                    glyphColor = ToolsPalette.White,
+                    tileCornerRadius = 12.dp,
                     title = "Privacy Policy",
                     subtitle = "solwhalelabs.com/privacy/",
                     onClick = { onOpenWeb("Privacy Policy", Catalog.PRIVACY_URL) },
@@ -560,6 +642,10 @@ private fun AccountScreen(
                 GroupedRow(
                     icon = SuiteIcon.LIFEBUOY,
                     accent = SolWhaleColors.AccentCoral,
+                    tileColor = ToolsPalette.CoralRed,
+                    tileBorder = ToolsPalette.CoralRed,
+                    glyphColor = ToolsPalette.White,
+                    tileCornerRadius = 12.dp,
                     title = "Support",
                     subtitle = Catalog.SUPPORT_EMAIL,
                     onClick = { onOpenEmail(Catalog.SUPPORT_EMAIL) },

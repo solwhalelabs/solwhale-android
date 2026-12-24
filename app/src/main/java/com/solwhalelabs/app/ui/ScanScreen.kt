@@ -55,8 +55,10 @@ import androidx.compose.ui.unit.sp
 import com.solwhalelabs.app.data.ApiOutcome
 import com.solwhalelabs.app.data.CheckItem
 import com.solwhalelabs.app.data.CheckType
+import com.solwhalelabs.app.data.InputGuard
 import com.solwhalelabs.app.data.RiskLevel
 import com.solwhalelabs.app.data.ScanModes
+import com.solwhalelabs.app.data.ScanInputDetector
 import com.solwhalelabs.app.data.ScanResult
 import com.solwhalelabs.app.data.SolWhaleApi
 import com.solwhalelabs.app.data.WifiChecklist
@@ -75,6 +77,7 @@ internal fun ScanScreen(
     onOpenRecent: (com.solwhalelabs.app.data.RecentChecks.RecentCheck) -> Unit = {},
     onRemoveRecent: (com.solwhalelabs.app.data.RecentChecks.RecentCheck) -> Unit = {},
     onClearRecent: () -> Unit = {},
+    onOpenScanner: (CheckType) -> Unit = {},
 ) {
     var selectedCheck by rememberSaveable { mutableStateOf(CheckType.WEBSITE) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -89,6 +92,11 @@ internal fun ScanScreen(
     fun runCheck() {
         if (loading) return
         errorMessage = null
+        if (selectedCheck != CheckType.WIFI_ROUTER && query.isNotBlank()) {
+            val detected = ScanInputDetector.detect(query)
+            selectedCheck = detected.check
+            if (detected.check == CheckType.WALLET) walletChain = detected.walletChain
+        }
         if (selectedCheck == CheckType.WIFI_ROUTER) {
             val wifiResult = WifiChecklist.evaluate(wifiFlags)
             scanResult = wifiResult
@@ -98,7 +106,7 @@ internal fun ScanScreen(
         loading = true
         scope.launch {
             val outcome = when (selectedCheck) {
-                CheckType.WEBSITE -> api.scanWebsite(query)
+                CheckType.WEBSITE -> if (InputGuard.isValidEmail(query)) api.scanBreach(query) else api.scanWebsite(query)
                 CheckType.AI_APP -> api.scanAiApp(query)
                 CheckType.STORE -> api.scanStore(query)
                 CheckType.WALLET -> api.scanWallet(query, walletChain)
@@ -174,7 +182,7 @@ internal fun ScanScreen(
             ) {
                 if (query.isEmpty() && selectedCheck != CheckType.WIFI_ROUTER) {
                     Text(
-                        text = ScanModes.placeholderFor(selectedCheck),
+                        text = if (selectedCheck == CheckType.WIFI_ROUTER) ScanModes.placeholderFor(selectedCheck) else UNIVERSAL_SCAN_PLACEHOLDER,
                         color = SolWhaleColors.Placeholder,
                         fontSize = 16.sp,
                         maxLines = 1,
@@ -234,7 +242,7 @@ internal fun ScanScreen(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(if (barReady && !loading) SolWhaleColors.ButtonPrimaryBg else SolWhaleColors.PillSlateBg)
+                    .background(if (barReady && !loading) ToolsPalette.ElectricBlue else SolWhaleColors.PillSlateBg)
                     .clickable(enabled = barReady && !loading) { submit() }
                     .semantics { contentDescription = "Run scan" },
                 contentAlignment = Alignment.Center,
@@ -248,7 +256,7 @@ internal fun ScanScreen(
                 } else {
                     LineIcon(
                         Glyph.ARROW_UP,
-                        if (barReady) SolWhaleColors.ButtonPrimaryFg else SolWhaleColors.ArrowIdleFg,
+                        if (barReady) ToolsPalette.White else SolWhaleColors.ArrowIdleFg,
                         size = 18.dp,
                         strokeWidth = 2.dp,
                     )
@@ -256,78 +264,22 @@ internal fun ScanScreen(
             }
         }
 
-        // Compact scan mode selector pills (v1.5.4): no chevrons, no navigation
-        Spacer(modifier = Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            scanModePills.forEach { (check, label) ->
-                val active = selectedCheck == check
-                val shape = RoundedCornerShape(50)
-                Box(
-                    modifier = Modifier
-                        .weight(if (check == CheckType.WEBSITE) 1.4f else 1f)
-                        .heightIn(min = 40.dp)
-                        .clip(shape)
-                        .background(if (active) ToolsPalette.ElectricBlue.copy(alpha = 0.20f) else SolWhaleColors.GroupSurface)
-                        .border(
-                            1.dp,
-                            if (active) ToolsPalette.ElectricBlue.copy(alpha = 0.70f) else SolWhaleColors.GroupBorder,
-                            shape,
-                        )
-                        .clickable {
-                            if (selectedCheck != check) {
-                                selectedCheck = check
-                                errorMessage = null
-                                scanResult = null
-                            }
-                        }
-                        .semantics { contentDescription = "$label scan mode" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = label,
-                        color = if (active) Color(0xFF7CC0FF) else SolWhaleColors.TextSecondary,
-                        fontSize = 13.sp,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-
-        if (selectedCheck == CheckType.WALLET) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                listOf("solana" to "Solana", "ethereum" to "Ethereum", "base" to "Base").forEach { (id, label) ->
-                    val active = walletChain == id
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 40.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (active) SolWhaleColors.SoftLight else SolWhaleColors.GroupSurface)
-                            .border(
-                                1.dp,
-                                if (active) SolWhaleColors.SoftLight else SolWhaleColors.GroupBorder,
-                                RoundedCornerShape(50),
-                            )
-                            .clickable { walletChain = id },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = label,
-                            color = if (active) SolWhaleColors.ButtonPrimaryFg else SolWhaleColors.TextSecondary,
-                            fontSize = 13.sp,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                        )
-                    }
-                }
+        Spacer(modifier = Modifier.height(24.dp))
+        SectionLabel("Dedicated scanners")
+        GroupedContainer {
+            dedicatedScannerRows.forEachIndexed { index, row ->
+                if (index > 0) GroupDivider()
+                GroupedRow(
+                    icon = row.icon,
+                    accent = row.tileColor,
+                    title = row.title,
+                    subtitle = row.subtitle,
+                    tileColor = row.tileColor,
+                    tileBorder = row.tileColor,
+                    glyphColor = ToolsPalette.White,
+                    tileCornerRadius = 12.dp,
+                    onClick = { onOpenScanner(row.check) },
+                )
             }
         }
 
@@ -443,9 +395,14 @@ internal fun ScanScreen(
                     val check = CheckType.entries.firstOrNull { it.id == item.checkId }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(modifier = Modifier.weight(1f)) {
+                            val (recentIcon, recentColor) = recentScanTile(check)
                             GroupedRow(
-                                icon = SuiteIcon.CLOCK,
-                                accent = SolWhaleColors.AccentBlue,
+                                icon = recentIcon,
+                                accent = recentColor,
+                                tileColor = recentColor,
+                                tileBorder = recentColor,
+                                glyphColor = ToolsPalette.White,
+                                tileCornerRadius = 12.dp,
                                 title = item.target,
                                 subtitle = check?.pillLabel ?: "Check",
                                 onClick = { onOpenRecent(item) },
@@ -781,9 +738,5 @@ data class ScanLaunch(
     val walletChain: String = "solana",
 )
 
-/** Scan tab mode selector pills, shown directly under the search bar (v1.5.4). */
-internal val scanModePills: List<Pair<CheckType, String>> = listOf(
-    CheckType.WEBSITE to "Website & Email",
-    CheckType.WALLET to "Wallet",
-    CheckType.AI_APP to "AI App",
-)
+/** Placeholder for the universal Scan search bar (v1.5.5). */
+internal const val UNIVERSAL_SCAN_PLACEHOLDER = "Paste any website, email, wallet, or app URL..."

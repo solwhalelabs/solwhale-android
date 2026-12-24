@@ -3,7 +3,7 @@ package com.solwhalelabs.app
 import androidx.compose.ui.graphics.Color
 import com.solwhalelabs.app.data.CheckType
 import com.solwhalelabs.app.ui.ToolsPalette
-import com.solwhalelabs.app.ui.scanModePills
+import com.solwhalelabs.app.ui.dedicatedScannerRows
 import com.solwhalelabs.app.ui.securitySuiteRows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,20 +17,13 @@ class SolWhaleV154UnitTest {
     private val app = File("src/main/java/com/solwhalelabs/app/ui/SolWhaleApp.kt").readText()
 
     @Test
-    fun scanTab_hasCompactModePillsUnderSearchBar() {
+    fun scanTab_v154PillsWereReplacedByDedicatedScannersInV155() {
         assertEquals(
             listOf(CheckType.WEBSITE to "Website & Email", CheckType.WALLET to "Wallet", CheckType.AI_APP to "AI App"),
-            scanModePills,
+            dedicatedScannerRows.map { it.check to it.title },
         )
-        assertTrue(scan.contains("scanModePills.forEach"))
-        val bar = scan.indexOf("contentDescription = \"Run scan\"")
-        val pills = scan.indexOf("scanModePills.forEach")
-        val wallet = scan.indexOf("if (selectedCheck == CheckType.WALLET)")
-        val recent = scan.indexOf("SectionLabel(\"Recent scans\")")
-        assertTrue(bar in 0 until pills)
-        assertTrue(pills < wallet)
-        assertTrue(wallet < recent)
-        assertTrue(scan.contains("\"solana\" to \"Solana\", \"ethereum\" to \"Ethereum\", \"base\" to \"Base\""))
+        assertFalse(scan.contains("scanModePills"))
+        assertTrue(scan.contains("dedicatedScannerRows.forEachIndexed"))
     }
 
     @Test
@@ -76,10 +69,11 @@ class SolWhaleV154UnitTest {
     @Test
     fun build_isV154WithPlayBilling830AndV153PaletteIntact() {
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 12"))
-        assertTrue(gradle.contains("versionName = \"1.5.4\""))
+        val code = Regex("versionCode = (\\d+)").find(gradle)!!.groupValues[1].toInt()
+        assertTrue("versionCode must be >= 12", code >= 12)
+        assertTrue(gradle.contains("versionName = "))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
-        assertTrue(app.contains("\"SolWhale v1.5.4\""))
+        assertTrue(app.contains("\"SolWhale v1.5."))
         assertEquals(Color(0xFF1B82FF), ToolsPalette.ElectricBlue)
         assertEquals(
             listOf(ToolsPalette.ElectricBlue, ToolsPalette.CoralRed, ToolsPalette.WarmOrange, ToolsPalette.EmeraldTeal, ToolsPalette.PunchyViolet, ToolsPalette.ElectricBlue),

@@ -87,11 +87,10 @@ fun HomeTopBar(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(SolWhaleColors.SurfaceLow)
-                    .border(1.dp, SolWhaleColors.HairlineStrong, RoundedCornerShape(10.dp)),
+                    .background(ToolsPalette.ElectricBlue),
                 contentAlignment = Alignment.Center,
             ) {
-                LineIcon(Glyph.SHIELD, SolWhaleColors.TextPrimary, size = 20.dp)
+                LineIcon(Glyph.SHIELD, ToolsPalette.White, size = 20.dp)
             }
             Spacer(modifier = Modifier.width(10.dp))
             Text(
@@ -195,20 +194,24 @@ fun HomeScreen(
                             focused = false,
                         )
                         Spacer(modifier = Modifier.height(20.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            ShortcutPill("Website hack check") {
-                                onOpenTool(ToolDirectory.byId("website-hack-check")!!)
+                        GroupedContainer {
+                            homeQuickActions.forEachIndexed { index, action ->
+                                if (index > 0) GroupDivider()
+                                GroupedRow(
+                                    icon = action.icon,
+                                    accent = action.tileColor,
+                                    title = action.title,
+                                    subtitle = action.subtitle,
+                                    tileColor = action.tileColor,
+                                    tileBorder = action.tileColor,
+                                    glyphColor = ToolsPalette.White,
+                                    tileCornerRadius = 12.dp,
+                                    onClick = {
+                                        if (action.toolId == null) onOpenAppsTab()
+                                        else ToolDirectory.byId(action.toolId)?.let(onOpenTool)
+                                    },
+                                )
                             }
-                            ShortcutPill("Wi-Fi & router") {
-                                onOpenTool(ToolDirectory.byId("wifi-router-check")!!)
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            ShortcutPill("Breach check") {
-                                onOpenTool(ToolDirectory.byId("breach-check")!!)
-                            }
-                            ShortcutPill("Tools", onClick = onOpenAppsTab)
                         }
                         if (recent.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(26.dp))
@@ -394,14 +397,14 @@ private fun SearchPill(
             modifier = Modifier
                 .size(36.dp)
                 .clip(CircleShape)
-                .background(if (active) SolWhaleColors.ButtonPrimaryBg else SolWhaleColors.ArrowIdleBg)
+                .background(if (active) ToolsPalette.ElectricBlue else SolWhaleColors.ArrowIdleBg)
                 .clickable(onClick = onSubmit)
                 .semantics { contentDescription = "Go" },
             contentAlignment = Alignment.Center,
         ) {
             LineIcon(
                 Glyph.ARROW_UP,
-                if (active) SolWhaleColors.ButtonPrimaryFg else SolWhaleColors.ArrowIdleFg,
+                if (active) ToolsPalette.White else SolWhaleColors.ArrowIdleFg,
                 size = 18.dp,
                 strokeWidth = 2.dp,
             )
@@ -615,10 +618,10 @@ private fun ScanDomainCard(domain: String, onClick: () -> Unit) {
             modifier = Modifier
                 .size(36.dp)
                 .clip(CircleShape)
-                .background(SolWhaleColors.ButtonPrimaryBg),
+                .background(ToolsPalette.ElectricBlue),
             contentAlignment = Alignment.Center,
         ) {
-            LineIcon(Glyph.SCAN, SolWhaleColors.ButtonPrimaryFg, size = 18.dp)
+            LineIcon(Glyph.SCAN, ToolsPalette.White, size = 18.dp)
         }
         Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -778,3 +781,20 @@ private fun ToolSheet(
         }
     }
 }
+
+/** Home quick actions with vibrant solid icon tiles, matching the Tools tab colours (v1.5.5). */
+internal data class HomeQuickAction(
+    val toolId: String?,
+    val title: String,
+    val subtitle: String,
+    val icon: SuiteIcon,
+    val tileColor: androidx.compose.ui.graphics.Color,
+)
+
+internal val homeQuickActions: List<HomeQuickAction> = listOf(
+    HomeQuickAction("website-hack-check", "Website & Email", "Check hijacking, spoofing & DDoS", SuiteIcon.LINK, ToolsPalette.ElectricBlue),
+    HomeQuickAction("room-sweep", "Room Sweep", "Spot hidden cameras & Wi-Fi devices", SuiteIcon.ROOM, ToolsPalette.ElectricBlue),
+    HomeQuickAction("wiretap-check", "Phone Wiretap Check", "Scan for taps, spyware & risky settings", SuiteIcon.TAP, ToolsPalette.CoralRed),
+    HomeQuickAction("scam-scanner", "Scam Shield", "Check messages, QR codes & emails", SuiteIcon.SCAM, ToolsPalette.WarmOrange),
+    HomeQuickAction("passgen", "PassGen", "Passwords, passphrases & leak check", SuiteIcon.KEY, ToolsPalette.PunchyViolet),
+)
