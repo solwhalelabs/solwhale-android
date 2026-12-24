@@ -23,7 +23,7 @@ class SolWhaleV154UnitTest {
             dedicatedScannerRows.map { it.check to it.title },
         )
         assertFalse(scan.contains("scanModePills"))
-        assertTrue(scan.contains("dedicatedScannerRows.forEachIndexed"))
+        assertTrue(scan.contains("dedicatedScannerRows.forEach { row ->"))
     }
 
     @Test
@@ -73,10 +73,10 @@ class SolWhaleV154UnitTest {
         assertTrue("versionCode must be >= 12", code >= 12)
         assertTrue(gradle.contains("versionName = "))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
-        assertTrue(app.contains("\"SolWhale v1.5."))
-        assertEquals(Color(0xFF1B82FF), ToolsPalette.ElectricBlue)
+        assertTrue(app.contains("\"SolWhale v1."))
+        assertEquals(Color(0xFF6EA8FF), ToolsPalette.ElectricBlue)
         assertEquals(
-            listOf(ToolsPalette.ElectricBlue, ToolsPalette.CoralRed, ToolsPalette.WarmOrange, ToolsPalette.EmeraldTeal, ToolsPalette.PunchyViolet, ToolsPalette.ElectricBlue),
+            listOf(ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Violet),
             securitySuiteRows.map { it.tileColor },
         )
         val manifest = File("src/main/AndroidManifest.xml").readText()

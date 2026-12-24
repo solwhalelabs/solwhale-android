@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solwhalelabs.app.data.ApiOutcome
 import com.solwhalelabs.app.data.CheckType
+import com.solwhalelabs.app.data.RiskLevel
 import com.solwhalelabs.app.data.InputGuard
 import com.solwhalelabs.app.data.ScanResult
 import com.solwhalelabs.app.data.SolWhaleApi
@@ -72,16 +73,16 @@ internal fun dedicatedScannerTitle(check: CheckType): String = when (check) {
 }
 
 internal fun dedicatedScannerColor(check: CheckType): Color = when (check) {
-    CheckType.WALLET -> ToolsPalette.EmeraldTeal
-    CheckType.AI_APP -> ToolsPalette.PunchyViolet
-    else -> ToolsPalette.ElectricBlue
+    CheckType.WALLET -> ToolsPalette.Teal
+    CheckType.AI_APP -> ToolsPalette.Violet
+    else -> ToolsPalette.Blue
 }
 
 /** Colour-coded tile for a recent scan, matching its scan type. */
 internal fun recentScanTile(check: CheckType?): Pair<SuiteIcon, Color> = when (check) {
     CheckType.WALLET -> SuiteIcon.KEY to ToolsPalette.EmeraldTeal
     CheckType.AI_APP -> SuiteIcon.QR to ToolsPalette.PunchyViolet
-    CheckType.WIFI_ROUTER -> SuiteIcon.WIFI to ToolsPalette.WarmOrange
+    CheckType.WIFI_ROUTER -> SuiteIcon.WIFI to ToolsPalette.Blue
     else -> SuiteIcon.LINK to ToolsPalette.ElectricBlue
 }
 
@@ -121,6 +122,7 @@ internal fun DedicatedScannerScreen(
     onOpenUrl: (String) -> Unit,
     onNavigatePlans: () -> Unit,
     onCheckCompleted: (CheckType, String) -> Unit,
+    onScanRisk: (CheckType, String, Boolean) -> Unit = { _, _, _ -> },
     onShareResult: (ScanResult) -> Unit,
 ) {
     val check = launch.check
@@ -147,6 +149,7 @@ internal fun DedicatedScannerScreen(
                 is ApiOutcome.Success -> {
                     scanResult = outcome.result
                     onCheckCompleted(outcome.result.checkType, outcome.result.target.ifBlank { query.trim() })
+                    onScanRisk(outcome.result.checkType, outcome.result.target.ifBlank { query.trim() }, outcome.result.riskLevel != RiskLevel.CLEAR)
                 }
                 is ApiOutcome.Failure -> {
                     scanResult = null
@@ -179,7 +182,6 @@ internal fun DedicatedScannerScreen(
                     accent = accent,
                     tileColor = accent,
                     tileBorder = accent,
-                    glyphColor = ToolsPalette.White,
                     cornerRadius = 12.dp,
                 )
                 Spacer(modifier = Modifier.width(14.dp))
@@ -288,7 +290,7 @@ internal fun DedicatedScannerScreen(
                     .fillMaxWidth()
                     .heightIn(min = 50.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(if (ready) accent else accent.copy(alpha = 0.35f))
+                    .background(if (ready) ToolsPalette.PrimaryBlue else ToolsPalette.PrimaryBlue.copy(alpha = 0.35f))
                     .clickable(enabled = ready) { runScan() }
                     .semantics { contentDescription = "Run scan" },
                 contentAlignment = Alignment.Center,

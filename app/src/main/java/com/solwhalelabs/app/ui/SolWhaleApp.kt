@@ -3,6 +3,7 @@ package com.solwhalelabs.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solwhalelabs.app.data.Catalog
@@ -74,7 +76,7 @@ import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 import com.solwhalelabs.app.ui.tools.RoomSweepToolScreen
 import com.solwhalelabs.app.ui.tools.WiretapCheckToolScreen
 
-const val APP_VERSION_LABEL = "SolWhale v1.5.5"
+const val APP_VERSION_LABEL = "SolWhale v1.6.0"
 
 enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
@@ -96,6 +98,10 @@ class AppActions(
     val recordCheck: (String, String) -> Pair<List<RecentCheck>, Int>,
     val removeRecentCheck: (RecentCheck) -> List<RecentCheck>,
     val clearRecentChecks: () -> Unit,
+    val loadRecentRisks: () -> Map<String, Boolean> = { emptyMap() },
+    val recordRecentRisk: (String, String, Boolean) -> Unit = { _, _, _ -> },
+    val loadLastScanRisk: () -> Boolean = { false },
+    val saveLastScanRisk: (Boolean) -> Unit = {},
     val passgenWords: List<String>,
     val onCopySensitive: (String) -> Unit,
     val onWipeClipboard: (String) -> Unit,
@@ -133,6 +139,16 @@ fun SolWhaleApp(actions: AppActions) {
     var scanLaunch by remember { mutableStateOf<ScanLaunch?>(null) }
     var launchNonce by remember { mutableIntStateOf(0) }
     var recent by remember { mutableStateOf(actions.loadRecent()) }
+    var recentRisks by remember { mutableStateOf(actions.loadRecentRisks()) }
+    var lastScanRisk by remember { mutableStateOf(actions.loadLastScanRisk()) }
+    fun noteRisk(check: CheckType, target: String, risk: Boolean) {
+        val stored = if (check == CheckType.BREACH) target.trim().lowercase() else target.trim()
+        if (stored.isBlank() || InputGuard.looksLikeWalletSecret(stored)) return
+        actions.recordRecentRisk(check.id, stored, risk)
+        actions.saveLastScanRisk(risk)
+        recentRisks = actions.loadRecentRisks()
+        lastScanRisk = risk
+    }
     var checksRun by remember { mutableIntStateOf(actions.loadChecksRun()) }
     val api = remember { SolWhaleApi() }
 
@@ -249,6 +265,7 @@ fun SolWhaleApp(actions: AppActions) {
                         checksRun = c
                     }
                 },
+                onScanRisk = { check, target, risk -> noteRisk(check, target, risk) },
                 onShareResult = { result ->
                     actions.onShare(
                         result.checkType.title,
@@ -408,7 +425,7 @@ fun SolWhaleApp(actions: AppActions) {
                 .statusBarsPadding(),
         ) {
             if (activeTab == AppTab.HOME) {
-                HomeTopBar(onSignIn = { openWeb("Sign in", Catalog.LOGIN_URL) })
+                HomeTopBar(planName = billingState.activeTier.displayName, onOpenPlans = { showPlans = true })
             }
             Box(modifier = Modifier.weight(1f)) {
                 when (activeTab) {
@@ -419,9 +436,14 @@ fun SolWhaleApp(actions: AppActions) {
                         onScanDomain = { domain -> openScanner(ScanInputDetector.detect(domain).check, domain, true, ScanInputDetector.detect(domain).walletChain) },
                         onOpenRecent = ::openRecent,
                         onRemoveRecent = { entry -> recent = actions.removeRecentCheck(entry) },
-                        onClearRecent = { actions.clearRecentChecks(); recent = emptyList() },
+                        onClearRecent = { actions.clearRecentChecks(); recent = emptyList(); recentRisks = emptyMap(); lastScanRisk = false },
                         onOpenAppsTab = { activeTab = AppTab.APPS },
                         onOpenX = { actions.onOpenExternal(ShareText.X_URL) },
+                        scamShieldOn = hasShieldAccess && scamShieldActive,
+                        lastScanFlaggedRisk = lastScanRisk,
+                        recentRisk = recentRisks,
+                        onOpenScanTab = { activeTab = AppTab.SCAN },
+                        onScanLink = { openScanner(CheckType.WEBSITE) },
                     )
                     AppTab.SCAN -> ScanScreen(
                         api = api,
@@ -439,6 +461,7 @@ fun SolWhaleApp(actions: AppActions) {
                                 checksRun = c
                             }
                         },
+                        onScanRisk = { check, target, risk -> noteRisk(check, target, risk) },
                         onShareResult = { result ->
                             actions.onShare(
                                 result.checkType.title,
@@ -448,8 +471,9 @@ fun SolWhaleApp(actions: AppActions) {
                         recent = recent,
                         onOpenRecent = ::openRecent,
                         onRemoveRecent = { entry -> recent = actions.removeRecentCheck(entry) },
-                        onClearRecent = { actions.clearRecentChecks(); recent = emptyList() },
+                        onClearRecent = { actions.clearRecentChecks(); recent = emptyList(); recentRisks = emptyMap(); lastScanRisk = false },
                         onOpenScanner = { check -> openScanner(check) },
+                        recentRisk = recentRisks,
                     )
                     AppTab.APPS -> AppsScreen(
                         scamShieldActive = hasShieldAccess && scamShieldActive,
@@ -463,6 +487,9 @@ fun SolWhaleApp(actions: AppActions) {
                         onOpenWeb = ::openWeb,
                         onOpenExternal = actions.onOpenExternal,
                         onOpenEmail = actions.onOpenEmail,
+                        onManageInGooglePlay = { actions.onOpenExternal(BillingProducts.PLAY_SUBSCRIPTIONS_URL) },
+                        onRestorePurchases = actions.onRestorePurchases,
+                        restoring = billingState.isLoading,
                     )
                 }
             }
@@ -531,7 +558,11 @@ private fun AccountScreen(
     onOpenWeb: (String, String) -> Unit,
     onOpenExternal: (String) -> Unit,
     onOpenEmail: (String) -> Unit,
+    onManageInGooglePlay: () -> Unit = {},
+    onRestorePurchases: () -> Unit = {},
+    restoring: Boolean = false,
 ) {
+    val paid = currentPlanName != "Core"
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -545,122 +576,118 @@ private fun AccountScreen(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(modifier = Modifier.height(8.dp))
-            SectionLabel("Plan & Upgrade")
-            GroupedContainer {
-                GroupedRow(
-                    icon = SuiteIcon.SHIELD_EYE,
-                    accent = SolWhaleColors.AccentAmber,
-                    tileColor = ToolsPalette.ElectricBlue,
-                    tileBorder = ToolsPalette.ElectricBlue,
-                    glyphColor = ToolsPalette.White,
-                    tileCornerRadius = 12.dp,
-                    title = "Current plan: $currentPlanName",
-                    subtitle = "Manage or upgrade via Google Play",
-                    trailing = "View plans",
-                    onClick = onOpenPlans,
+            val cardShape = RoundedCornerShape(24.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(SolWhaleColors.GroupSurface)
+                    .border(
+                        1.dp,
+                        if (paid) ToolsPalette.PrimaryBlue.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.08f),
+                        cardShape,
+                    )
+                    .padding(20.dp),
+            ) {
+                Text("Current plan", color = SolWhaleColors.TextMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = currentPlanName,
+                        color = SolWhaleColors.TextPrimary,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.4).sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 40.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+                            .clickable(onClick = onOpenPlans)
+                            .padding(horizontal = 18.dp, vertical = 9.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("See plans", color = SolWhaleColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (paid) "Billed through Google Play" else "Upgrade any time through Google Play",
+                    color = SolWhaleColors.TextMuted,
+                    fontSize = 13.sp,
                 )
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            SectionLabel("Your account")
+            Spacer(modifier = Modifier.height(20.dp))
+            SectionLabel("Google Play billing")
             GroupedContainer {
                 GroupedRow(
-                    icon = SuiteIcon.USER,
-                    accent = SolWhaleColors.AccentBlue,
-                    tileColor = ToolsPalette.ElectricBlue,
-                    tileBorder = ToolsPalette.ElectricBlue,
-                    glyphColor = ToolsPalette.White,
-                    tileCornerRadius = 12.dp,
-                    title = "Sign in",
-                    subtitle = "Access your SolWhale account",
-                    onClick = { onOpenWeb("Sign in", Catalog.LOGIN_URL) },
+                    icon = SuiteIcon.LINK,
+                    accent = ToolsPalette.Blue,
+                    tileColor = ToolsPalette.Blue,
+                    title = "Manage in Google Play",
+                    subtitle = "Change or cancel your subscription",
+                    onClick = onManageInGooglePlay,
                 )
                 GroupDivider()
                 GroupedRow(
                     icon = SuiteIcon.SHIELD_EYE,
-                    accent = SolWhaleColors.AccentEmerald,
-                    tileColor = ToolsPalette.EmeraldTeal,
-                    tileBorder = ToolsPalette.EmeraldTeal,
-                    glyphColor = ToolsPalette.White,
-                    tileCornerRadius = 12.dp,
-                    title = "Account portal",
-                    subtitle = "Domains, reports, and plans",
-                    onClick = { onOpenWeb("Account", Catalog.ACCOUNT_URL) },
+                    accent = ToolsPalette.Teal,
+                    tileColor = ToolsPalette.Teal,
+                    title = "Restore purchases",
+                    subtitle = if (restoring) "Checking Google Play…" else "Sync active plans on this device",
+                    showChevron = false,
+                    onClick = onRestorePurchases,
                 )
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            SectionLabel("Plans & community")
-            GroupedContainer {
-                GroupedRow(
-                    icon = SuiteIcon.DOC,
-                    accent = SolWhaleColors.AccentAmber,
-                    tileColor = ToolsPalette.PunchyViolet,
-                    tileBorder = ToolsPalette.PunchyViolet,
-                    glyphColor = ToolsPalette.White,
-                    tileCornerRadius = 12.dp,
-                    title = "Plans & Lockdowns",
-                    subtitle = "Monitoring plans and lockdowns",
-                    onClick = onOpenPlans,
-                )
-                GroupDivider()
-                GroupedRow(
-                    icon = SuiteIcon.X_MARK,
-                    accent = Color.White,
-                    tileColor = ToolsPalette.XTile,
-                    tileCornerRadius = 12.dp,
-                    title = "@solwhalelabs on X",
-                    subtitle = "Security drops & updates",
-                    onClick = { onOpenExternal(ShareText.X_URL) },
-                )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(20.dp))
             SectionLabel("Help & legal")
             GroupedContainer {
                 GroupedRow(
+                    icon = SuiteIcon.LEAK,
+                    accent = ToolsPalette.Teal,
+                    tileColor = ToolsPalette.Teal,
+                    title = "Privacy",
+                    subtitle = "solwhalelabs.com/privacy/",
+                    onClick = { onOpenWeb("Privacy Policy", Catalog.PRIVACY_URL) },
+                )
+                GroupDivider()
+                GroupedRow(
                     icon = SuiteIcon.DOC,
-                    accent = SolWhaleColors.AccentViolet,
-                    tileColor = ToolsPalette.PunchyViolet,
-                    tileBorder = ToolsPalette.PunchyViolet,
-                    glyphColor = ToolsPalette.White,
-                    tileCornerRadius = 12.dp,
+                    accent = ToolsPalette.Violet,
+                    tileColor = ToolsPalette.Violet,
                     title = "Terms",
                     subtitle = "solwhalelabs.com/terms/",
                     onClick = { onOpenWeb("Terms", Catalog.TERMS_URL) },
                 )
                 GroupDivider()
                 GroupedRow(
-                    icon = SuiteIcon.LEAK,
-                    accent = SolWhaleColors.AccentTeal,
-                    tileColor = ToolsPalette.EmeraldTeal,
-                    tileBorder = ToolsPalette.EmeraldTeal,
-                    glyphColor = ToolsPalette.White,
-                    tileCornerRadius = 12.dp,
-                    title = "Privacy Policy",
-                    subtitle = "solwhalelabs.com/privacy/",
-                    onClick = { onOpenWeb("Privacy Policy", Catalog.PRIVACY_URL) },
+                    icon = SuiteIcon.DOC,
+                    accent = ToolsPalette.Amber,
+                    tileColor = ToolsPalette.Amber,
+                    title = "Refunds",
+                    subtitle = "Handled by Google Play",
+                    onClick = onManageInGooglePlay,
                 )
                 GroupDivider()
                 GroupedRow(
                     icon = SuiteIcon.LIFEBUOY,
-                    accent = SolWhaleColors.AccentCoral,
-                    tileColor = ToolsPalette.CoralRed,
-                    tileBorder = ToolsPalette.CoralRed,
-                    glyphColor = ToolsPalette.White,
-                    tileCornerRadius = 12.dp,
+                    accent = ToolsPalette.Blue,
+                    tileColor = ToolsPalette.Blue,
                     title = "Support",
                     subtitle = Catalog.SUPPORT_EMAIL,
                     onClick = { onOpenEmail(Catalog.SUPPORT_EMAIL) },
                 )
-                GroupDivider()
-                GroupedRow(
-                    icon = SuiteIcon.PHONE,
-                    accent = SolWhaleColors.TextMuted,
-                    title = "Version",
-                    subtitle = "",
-                    trailing = APP_VERSION_LABEL,
-                    showChevron = false,
-                    onClick = {},
-                )
             }
+            Spacer(modifier = Modifier.height(22.dp))
+            Text(
+                text = APP_VERSION_LABEL,
+                color = SolWhaleColors.Placeholder,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
             Spacer(modifier = Modifier.height(24.dp))
         }
     }

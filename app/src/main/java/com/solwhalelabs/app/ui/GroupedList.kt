@@ -41,13 +41,25 @@ enum class StatusTone { GREEN, SLATE, EMERALD }
 
 /** Vivid flat colour pops for the Tools tab icon tiles (Grok-style palette). */
 object ToolsPalette {
-    val ElectricBlue = Color(0xFF1B82FF)
-    val EmeraldTeal = Color(0xFF00BFA5)
-    val PunchyViolet = Color(0xFF8B5CF6)
-    val CoralRed = Color(0xFFFF3B5C)
-    val WarmOrange = Color(0xFFFF6B00)
+    // v1.6.0 tinted glass palette: 4 hues only; coral is reserved for risk status.
+    val Blue = Color(0xFF6EA8FF)
+    val Teal = Color(0xFF3DD6C0)
+    val Violet = Color(0xFFA996F0)
+    val Amber = Color(0xFFF0B35A)
+    val RiskCoral = Color(0xFFFF5C7A)
+    val ProtectedEmerald = Color(0xFF34D399)
+    val AttentionAmber = Color(0xFFF5B042)
+    val PrimaryBlue = Color(0xFF3B82F6)
+    val TileBase = Color(0xFF1B1D23)
     val White = Color(0xFFFFFFFF)
     val XTile = Color(0xFF242731)
+
+    // v1.5.x names kept as aliases onto the v1.6.0 hues.
+    val ElectricBlue = Blue
+    val EmeraldTeal = Teal
+    val PunchyViolet = Violet
+    val CoralRed = Amber
+    val WarmOrange = Amber
 }
 
 @Composable
@@ -139,15 +151,19 @@ fun IconTile(
     glyphColor: Color = accent,
     cornerRadius: Dp = 10.dp,
 ) {
+    val shape = RoundedCornerShape(12.dp)
+    val mono = tileColor == ToolsPalette.XTile
+    val hue = if (tileColor == SolWhaleColors.IconTile) accent else tileColor
     Box(
         modifier = Modifier
             .size(40.dp)
-            .clip(RoundedCornerShape(cornerRadius))
-            .background(tileColor)
-            .border(1.dp, tileBorder, RoundedCornerShape(cornerRadius)),
+            .clip(shape)
+            .background(if (mono) ToolsPalette.XTile else ToolsPalette.TileBase)
+            .then(if (mono) Modifier else Modifier.background(hue.copy(alpha = 0.14f)))
+            .border(1.dp, if (mono) Color.White.copy(alpha = 0.10f) else hue.copy(alpha = 0.24f), shape),
         contentAlignment = Alignment.Center,
     ) {
-        SuiteGlyph(icon, glyphColor, 21.dp)
+        SuiteGlyph(icon, if (mono) Color.White else hue, 21.dp, strokeDp = 1.75.dp)
     }
 }
 
@@ -221,11 +237,11 @@ fun GroupedRow(
 }
 
 @Composable
-fun SuiteGlyph(icon: SuiteIcon, color: Color, size: Dp) {
+fun SuiteGlyph(icon: SuiteIcon, color: Color, size: Dp, strokeDp: Dp? = null) {
     Canvas(modifier = Modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
-        val sw = w * 0.085f
+        val sw = if (strokeDp != null) strokeDp.toPx() else w * 0.085f
         val stroke = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
         fun p(x: Float, y: Float) = Offset(x * w, y * h)
         fun line(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(color, p(x1, y1), p(x2, y2), sw, StrokeCap.Round)
@@ -374,19 +390,19 @@ fun tierBadgeTone(label: String): TierBadgeTone = when (label) {
 fun TierBadge(label: String) {
     val tone = tierBadgeTone(label)
     val bg = when (tone) {
-        TierBadgeTone.SHIELD -> ToolsPalette.ElectricBlue.copy(alpha = 0.24f)
-        TierBadgeTone.COMMAND -> ToolsPalette.PunchyViolet.copy(alpha = 0.24f)
-        TierBadgeTone.CORE -> Color(0xFF23262F)
+        TierBadgeTone.SHIELD -> ToolsPalette.PrimaryBlue.copy(alpha = 0.18f)
+        TierBadgeTone.COMMAND -> Color(0xFF8B5CF6).copy(alpha = 0.18f)
+        TierBadgeTone.CORE -> Color.White.copy(alpha = 0.08f)
     }
     val fg = when (tone) {
-        TierBadgeTone.SHIELD -> Color(0xFF7CC0FF)
+        TierBadgeTone.SHIELD -> Color(0xFF8FBBFF)
         TierBadgeTone.COMMAND -> Color(0xFFC4B5FD)
-        TierBadgeTone.CORE -> Color(0xFFAEB5C4)
+        TierBadgeTone.CORE -> Color(0xFFC9CCD6)
     }
     val border = when (tone) {
-        TierBadgeTone.SHIELD -> ToolsPalette.ElectricBlue.copy(alpha = 0.60f)
-        TierBadgeTone.COMMAND -> ToolsPalette.PunchyViolet.copy(alpha = 0.60f)
-        TierBadgeTone.CORE -> Color(0xFF343947)
+        TierBadgeTone.SHIELD -> ToolsPalette.PrimaryBlue.copy(alpha = 0.30f)
+        TierBadgeTone.COMMAND -> Color(0xFF8B5CF6).copy(alpha = 0.30f)
+        TierBadgeTone.CORE -> Color.White.copy(alpha = 0.08f)
     }
     val shape = RoundedCornerShape(7.dp)
     Box(

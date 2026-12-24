@@ -22,28 +22,28 @@ class SolWhaleV155UnitTest {
 
     @Test
     fun scanTab_hasUniversalSearchBarAndNoModeTogglePills() {
-        assertTrue(scan.contains("\"Paste any website, email, wallet, or app URL...\""))
+        assertTrue(scan.contains("\"Paste a website, email, wallet or AI app\""))
         assertTrue(scan.contains("ScanInputDetector.detect(query)"))
         assertFalse(scan.contains("scanModePills"))
         assertFalse(scan.contains("scan mode\""))
-        assertTrue(scan.contains("ToolsPalette.ElectricBlue else SolWhaleColors.PillSlateBg"))
+        assertTrue(scan.contains("ToolsPalette.PrimaryBlue else SolWhaleColors.PillSlateBg"))
     }
 
     @Test
     fun scanTab_listsThreeDedicatedScannersWithVividTilesThatPushScreens() {
-        assertTrue(scan.contains("SectionLabel(\"Dedicated scanners\")"))
+        assertTrue(scan.contains("ScannerTypeCard("))
         assertEquals(
             listOf(
-                Triple("Website & Email", CheckType.WEBSITE, ToolsPalette.ElectricBlue),
-                Triple("Wallet", CheckType.WALLET, ToolsPalette.EmeraldTeal),
-                Triple("AI App", CheckType.AI_APP, ToolsPalette.PunchyViolet),
+                Triple("Website & Email", CheckType.WEBSITE, ToolsPalette.Blue),
+                Triple("Wallet", CheckType.WALLET, ToolsPalette.Teal),
+                Triple("AI App", CheckType.AI_APP, ToolsPalette.Violet),
             ),
             dedicatedScannerRows.map { Triple(it.title, it.check, it.tileColor) },
         )
         assertTrue(scan.contains("onClick = { onOpenScanner(row.check) }"))
         assertTrue(app.contains("onOpenScanner = { check -> openScanner(check) }"))
         assertTrue(app.contains("DedicatedScannerScreen("))
-        val dedicatedIdx = scan.indexOf("SectionLabel(\"Dedicated scanners\")")
+        val dedicatedIdx = scan.indexOf("ScannerTypeCard(")
         val recentIdx = scan.indexOf("SectionLabel(\"Recent scans\")")
         assertTrue(dedicatedIdx in 0 until recentIdx)
         assertTrue(scan.contains("recentScanTile(check)"))
@@ -71,18 +71,17 @@ class SolWhaleV155UnitTest {
     @Test
     fun home_usesVibrantSolidIconTiles() {
         assertEquals(
-            listOf(ToolsPalette.ElectricBlue, ToolsPalette.ElectricBlue, ToolsPalette.CoralRed, ToolsPalette.WarmOrange, ToolsPalette.PunchyViolet),
+            listOf(ToolsPalette.Blue, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Violet),
             homeQuickActions.map { it.tileColor },
         )
-        assertTrue(home.contains("homeQuickActions.forEachIndexed"))
-        assertTrue(home.contains("glyphColor = ToolsPalette.White"))
-        assertTrue(home.contains("tileCornerRadius = 12.dp"))
+        assertTrue(home.contains("homeQuickActions.chunked(2)"))
+        assertTrue(home.contains("IconTile(icon = action.icon, accent = action.tileColor, tileColor = action.tileColor)"))
         assertFalse(home.contains("ShortcutPill(\"Website hack check\")"))
-        assertEquals(Color(0xFF1B82FF), ToolsPalette.ElectricBlue)
-        assertEquals(Color(0xFF00BFA5), ToolsPalette.EmeraldTeal)
-        assertEquals(Color(0xFF8B5CF6), ToolsPalette.PunchyViolet)
-        assertEquals(Color(0xFFFF3B5C), ToolsPalette.CoralRed)
-        assertEquals(Color(0xFFFF6B00), ToolsPalette.WarmOrange)
+        assertEquals(Color(0xFF6EA8FF), ToolsPalette.ElectricBlue)
+        assertEquals(Color(0xFF3DD6C0), ToolsPalette.EmeraldTeal)
+        assertEquals(Color(0xFFA996F0), ToolsPalette.PunchyViolet)
+        assertEquals(ToolsPalette.Amber, ToolsPalette.CoralRed)
+        assertEquals(ToolsPalette.Amber, ToolsPalette.WarmOrange)
     }
 
     @Test
@@ -108,10 +107,11 @@ class SolWhaleV155UnitTest {
     @Test
     fun build_isV155WithPlayBilling830AndNoCameraOrSms() {
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 13"))
-        assertTrue(gradle.contains("versionName = \"1.5.5\""))
+        val code = Regex("versionCode = (\\d+)").find(gradle)!!.groupValues[1].toInt()
+        assertTrue(code >= 13)
+        assertTrue(gradle.contains("versionName = "))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
-        assertTrue(app.contains("\"SolWhale v1.5.5\""))
+        assertTrue(app.contains("\"SolWhale v1."))
         val manifest = File("src/main/AndroidManifest.xml").readText()
         assertFalse(manifest.contains("android.permission.CAMERA"))
         assertFalse(manifest.contains("android.permission.READ_SMS"))

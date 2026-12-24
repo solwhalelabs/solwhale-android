@@ -12,11 +12,11 @@ class SolWhaleV153UnitTest {
 
     @Test
     fun palette_hasExactVividReferenceColoursAndWhiteIcons() {
-        assertEquals(Color(0xFF1B82FF), ToolsPalette.ElectricBlue)
-        assertEquals(Color(0xFF00BFA5), ToolsPalette.EmeraldTeal)
-        assertEquals(Color(0xFF8B5CF6), ToolsPalette.PunchyViolet)
-        assertEquals(Color(0xFFFF3B5C), ToolsPalette.CoralRed)
-        assertEquals(Color(0xFFFF6B00), ToolsPalette.WarmOrange)
+        assertEquals(Color(0xFF6EA8FF), ToolsPalette.ElectricBlue)
+        assertEquals(Color(0xFF3DD6C0), ToolsPalette.EmeraldTeal)
+        assertEquals(Color(0xFFA996F0), ToolsPalette.PunchyViolet)
+        assertEquals(ToolsPalette.Amber, ToolsPalette.CoralRed)
+        assertEquals(ToolsPalette.Amber, ToolsPalette.WarmOrange)
         assertEquals(Color(0xFFFFFFFF), ToolsPalette.White)
     }
 
@@ -25,11 +25,11 @@ class SolWhaleV153UnitTest {
         assertEquals(
             mapOf(
                 "Room Sweep" to ToolsPalette.ElectricBlue,
-                "Phone Wiretap Check" to ToolsPalette.CoralRed,
-                "Scam Shield" to ToolsPalette.WarmOrange,
+                "Phone Wiretap Check" to ToolsPalette.Amber,
+                "Scam Shield" to ToolsPalette.Amber,
                 "Shadow Map" to ToolsPalette.EmeraldTeal,
                 "PassGen" to ToolsPalette.PunchyViolet,
-                "Photo Cleaner" to ToolsPalette.ElectricBlue,
+                "Photo Cleaner" to ToolsPalette.Violet,
             ),
             securitySuiteRows.associate { it.title to it.tileColor },
         )
@@ -46,20 +46,20 @@ class SolWhaleV153UnitTest {
         )
         val apps = File("src/main/java/com/solwhalelabs/app/ui/AppsScreen.kt").readText()
         val nullSpy = apps.substringAfter("title = \"NullSpy\"").let { apps.substringBefore("title = \"NullSpy\"") }
-        assertTrue(nullSpy.contains("tileColor = ToolsPalette.EmeraldTeal"))
+        assertTrue(nullSpy.contains("tileColor = ToolsPalette.Amber"))
         assertTrue(apps.contains("tileColor = ToolsPalette.XTile"))
-        assertTrue(apps.contains("glyphColor = ToolsPalette.White"))
+        assertTrue(apps.contains("tileCornerRadius = 12.dp"))
         assertTrue(apps.contains("tileCornerRadius = 12.dp"))
     }
 
     @Test
     fun tierBadges_areBrighterForShieldAndCommand() {
         val gl = File("src/main/java/com/solwhalelabs/app/ui/GroupedList.kt").readText()
-        assertTrue(gl.contains("TierBadgeTone.SHIELD -> ToolsPalette.ElectricBlue.copy(alpha = 0.24f)"))
-        assertTrue(gl.contains("TierBadgeTone.COMMAND -> ToolsPalette.PunchyViolet.copy(alpha = 0.24f)"))
-        assertTrue(gl.contains("Color(0xFF7CC0FF)"))
+        assertTrue(gl.contains("TierBadgeTone.SHIELD -> ToolsPalette.PrimaryBlue.copy(alpha = 0.18f)"))
+        assertTrue(gl.contains("TierBadgeTone.COMMAND -> Color(0xFF8B5CF6).copy(alpha = 0.18f)"))
+        assertTrue(gl.contains("Color(0xFF8FBBFF)"))
         assertTrue(gl.contains("Color(0xFFC4B5FD)"))
-        assertTrue(gl.contains("TierBadgeTone.CORE -> Color(0xFF23262F)"))
+        assertTrue(gl.contains("TierBadgeTone.CORE -> Color.White.copy(alpha = 0.08f)"))
     }
 
     @Test

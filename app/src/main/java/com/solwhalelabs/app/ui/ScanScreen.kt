@@ -49,6 +49,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,12 +73,14 @@ internal fun ScanScreen(
     launch: ScanLaunch? = null,
     onLaunchHandled: () -> Unit = {},
     onCheckCompleted: (CheckType, String) -> Unit = { _, _ -> },
+    onScanRisk: (CheckType, String, Boolean) -> Unit = { _, _, _ -> },
     onShareResult: (ScanResult) -> Unit = {},
     recent: List<com.solwhalelabs.app.data.RecentChecks.RecentCheck> = emptyList(),
     onOpenRecent: (com.solwhalelabs.app.data.RecentChecks.RecentCheck) -> Unit = {},
     onRemoveRecent: (com.solwhalelabs.app.data.RecentChecks.RecentCheck) -> Unit = {},
     onClearRecent: () -> Unit = {},
     onOpenScanner: (CheckType) -> Unit = {},
+    recentRisk: Map<String, Boolean> = emptyMap(),
 ) {
     var selectedCheck by rememberSaveable { mutableStateOf(CheckType.WEBSITE) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -101,6 +104,7 @@ internal fun ScanScreen(
             val wifiResult = WifiChecklist.evaluate(wifiFlags)
             scanResult = wifiResult
             onCheckCompleted(CheckType.WIFI_ROUTER, "Wi-Fi & router")
+            onScanRisk(CheckType.WIFI_ROUTER, "Wi-Fi & router", wifiResult.riskLevel != RiskLevel.CLEAR)
             return
         }
         loading = true
@@ -120,6 +124,7 @@ internal fun ScanScreen(
                     errorMessage = null
                     scanResult = outcome.result
                     onCheckCompleted(outcome.result.checkType, outcome.result.target.ifBlank { query.trim() })
+                    onScanRisk(outcome.result.checkType, outcome.result.target.ifBlank { query.trim() }, outcome.result.riskLevel != RiskLevel.CLEAR)
                 }
                 is ApiOutcome.Failure -> {
                     scanResult = null
@@ -150,12 +155,31 @@ internal fun ScanScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(SolWhaleColors.Canvas)
+            .ambientTopGlow(strength = 0.55f)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        ScreenTitle("Scan")
+        Spacer(modifier = Modifier.height(28.dp))
+        Text(
+            text = "What should we check?",
+            color = SolWhaleColors.TextPrimary,
+            fontSize = 27.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.4).sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Paste anything and we detect the scan type.",
+            color = SolWhaleColors.TextMuted,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(22.dp))
 
         // Unified pill scan bar with an inline submit arrow
         val barReady = if (selectedCheck == CheckType.WIFI_ROUTER) true else query.isNotBlank()
@@ -165,8 +189,8 @@ internal fun ScanScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp)
-                .clip(RoundedCornerShape(28.dp))
+                .height(60.dp)
+                .clip(RoundedCornerShape(30.dp))
                 .background(SolWhaleColors.GroupSurface)
                 .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(28.dp))
                 .padding(start = 18.dp, end = 9.dp),
@@ -222,6 +246,22 @@ internal fun ScanScreen(
                     )
                 }
             }
+            if (query.isNotBlank() && selectedCheck != CheckType.WIFI_ROUTER) {
+                val detectedLabel = when (ScanInputDetector.detect(query).check) {
+                    CheckType.WALLET -> "Wallet"
+                    CheckType.AI_APP -> "AI App"
+                    else -> if (InputGuard.isValidEmail(query)) "Email" else "Website"
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(ToolsPalette.PrimaryBlue.copy(alpha = 0.16f))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                ) {
+                    Text(detectedLabel, color = ToolsPalette.Blue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+            }
             if (query.isNotEmpty() && selectedCheck != CheckType.WIFI_ROUTER) {
                 Box(
                     modifier = Modifier
@@ -242,7 +282,7 @@ internal fun ScanScreen(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(if (barReady && !loading) ToolsPalette.ElectricBlue else SolWhaleColors.PillSlateBg)
+                    .background(if (barReady && !loading) ToolsPalette.PrimaryBlue else SolWhaleColors.PillSlateBg)
                     .clickable(enabled = barReady && !loading) { submit() }
                     .semantics { contentDescription = "Run scan" },
                 contentAlignment = Alignment.Center,
@@ -251,7 +291,7 @@ internal fun ScanScreen(
                     CircularProgressIndicator(
                         modifier = Modifier.size(16.dp),
                         strokeWidth = 2.dp,
-                        color = SolWhaleColors.TextSecondary,
+                        color = ToolsPalette.White,
                     )
                 } else {
                     LineIcon(
@@ -264,20 +304,15 @@ internal fun ScanScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-        SectionLabel("Dedicated scanners")
-        GroupedContainer {
-            dedicatedScannerRows.forEachIndexed { index, row ->
-                if (index > 0) GroupDivider()
-                GroupedRow(
-                    icon = row.icon,
-                    accent = row.tileColor,
-                    title = row.title,
-                    subtitle = row.subtitle,
-                    tileColor = row.tileColor,
-                    tileBorder = row.tileColor,
-                    glyphColor = ToolsPalette.White,
-                    tileCornerRadius = 12.dp,
+        Spacer(modifier = Modifier.height(16.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            dedicatedScannerRows.forEach { row ->
+                ScannerTypeCard(
+                    row = row,
+                    modifier = Modifier.weight(1f),
                     onClick = { onOpenScanner(row.check) },
                 )
             }
@@ -393,32 +428,41 @@ internal fun ScanScreen(
                 recent.take(5).forEachIndexed { index, item ->
                     if (index > 0) GroupDivider()
                     val check = CheckType.entries.firstOrNull { it.id == item.checkId }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            val (recentIcon, recentColor) = recentScanTile(check)
-                            GroupedRow(
-                                icon = recentIcon,
-                                accent = recentColor,
-                                tileColor = recentColor,
-                                tileBorder = recentColor,
-                                glyphColor = ToolsPalette.White,
-                                tileCornerRadius = 12.dp,
-                                title = item.target,
-                                subtitle = check?.pillLabel ?: "Check",
-                                onClick = { onOpenRecent(item) },
-                                showChevron = false,
+                    val (recentIcon, recentColor) = recentScanTile(check)
+                    val risk = recentRisk[recentRiskKey(item)]
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenRecent(item) }
+                            .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SmallTintTile(recentIcon, recentColor)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = item.target,
+                                color = SolWhaleColors.TextPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
+                            Text(check?.pillLabel ?: "Check", color = SolWhaleColors.TextMuted, fontSize = 12.sp)
+                        }
+                        if (risk != null) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            ResultPill(risk)
                         }
                         Box(
                             modifier = Modifier
-                                .padding(end = 10.dp)
-                                .size(40.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
                                 .clickable { onRemoveRecent(item) }
                                 .semantics { contentDescription = "Remove recent check" },
                             contentAlignment = Alignment.Center,
                         ) {
-                            LineIcon(Glyph.CLOSE, SolWhaleColors.TextMuted, size = 16.dp)
+                            LineIcon(Glyph.CLOSE, SolWhaleColors.TextMuted, size = 15.dp)
                         }
                     }
                 }
@@ -739,4 +783,33 @@ data class ScanLaunch(
 )
 
 /** Placeholder for the universal Scan search bar (v1.5.5). */
-internal const val UNIVERSAL_SCAN_PLACEHOLDER = "Paste any website, email, wallet, or app URL..."
+internal const val UNIVERSAL_SCAN_PLACEHOLDER = "Paste a website, email, wallet or AI app"
+
+/** Side-by-side scanner card on the Scan tab (v1.6.0). */
+@Composable
+internal fun ScannerTypeCard(row: DedicatedScannerRow, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = modifier
+            .heightIn(min = 104.dp)
+            .clip(shape)
+            .background(SolWhaleColors.GroupSurface)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        IconTile(icon = row.icon, accent = row.tileColor, tileColor = row.tileColor)
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = row.title,
+            color = SolWhaleColors.TextPrimary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}

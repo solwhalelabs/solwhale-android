@@ -1,5 +1,13 @@
 package com.solwhalelabs.app.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.solwhalelabs.app.data.CheckType
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -71,9 +79,36 @@ import com.solwhalelabs.app.data.ToolDirectory
 import com.solwhalelabs.app.data.ToolEntry
 import kotlinx.coroutines.delay
 
+
+/** Real protection state for the Home hero ring, derived only from live app state. */
+enum class ProtectionState { PROTECTED, ATTENTION, RISK }
+
+fun protectionState(scamShieldOn: Boolean, lastScanFlaggedRisk: Boolean): ProtectionState = when {
+    lastScanFlaggedRisk -> ProtectionState.RISK
+    scamShieldOn -> ProtectionState.PROTECTED
+    else -> ProtectionState.ATTENTION
+}
+
+/** Soft blue-to-violet ambient glow at the top of a screen (Home, faint on Scan). */
+fun Modifier.ambientTopGlow(strength: Float = 1f): Modifier = this.drawBehind {
+    val radius = 420.dp.toPx()
+    drawRect(
+        brush = Brush.radialGradient(
+            colorStops = arrayOf(
+                0f to Color(0xFF2F7BFF).copy(alpha = 0.22f * strength),
+                0.55f to Color(0xFF7C5CFF).copy(alpha = 0.08f * strength),
+                1f to Color.Transparent,
+            ),
+            center = Offset(size.width / 2f, 0f),
+            radius = radius,
+        ),
+    )
+}
+
 @Composable
 fun HomeTopBar(
-    onSignIn: () -> Unit,
+    planName: String,
+    onOpenPlans: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -87,10 +122,12 @@ fun HomeTopBar(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(ToolsPalette.ElectricBlue),
+                    .background(ToolsPalette.TileBase)
+                    .background(ToolsPalette.Blue.copy(alpha = 0.16f))
+                    .border(1.dp, ToolsPalette.Blue.copy(alpha = 0.28f), RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                LineIcon(Glyph.SHIELD, ToolsPalette.White, size = 20.dp)
+                LineIcon(Glyph.SHIELD, ToolsPalette.Blue, size = 20.dp)
             }
             Spacer(modifier = Modifier.width(10.dp))
             Text(
@@ -103,18 +140,20 @@ fun HomeTopBar(
         }
         Box(
             modifier = Modifier
-                .heightIn(min = 40.dp)
+                .heightIn(min = 34.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .border(1.dp, SolWhaleColors.HairlineStrong, RoundedCornerShape(999.dp))
-                .clickable(onClick = onSignIn)
-                .padding(horizontal = 18.dp, vertical = 9.dp),
+                .background(ToolsPalette.PrimaryBlue.copy(alpha = 0.16f))
+                .border(1.dp, ToolsPalette.PrimaryBlue.copy(alpha = 0.36f), RoundedCornerShape(999.dp))
+                .clickable(onClick = onOpenPlans)
+                .padding(horizontal = 14.dp, vertical = 7.dp)
+                .semantics { contentDescription = "Current plan $planName, see plans" },
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "Sign in",
-                color = SolWhaleColors.TextPrimary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
+                text = planName,
+                color = Color(0xFF8FBBFF),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
             )
         }
     }
@@ -132,328 +171,272 @@ fun HomeScreen(
     onClearRecent: () -> Unit = {},
     onOpenAppsTab: () -> Unit,
     onOpenX: () -> Unit,
+    scamShieldOn: Boolean = false,
+    lastScanFlaggedRisk: Boolean = false,
+    recentRisk: Map<String, Boolean> = emptyMap(),
+    onOpenScanTab: () -> Unit = {},
+    onScanLink: () -> Unit = {},
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
-    var sheetOpen by rememberSaveable { mutableStateOf(false) }
-    val focusManager = LocalFocusManager.current
-    val searching = query.isNotBlank()
-    val domain = remember(query) { DomainDetector.normaliseDomain(query) }
-
-    fun submit() {
-        val d = DomainDetector.normaliseDomain(query)
-        if (d != null) {
-            focusManager.clearFocus()
-            onScanDomain(d)
-            query = ""
-            return
-        }
-        val first = ToolDirectory.search(query).firstOrNull()
-        if (first != null) {
-            focusManager.clearFocus()
-            onOpenTool(first)
-        }
-    }
-
+    val state = protectionState(scamShieldOn, lastScanFlaggedRisk)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(SolWhaleColors.Canvas)
-            .imePadding(),
+            .ambientTopGlow()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
     ) {
-        AnimatedContent(
-            targetState = searching,
-            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
-            label = "home-state",
-            modifier = Modifier.weight(1f),
-        ) { isSearching ->
-            if (!isSearching) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            text = "What do you want\nto protect today?",
-                            color = SolWhaleColors.TextPrimary,
-                            fontSize = 28.sp,
-                            lineHeight = 36.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center,
-                            letterSpacing = (-0.4).sp,
-                        )
-                        Spacer(modifier = Modifier.height(20.dp))
-                        SearchPill(
-                            query = query,
-                            onQueryChange = { query = it },
-                            onPlus = { sheetOpen = true },
-                            onSubmit = { submit() },
-                            focused = false,
-                        )
-                        Spacer(modifier = Modifier.height(20.dp))
-                        GroupedContainer {
-                            homeQuickActions.forEachIndexed { index, action ->
-                                if (index > 0) GroupDivider()
-                                GroupedRow(
-                                    icon = action.icon,
-                                    accent = action.tileColor,
-                                    title = action.title,
-                                    subtitle = action.subtitle,
-                                    tileColor = action.tileColor,
-                                    tileBorder = action.tileColor,
-                                    glyphColor = ToolsPalette.White,
-                                    tileCornerRadius = 12.dp,
-                                    onClick = {
-                                        if (action.toolId == null) onOpenAppsTab()
-                                        else ToolDirectory.byId(action.toolId)?.let(onOpenTool)
-                                    },
-                                )
+        Spacer(modifier = Modifier.height(6.dp))
+        HeroStatusCard(
+            state = state,
+            scamShieldOn = scamShieldOn,
+            checksRun = checksRun,
+            onQuickCheck = { ToolDirectory.byId("wiretap-check")?.let(onOpenTool) },
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        SectionLabel("Quick actions")
+        homeQuickActions.chunked(2).forEachIndexed { rowIndex, pair ->
+            if (rowIndex > 0) Spacer(modifier = Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pair.forEach { action ->
+                    BentoCard(
+                        action = action,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            when (action.toolId) {
+                                null -> onScanLink()
+                                else -> ToolDirectory.byId(action.toolId)?.let(onOpenTool)
                             }
-                        }
-                        if (recent.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(26.dp))
-                            RecentChecksStrip(
-                                recent = recent,
-                                checksRun = checksRun,
-                                onOpenRecent = onOpenRecent,
-                                onRemoveRecent = onRemoveRecent,
-                                onClearRecent = onClearRecent,
-                            )
-                        }
-                    }
-                    XPill(onClick = onOpenX, modifier = Modifier.align(Alignment.CenterHorizontally))
-                    Spacer(modifier = Modifier.height(14.dp))
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 20.dp),
-                ) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    SearchPill(
-                        query = query,
-                        onQueryChange = { query = it },
-                        onPlus = { sheetOpen = true },
-                        onSubmit = { submit() },
-                        focused = true,
+                        },
                     )
-                    Spacer(modifier = Modifier.height(18.dp))
-                    val matches = remember(query, domain) {
-                        if (domain != null) ToolDirectory.entries.filter {
-                            it.target is com.solwhalelabs.app.data.ToolTarget.NativeCheck &&
-                                (it.target as com.solwhalelabs.app.data.ToolTarget.NativeCheck).check.let { c ->
-                                    c == com.solwhalelabs.app.data.CheckType.WEBSITE ||
-                                        c == com.solwhalelabs.app.data.CheckType.AI_APP ||
-                                        c == com.solwhalelabs.app.data.CheckType.STORE
-                                }
-                        } + ToolDirectory.entries.filter { it.id == "website-watchdog" || it.id == "ddos-bot-lockdown" }
-                        else ToolDirectory.search(query)
+                }
+                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+        Spacer(modifier = Modifier.height(22.dp))
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.weight(1f)) { SectionLabel("Recent activity") }
+            if (recent.isNotEmpty()) {
+                Text(
+                    text = "See all",
+                    color = ToolsPalette.Blue,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(onClick = onOpenScanTab)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+        }
+        GroupedContainer {
+            if (recent.isEmpty()) {
+                Text(
+                    text = "Your recent checks will appear here.",
+                    color = SolWhaleColors.TextMuted,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
+                )
+            }
+            recent.take(3).forEachIndexed { index, item ->
+                if (index > 0) GroupDivider()
+                val check = CheckType.entries.firstOrNull { it.id == item.checkId }
+                val (icon, hue) = recentScanTile(check)
+                val risk = recentRisk[recentRiskKey(item)]
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenRecent(item) }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SmallTintTile(icon, hue)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = item.target,
+                            color = SolWhaleColors.TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(check?.pillLabel ?: "Check", color = SolWhaleColors.TextMuted, fontSize = 12.sp)
                     }
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(bottom = 20.dp),
-                    ) {
-                        if (domain != null) {
-                            item {
-                                ScanDomainCard(domain = domain, onClick = {
-                                    focusManager.clearFocus()
-                                    onScanDomain(domain)
-                                    query = ""
-                                })
-                                Spacer(modifier = Modifier.height(8.dp))
-                            }
-                        }
-                        item {
-                            Text(
-                                text = "MATCHING TOOLS",
-                                color = SolWhaleColors.Placeholder,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 1.4.sp,
-                                modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 2.dp),
-                            )
-                        }
-                        if (matches.isEmpty()) {
-                            item {
-                                Text(
-                                    text = "No tools match that yet. Try a word like wifi, breach, wallet or shopify, or enter a website to scan it.",
-                                    color = SolWhaleColors.TextMuted,
-                                    fontSize = 13.sp,
-                                    lineHeight = 19.sp,
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
-                                )
-                            }
-                        }
-                        items(matches, key = { it.id }) { tool ->
-                            ToolCard(tool = tool, onClick = {
-                                focusManager.clearFocus()
-                                onOpenTool(tool)
-                            })
-                        }
+                    if (risk != null) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        ResultPill(risk)
                     }
                 }
             }
         }
-    }
-
-    if (sheetOpen) {
-        ToolSheet(
-            recent = recent,
-            onDismiss = { sheetOpen = false },
-            onOpenTool = {
-                sheetOpen = false
-                onOpenTool(it)
-            },
-            onRemoveRecent = onRemoveRecent,
-            onClearRecent = onClearRecent,
-            onOpenRecent = {
-                sheetOpen = false
-                onOpenRecent(it)
-            },
-        )
+        Spacer(modifier = Modifier.height(18.dp))
+        XPill(onClick = onOpenX, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Spacer(modifier = Modifier.height(20.dp))
     }
 }
 
 @Composable
-private fun SearchPill(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onPlus: () -> Unit,
-    onSubmit: () -> Unit,
-    focused: Boolean,
+private fun HeroStatusCard(
+    state: ProtectionState,
+    scamShieldOn: Boolean,
+    checksRun: Int,
+    onQuickCheck: () -> Unit,
 ) {
-    var hasFocus by remember { mutableStateOf(false) }
-    val active = query.isNotBlank()
-    Row(
+    val ring = when (state) {
+        ProtectionState.PROTECTED -> ToolsPalette.ProtectedEmerald
+        ProtectionState.ATTENTION -> ToolsPalette.AttentionAmber
+        ProtectionState.RISK -> ToolsPalette.RiskCoral
+    }
+    val headline = when (state) {
+        ProtectionState.PROTECTED -> "Protected"
+        ProtectionState.ATTENTION -> "Needs attention"
+        ProtectionState.RISK -> "Risk flagged"
+    }
+    val checksLabel = RecentChecks.counterLabel(checksRun)
+    val statusLine = (if (scamShieldOn) "Scam Shield On" else "Scam Shield Off") +
+        (if (checksLabel.isNotEmpty()) "  \u00B7  $checksLabel" else "") +
+        (if (state == ProtectionState.RISK) "  \u00B7  Last scan flagged risk" else "")
+    val shape = RoundedCornerShape(24.dp)
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(SolWhaleColors.SurfaceLow)
-            .border(
-                1.dp,
-                if (focused || hasFocus) SolWhaleColors.FocusBorder else SolWhaleColors.HairlineStrong,
-                RoundedCornerShape(28.dp),
-            )
-            .padding(start = 8.dp, end = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clip(shape)
+            .background(SolWhaleColors.GroupSurface.copy(alpha = 0.92f))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+            .padding(18.dp),
     ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.size(88.dp), contentAlignment = Alignment.Center) {
+                Canvas(modifier = Modifier.size(88.dp)) {
+                    val stroke = 6.dp.toPx()
+                    val inset = stroke / 2f
+                    drawArc(
+                        color = ring.copy(alpha = 0.16f),
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = Size(size.width - stroke, size.height - stroke),
+                        style = Stroke(width = stroke),
+                    )
+                    drawArc(
+                        color = ring,
+                        startAngle = -90f,
+                        sweepAngle = if (state == ProtectionState.PROTECTED) 360f else 270f,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = Size(size.width - stroke, size.height - stroke),
+                        style = Stroke(width = stroke, cap = StrokeCap.Round),
+                    )
+                }
+                LineIcon(Glyph.SHIELD, ring, size = 34.dp, strokeWidth = 1.9.dp)
+            }
+            Spacer(modifier = Modifier.width(18.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = headline,
+                    color = SolWhaleColors.TextPrimary,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.3).sp,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = statusLine,
+                    color = SolWhaleColors.TextMuted,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
         Box(
             modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onPlus)
-                .semantics { contentDescription = "Browse all tools" },
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(ToolsPalette.PrimaryBlue)
+                .clickable(onClick = onQuickCheck),
             contentAlignment = Alignment.Center,
         ) {
-            LineIcon(Glyph.PLUS, SolWhaleColors.TextSecondary, size = 22.dp)
-        }
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 6.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            if (query.isEmpty()) {
-                RotatingPlaceholder(paused = hasFocus)
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = TextStyle(color = SolWhaleColors.TextPrimary, fontSize = 16.sp),
-                cursorBrush = SolidColor(SolWhaleColors.TextPrimary),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Text,
-                    imeAction = ImeAction.Search,
-                    autoCorrectEnabled = false,
-                ),
-                keyboardActions = KeyboardActions(onSearch = { onSubmit() }, onGo = { onSubmit() }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onFocusChanged { hasFocus = it.isFocused }
-                    .semantics { contentDescription = "Search a tool or website" },
-            )
-        }
-        if (active) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .clickable { onQueryChange("") }
-                    .semantics { contentDescription = "Clear search" },
-                contentAlignment = Alignment.Center,
-            ) {
-                LineIcon(Glyph.CLOSE, SolWhaleColors.TextMuted, size = 14.dp)
-            }
-            Spacer(modifier = Modifier.width(4.dp))
-        }
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(if (active) ToolsPalette.ElectricBlue else SolWhaleColors.ArrowIdleBg)
-                .clickable(onClick = onSubmit)
-                .semantics { contentDescription = "Go" },
-            contentAlignment = Alignment.Center,
-        ) {
-            LineIcon(
-                Glyph.ARROW_UP,
-                if (active) ToolsPalette.White else SolWhaleColors.ArrowIdleFg,
-                size = 18.dp,
-                strokeWidth = 2.dp,
-            )
+            Text("Run Quick Check", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
 
 @Composable
-private fun RotatingPlaceholder(paused: Boolean) {
-    val hints = ToolDirectory.placeholderHints
-    var index by remember { mutableIntStateOf(0) }
-    LaunchedEffect(paused) {
-        if (paused) return@LaunchedEffect
-        while (true) {
-            delay(3500)
-            index = (index + 1) % hints.size
+private fun BentoCard(action: HomeQuickAction, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = modifier
+            .heightIn(min = 104.dp)
+            .clip(shape)
+            .background(SolWhaleColors.GroupSurface)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        IconTile(icon = action.icon, accent = action.tileColor, tileColor = action.tileColor)
+        Spacer(modifier = Modifier.height(10.dp))
+        Column {
+            Text(
+                text = action.title,
+                color = SolWhaleColors.TextPrimary,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = action.subtitle,
+                color = SolWhaleColors.TextMuted,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-    }
-    Crossfade(targetState = index, animationSpec = tween(600), label = "placeholder") { i ->
-        Text(
-            text = hints[i],
-            color = SolWhaleColors.Placeholder,
-            fontSize = 16.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
+/** Small 32dp tinted glass tile used in compact recent rows. */
 @Composable
-private fun ShortcutPill(label: String, onClick: () -> Unit) {
+fun SmallTintTile(icon: SuiteIcon, hue: Color) {
+    val shape = RoundedCornerShape(10.dp)
     Box(
         modifier = Modifier
-            .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .background(SolWhaleColors.SurfaceLow)
-            .border(1.dp, SolWhaleColors.Hairline, RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 11.dp),
+            .size(32.dp)
+            .clip(shape)
+            .background(ToolsPalette.TileBase)
+            .background(hue.copy(alpha = 0.14f))
+            .border(1.dp, hue.copy(alpha = 0.24f), shape),
         contentAlignment = Alignment.Center,
     ) {
+        SuiteGlyph(icon, hue, 17.dp, strokeDp = 1.5.dp)
+    }
+}
+
+/** Result status pill for a recent scan: Clear (emerald) or Risk (coral). */
+@Composable
+fun ResultPill(risk: Boolean) {
+    val c = if (risk) ToolsPalette.RiskCoral else ToolsPalette.ProtectedEmerald
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(c.copy(alpha = 0.14f))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    ) {
         Text(
-            text = label,
-            color = SolWhaleColors.TextSecondary,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
+            text = if (risk) "Risk" else "Clear",
+            color = c,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
         )
     }
 }
+
+fun recentRiskKey(item: RecentCheck): String = item.checkId + "|" + item.target.trim().lowercase()
 
 @Composable
 fun XPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -479,89 +462,6 @@ fun XPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun RecentChecksStrip(
-    recent: List<RecentCheck>,
-    checksRun: Int,
-    onOpenRecent: (RecentCheck) -> Unit,
-    onRemoveRecent: (RecentCheck) -> Unit,
-    onClearRecent: () -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-          Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "Recent checks",
-                color = SolWhaleColors.TextMuted,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-            )
-            val label = RecentChecks.counterLabel(checksRun)
-            if (label.isNotEmpty()) {
-                Text(
-                    text = "  \u00B7  $label",
-                    color = SolWhaleColors.Placeholder,
-                    fontSize = 12.sp,
-                )
-            }
-          }
-          Text(
-                    text = "Clear",
-                    color = SolWhaleColors.TextSecondary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .clickable(onClick = onClearRecent)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        ) {
-            recent.take(6).forEach { item ->
-                Row(
-                    modifier = Modifier
-                        .heightIn(min = 38.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(SolWhaleColors.SurfaceLow)
-                        .border(1.dp, SolWhaleColors.Hairline, RoundedCornerShape(999.dp))
-                        .padding(start = 14.dp, end = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = item.target,
-                        color = SolWhaleColors.TextSecondary,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .clickable { onOpenRecent(item) }
-                            .padding(vertical = 9.dp),
-                    )
-                    Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .clickable { onRemoveRecent(item) }
-                                .semantics { contentDescription = "Remove recent check" },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            LineIcon(Glyph.CLOSE, SolWhaleColors.TextMuted, size = 14.dp)
-                        }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 fun ToolCard(
     tool: ToolEntry,
     onClick: () -> Unit,
@@ -582,12 +482,7 @@ fun ToolCard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = tool.title,
-                color = SolWhaleColors.TextPrimary,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Text(text = tool.title, color = SolWhaleColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = tool.subtitle,
@@ -599,48 +494,6 @@ fun ToolCard(
         }
         Spacer(modifier = Modifier.width(12.dp))
         LineIcon(Glyph.ARROW_RIGHT, SolWhaleColors.TextMuted, size = 18.dp)
-    }
-}
-
-@Composable
-private fun ScanDomainCard(domain: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(SolWhaleColors.SurfaceElevated)
-            .border(1.dp, SolWhaleColors.FocusBorder, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 15.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(ToolsPalette.ElectricBlue),
-            contentAlignment = Alignment.Center,
-        ) {
-            LineIcon(Glyph.SCAN, ToolsPalette.White, size = 18.dp)
-        }
-        Spacer(modifier = Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "Scan $domain now",
-                color = SolWhaleColors.TextPrimary,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height(3.dp))
-            Text(
-                text = "Launch live website hack check",
-                color = SolWhaleColors.TextMuted,
-                fontSize = 13.sp,
-            )
-        }
-        LineIcon(Glyph.ARROW_RIGHT, SolWhaleColors.TextPrimary, size = 18.dp)
     }
 }
 
@@ -792,9 +645,8 @@ internal data class HomeQuickAction(
 )
 
 internal val homeQuickActions: List<HomeQuickAction> = listOf(
-    HomeQuickAction("website-hack-check", "Website & Email", "Check hijacking, spoofing & DDoS", SuiteIcon.LINK, ToolsPalette.ElectricBlue),
-    HomeQuickAction("room-sweep", "Room Sweep", "Spot hidden cameras & Wi-Fi devices", SuiteIcon.ROOM, ToolsPalette.ElectricBlue),
-    HomeQuickAction("wiretap-check", "Phone Wiretap Check", "Scan for taps, spyware & risky settings", SuiteIcon.TAP, ToolsPalette.CoralRed),
-    HomeQuickAction("scam-scanner", "Scam Shield", "Check messages, QR codes & emails", SuiteIcon.SCAM, ToolsPalette.WarmOrange),
-    HomeQuickAction("passgen", "PassGen", "Passwords, passphrases & leak check", SuiteIcon.KEY, ToolsPalette.PunchyViolet),
+    HomeQuickAction(null, "Scan a link", "Websites, email & wallets", SuiteIcon.LINK, ToolsPalette.Blue),
+    HomeQuickAction("room-sweep", "Room Sweep", "Hidden cameras & Wi-Fi", SuiteIcon.ROOM, ToolsPalette.Blue),
+    HomeQuickAction("wiretap-check", "Wiretap Check", "Taps, spyware & settings", SuiteIcon.TAP, ToolsPalette.Amber),
+    HomeQuickAction("passgen", "PassGen", "Passwords & leak check", SuiteIcon.KEY, ToolsPalette.Violet),
 )

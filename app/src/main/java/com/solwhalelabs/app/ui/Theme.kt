@@ -6,11 +6,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 object SolWhaleColors {
-    val Canvas = Color(0xFF0B0C0F)
+    val Canvas = Color(0xFF0A0B0E)
     val NavBar = Color(0xFF0D0E12)
     val NavPill = Color(0xFF22242C)
     val NavInactive = Color(0xFF6E717C)
-    val GroupSurface = Color(0xFF15161A)
+    val GroupSurface = Color(0xFF141519)
     val GroupBorder = Color.White.copy(alpha = 0.08f)
     val RowDivider = Color.White.copy(alpha = 0.06f)
     val IconTile = Color(0xFF1D1F25)
@@ -34,7 +34,7 @@ object SolWhaleColors {
     val AccentRose = Color(0xFFD99AD0)
     val AccentLime = Color(0xFFB5D37A)
 
-    val SurfaceLow = Color(0xFF15161A)
+    val SurfaceLow = Color(0xFF141519)
     val SurfaceElevated = Color(0xFF1D1F25)
     val Hairline = Color.White.copy(alpha = 0.08f)
     val HairlineStrong = Color.White.copy(alpha = 0.12f)

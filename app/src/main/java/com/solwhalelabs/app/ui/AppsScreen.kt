@@ -34,7 +34,7 @@ val protectionRows = listOf(
         icon = SuiteIcon.ROOM,
         accent = SolWhaleColors.AccentSky,
         tierBadge = "Shield",
-        tileColor = ToolsPalette.ElectricBlue,
+        tileColor = ToolsPalette.Blue,
     ),
     SuiteRow(
         toolId = "wiretap-check",
@@ -43,7 +43,7 @@ val protectionRows = listOf(
         icon = SuiteIcon.TAP,
         accent = SolWhaleColors.AccentCoral,
         tierBadge = "Core",
-        tileColor = ToolsPalette.CoralRed,
+        tileColor = ToolsPalette.Amber,
     ),
     SuiteRow(
         toolId = "scam-scanner",
@@ -53,7 +53,7 @@ val protectionRows = listOf(
         accent = SolWhaleColors.AccentCoral,
         showsLiveStatus = true,
         tierBadge = "Shield",
-        tileColor = ToolsPalette.WarmOrange,
+        tileColor = ToolsPalette.Amber,
     ),
     SuiteRow(
         toolId = "shadow-map",
@@ -62,7 +62,7 @@ val protectionRows = listOf(
         icon = SuiteIcon.MAP,
         accent = SolWhaleColors.AccentEmerald,
         tierBadge = "Command",
-        tileColor = ToolsPalette.EmeraldTeal,
+        tileColor = ToolsPalette.Teal,
     ),
 )
 
@@ -74,7 +74,7 @@ val utilityRows = listOf(
         icon = SuiteIcon.KEY,
         accent = SolWhaleColors.AccentAmber,
         tierBadge = "Core",
-        tileColor = ToolsPalette.PunchyViolet,
+        tileColor = ToolsPalette.Violet,
     ),
     SuiteRow(
         toolId = "exif-stripper",
@@ -83,7 +83,7 @@ val utilityRows = listOf(
         icon = SuiteIcon.PHOTO,
         accent = SolWhaleColors.AccentBlue,
         tierBadge = "Core",
-        tileColor = ToolsPalette.ElectricBlue,
+        tileColor = ToolsPalette.Violet,
     ),
 )
 
@@ -125,7 +125,6 @@ fun AppsScreen(
                         tierBadge = row.tierBadge,
                         tileColor = row.tileColor,
                         tileBorder = row.tileColor,
-                        glyphColor = ToolsPalette.White,
                         tileCornerRadius = 12.dp,
                         pill = pill,
                         pillTone = tone,
@@ -152,7 +151,6 @@ fun AppsScreen(
                         tierBadge = row.tierBadge,
                         tileColor = row.tileColor,
                         tileBorder = row.tileColor,
-                        glyphColor = ToolsPalette.White,
                         tileCornerRadius = 12.dp,
                         onClick = { ToolDirectory.byId(row.toolId)?.let(onOpenApp) },
                     )
@@ -163,10 +161,9 @@ fun AppsScreen(
             GroupedContainer {
                 GroupedRow(
                     icon = SuiteIcon.SHIELD_EYE,
-                    accent = ToolsPalette.EmeraldTeal,
-                    tileColor = ToolsPalette.EmeraldTeal,
+                    accent = ToolsPalette.Amber,
+                    tileColor = ToolsPalette.Amber,
                     tileBorder = ToolsPalette.EmeraldTeal,
-                    glyphColor = ToolsPalette.White,
                     tileCornerRadius = 12.dp,
                     title = "NullSpy",
                     subtitle = "Zero-internet spyware scanner",

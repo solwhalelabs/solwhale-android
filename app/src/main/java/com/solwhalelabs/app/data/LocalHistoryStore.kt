@@ -30,13 +30,39 @@ class LocalHistoryStore(context: Context) {
         return updated
     }
 
+    /** Per-recent-check risk flags ("checkId|target" -> true when the result flagged risk). */
+    fun recentRisks(): Map<String, Boolean> =
+        prefs.getString(KEY_RISKS, "").orEmpty().split("\n").filter { it.isNotBlank() }.mapNotNull { line ->
+            val i = line.lastIndexOf(RISK_SEP)
+            if (i <= 0) null else line.substring(0, i) to (line.substring(i + 1) == "1")
+        }.toMap()
+
+    fun recordRisk(checkId: String, target: String, risk: Boolean) {
+        val key = checkId + "|" + target.trim().lowercase()
+        val updated = recentRisks().toMutableMap()
+        updated[key] = risk
+        val live = recent().map { it.checkId + "|" + it.target.trim().lowercase() }.toSet()
+        val kept = updated.filterKeys { it in live || it == key }
+        prefs.edit().putString(KEY_RISKS, kept.entries.joinToString("\n") { it.key + RISK_SEP + (if (it.value) "1" else "0") }).apply()
+    }
+
+    /** True when the most recent completed scan flagged risk. */
+    fun lastScanFlaggedRisk(): Boolean = prefs.getBoolean(KEY_LAST_RISK, false)
+
+    fun setLastScanFlaggedRisk(risk: Boolean) {
+        prefs.edit().putBoolean(KEY_LAST_RISK, risk).apply()
+    }
+
     fun clearRecent() {
-        prefs.edit().remove(KEY_RECENT).apply()
+        prefs.edit().remove(KEY_RECENT).remove(KEY_RISKS).putBoolean(KEY_LAST_RISK, false).apply()
     }
 
     companion object {
         private const val PREFS = "solwhale_local_history"
         private const val KEY_RECENT = "recent_checks"
         private const val KEY_COUNT = "checks_run"
+        private const val KEY_RISKS = "recent_risks"
+        private const val KEY_LAST_RISK = "last_scan_risk"
+        private const val RISK_SEP = "\u001E"
     }
 }
