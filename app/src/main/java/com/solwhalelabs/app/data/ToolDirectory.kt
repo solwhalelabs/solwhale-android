@@ -10,6 +10,8 @@ enum class NativeToolKind(val id: String, val title: String) {
     PASSWORD_LEAK("password-leak-check", "Password Leak Check"),
     FAKE_EMAIL("fake-email-check", "Fake Email Check"),
     DEVICE_HEALTH("device-health-check", "Device Health Check"),
+    ROOM_SWEEP("room-sweep", "Room Sweep"),
+    WIRETAP_CHECK("wiretap-check", "Phone Wiretap Check"),
 }
 
 /** Where a directory entry takes the user. */
@@ -202,6 +204,28 @@ object ToolDirectory {
                 "dependencies", "typosquat", "tampering", "supply chain", "malicious",
             ),
             target = ToolTarget.NativeCheck(CheckType.PACKAGES),
+        ),
+        ToolEntry(
+            id = "room-sweep",
+            title = "Room Sweep",
+            subtitle = "Spot hidden Wi-Fi cameras & sensors",
+            categories = setOf(ToolCategory.PERSONAL, ToolCategory.APPS),
+            keywords = listOf(
+                "room", "sweep", "hotel", "airbnb", "hidden camera", "camera", "cameras", "spy camera",
+                "magnetic", "magnet", "sensor", "mirror", "smoke detector", "rental",
+            ),
+            target = ToolTarget.NativeTool(NativeToolKind.ROOM_SWEEP),
+        ),
+        ToolEntry(
+            id = "wiretap-check",
+            title = "Phone Wiretap Check",
+            subtitle = "Scan for traffic taps & spyware hooks",
+            categories = setOf(ToolCategory.PERSONAL, ToolCategory.APPS),
+            keywords = listOf(
+                "wiretap", "tap", "spyware", "stalkerware", "proxy", "vpn", "certificate", "certificates",
+                "dns", "accessibility", "interception", "phone check", "hook", "hooks",
+            ),
+            target = ToolTarget.NativeTool(NativeToolKind.WIRETAP_CHECK),
         ),
         ToolEntry(
             id = "password-leak-check",
@@ -404,6 +428,10 @@ object RecentChecks {
         }
         return (listOf(clean) + rest).take(limit.coerceAtLeast(1))
     }
+
+    /** Removes one recent check (same check + same target, case-insensitive). */
+    fun remove(existing: List<RecentCheck>, entry: RecentCheck): List<RecentCheck> =
+        existing.filterNot { it.checkId == entry.checkId && it.target.equals(entry.target, ignoreCase = true) }
 
     fun incrementCounter(current: Int): Int = if (current < 0) 1 else current + 1
 

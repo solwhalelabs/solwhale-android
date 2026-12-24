@@ -129,6 +129,8 @@ fun HomeScreen(
     onOpenTool: (ToolEntry) -> Unit,
     onScanDomain: (String) -> Unit,
     onOpenRecent: (RecentCheck) -> Unit,
+    onRemoveRecent: (RecentCheck) -> Unit = {},
+    onClearRecent: () -> Unit = {},
     onOpenAppsTab: () -> Unit,
     onOpenX: () -> Unit,
 ) {
@@ -214,6 +216,8 @@ fun HomeScreen(
                                 recent = recent,
                                 checksRun = checksRun,
                                 onOpenRecent = onOpenRecent,
+                                onRemoveRecent = onRemoveRecent,
+                                onClearRecent = onClearRecent,
                             )
                         }
                     }
@@ -302,6 +306,8 @@ fun HomeScreen(
                 sheetOpen = false
                 onOpenTool(it)
             },
+            onRemoveRecent = onRemoveRecent,
+            onClearRecent = onClearRecent,
             onOpenRecent = {
                 sheetOpen = false
                 onOpenRecent(it)
@@ -461,12 +467,15 @@ private fun RecentChecksStrip(
     recent: List<RecentCheck>,
     checksRun: Int,
     onOpenRecent: (RecentCheck) -> Unit,
+    onRemoveRecent: (RecentCheck) -> Unit,
+    onClearRecent: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+          Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = "Recent checks",
                 color = SolWhaleColors.TextMuted,
@@ -481,6 +490,17 @@ private fun RecentChecksStrip(
                     fontSize = 12.sp,
                 )
             }
+          }
+          Text(
+                    text = "Clear",
+                    color = SolWhaleColors.TextSecondary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(onClick = onClearRecent)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
         }
         Spacer(modifier = Modifier.height(10.dp))
         Row(
@@ -490,15 +510,14 @@ private fun RecentChecksStrip(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         ) {
             recent.take(6).forEach { item ->
-                Box(
+                Row(
                     modifier = Modifier
                         .heightIn(min = 38.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .background(SolWhaleColors.SurfaceLow)
                         .border(1.dp, SolWhaleColors.Hairline, RoundedCornerShape(999.dp))
-                        .clickable { onOpenRecent(item) }
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                    contentAlignment = Alignment.Center,
+                        .padding(start = 14.dp, end = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = item.target,
@@ -506,7 +525,20 @@ private fun RecentChecksStrip(
                         fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .clickable { onOpenRecent(item) }
+                            .padding(vertical = 9.dp),
                     )
+                    Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .clickable { onRemoveRecent(item) }
+                                .semantics { contentDescription = "Remove recent check" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            LineIcon(Glyph.CLOSE, SolWhaleColors.TextMuted, size = 14.dp)
+                        }
                 }
             }
         }
@@ -603,6 +635,8 @@ private fun ToolSheet(
     onDismiss: () -> Unit,
     onOpenTool: (ToolEntry) -> Unit,
     onOpenRecent: (RecentCheck) -> Unit,
+    onRemoveRecent: (RecentCheck) -> Unit = {},
+    onClearRecent: () -> Unit = {},
 ) {
     var category by rememberSaveable { mutableStateOf(ToolCategory.ALL) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -662,14 +696,26 @@ private fun ToolSheet(
             ) {
                 if (recent.isNotEmpty() && category == ToolCategory.ALL) {
                     item {
-                        Text(
-                            text = "RECENT CHECKS",
-                            color = SolWhaleColors.Placeholder,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 1.4.sp,
-                            modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
-                        )
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "RECENT CHECKS",
+                                color = SolWhaleColors.Placeholder,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 1.4.sp,
+                                modifier = Modifier.weight(1f).padding(start = 4.dp, bottom = 2.dp),
+                            )
+                            Text(
+                    text = "Clear",
+                    color = SolWhaleColors.TextSecondary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(onClick = onClearRecent)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+                        }
                     }
                     item {
                         Row(
@@ -679,16 +725,33 @@ private fun ToolSheet(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             recent.forEach { item ->
-                                Box(
+                                Row(
                                     modifier = Modifier
                                         .heightIn(min = 38.dp)
                                         .clip(RoundedCornerShape(999.dp))
                                         .border(1.dp, SolWhaleColors.HairlineStrong, RoundedCornerShape(999.dp))
-                                        .clickable { onOpenRecent(item) }
-                                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                                    contentAlignment = Alignment.Center,
+                                        .padding(start = 14.dp, end = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(item.target, color = SolWhaleColors.TextSecondary, fontSize = 13.sp, maxLines = 1)
+                                    Text(
+                                        item.target,
+                                        color = SolWhaleColors.TextSecondary,
+                                        fontSize = 13.sp,
+                                        maxLines = 1,
+                                        modifier = Modifier
+                                            .clickable { onOpenRecent(item) }
+                                            .padding(vertical = 9.dp),
+                                    )
+                                    Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .clickable { onRemoveRecent(item) }
+                                .semantics { contentDescription = "Remove recent check" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            LineIcon(Glyph.CLOSE, SolWhaleColors.TextMuted, size = 14.dp)
+                        }
                                 }
                             }
                         }

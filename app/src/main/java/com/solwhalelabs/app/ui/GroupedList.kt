@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-enum class SuiteIcon { SCAM, WIFI, KEY, QR, PHOTO, MAP, LEAK, MAIL, PHONE, SHIELD_EYE, X_MARK, CLOCK, LINK, USER, DOC, LIFEBUOY }
+enum class SuiteIcon { ROOM, TAP, SCAM, WIFI, KEY, QR, PHOTO, MAP, LEAK, MAIL, PHONE, SHIELD_EYE, X_MARK, CLOCK, LINK, USER, DOC, LIFEBUOY }
 
 enum class StatusTone { GREEN, SLATE }
 
@@ -204,6 +204,20 @@ fun SuiteGlyph(icon: SuiteIcon, color: Color, size: Dp) {
         fun p(x: Float, y: Float) = Offset(x * w, y * h)
         fun line(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(color, p(x1, y1), p(x2, y2), sw, StrokeCap.Round)
         when (icon) {
+            SuiteIcon.ROOM -> {
+                drawRoundRect(color, p(0.12f, 0.34f), Size(w * 0.58f, h * 0.34f), CornerRadius(w * 0.1f), stroke)
+                drawCircle(color, w * 0.09f, p(0.34f, 0.51f), style = stroke)
+                line(0.7f, 0.42f, 0.88f, 0.3f)
+                line(0.88f, 0.3f, 0.88f, 0.72f)
+                line(0.88f, 0.72f, 0.7f, 0.6f)
+                line(0.28f, 0.68f, 0.28f, 0.84f)
+            }
+            SuiteIcon.TAP -> {
+                drawRoundRect(color, p(0.3f, 0.08f), Size(w * 0.4f, h * 0.84f), CornerRadius(w * 0.1f), stroke)
+                drawArc(color, 210f, 120f, false, p(0.02f, 0.26f), Size(w * 0.3f, h * 0.48f), style = stroke)
+                drawArc(color, 30f, 120f, false, p(0.68f, 0.26f), Size(w * 0.3f, h * 0.48f), style = stroke)
+                line(0.42f, 0.78f, 0.58f, 0.78f)
+            }
             SuiteIcon.SCAM -> {
                 drawRoundRect(color, p(0.1f, 0.16f), Size(w * 0.8f, h * 0.56f), CornerRadius(w * 0.16f), stroke)
                 line(0.3f, 0.72f, 0.24f, 0.88f)

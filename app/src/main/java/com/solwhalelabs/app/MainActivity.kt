@@ -45,6 +45,8 @@ class MainActivity : ComponentActivity() {
             loadRecent = { history.recent() },
             loadChecksRun = { history.checksRun() },
             recordCheck = { id, target -> history.record(id, target) },
+            removeRecentCheck = { entry -> history.removeRecent(entry) },
+            clearRecentChecks = { history.clearRecent() },
             passgenWords = wordlist,
             onCopySensitive = ::copySensitive,
             onWipeClipboard = ::wipeClipboard,

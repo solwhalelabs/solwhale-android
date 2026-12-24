@@ -62,8 +62,10 @@ import com.solwhalelabs.app.ui.tools.WifiRadarToolScreen
 import com.solwhalelabs.app.ui.tools.PasswordLeakToolScreen
 import com.solwhalelabs.app.ui.tools.FakeEmailToolScreen
 import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
+import com.solwhalelabs.app.ui.tools.RoomSweepToolScreen
+import com.solwhalelabs.app.ui.tools.WiretapCheckToolScreen
 
-const val APP_VERSION_LABEL = "SolWhale v1.3.1"
+const val APP_VERSION_LABEL = "SolWhale v1.4.0"
 
 enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
@@ -83,6 +85,8 @@ class AppActions(
     val loadRecent: () -> List<RecentCheck>,
     val loadChecksRun: () -> Int,
     val recordCheck: (String, String) -> Pair<List<RecentCheck>, Int>,
+    val removeRecentCheck: (RecentCheck) -> List<RecentCheck>,
+    val clearRecentChecks: () -> Unit,
     val passgenWords: List<String>,
     val onCopySensitive: (String) -> Unit,
     val onWipeClipboard: (String) -> Unit,
@@ -195,6 +199,12 @@ fun SolWhaleApp(actions: AppActions) {
                 NativeToolKind.DEVICE_HEALTH -> DeviceHealthToolScreen(
                     onClose = { activeNativeTool = null },
                 )
+                NativeToolKind.ROOM_SWEEP -> RoomSweepToolScreen(
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.WIRETAP_CHECK -> WiretapCheckToolScreen(
+                    onClose = { activeNativeTool = null },
+                )
             }
         }
         return
@@ -251,6 +261,8 @@ fun SolWhaleApp(actions: AppActions) {
                         onOpenTool = ::openTool,
                         onScanDomain = { domain -> launchScan(CheckType.WEBSITE, domain, true) },
                         onOpenRecent = ::openRecent,
+                        onRemoveRecent = { entry -> recent = actions.removeRecentCheck(entry) },
+                        onClearRecent = { actions.clearRecentChecks(); recent = emptyList() },
                         onOpenAppsTab = { activeTab = AppTab.APPS },
                         onOpenX = { actions.onOpenExternal(ShareText.X_URL) },
                     )
@@ -278,6 +290,8 @@ fun SolWhaleApp(actions: AppActions) {
                         },
                         recent = recent,
                         onOpenRecent = ::openRecent,
+                        onRemoveRecent = { entry -> recent = actions.removeRecentCheck(entry) },
+                        onClearRecent = { actions.clearRecentChecks(); recent = emptyList() },
                         onOpenWifiRadar = { activeNativeTool = NativeToolKind.WIFI_RADAR },
                     )
                     AppTab.APPS -> AppsScreen(

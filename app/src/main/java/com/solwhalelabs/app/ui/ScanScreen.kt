@@ -74,6 +74,8 @@ internal fun ScanScreen(
     onShareResult: (ScanResult) -> Unit = {},
     recent: List<com.solwhalelabs.app.data.RecentChecks.RecentCheck> = emptyList(),
     onOpenRecent: (com.solwhalelabs.app.data.RecentChecks.RecentCheck) -> Unit = {},
+    onRemoveRecent: (com.solwhalelabs.app.data.RecentChecks.RecentCheck) -> Unit = {},
+    onClearRecent: () -> Unit = {},
     onOpenWifiRadar: () -> Unit = {},
 ) {
     var selectedCheck by rememberSaveable { mutableStateOf(CheckType.WEBSITE) }
@@ -374,18 +376,46 @@ internal fun ScanScreen(
 
         if (recent.isNotEmpty()) {
             Spacer(modifier = Modifier.height(24.dp))
-            SectionLabel("Recent checks")
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.weight(1f)) { SectionLabel("Recent checks") }
+                Text(
+                    text = "Clear",
+                    color = SolWhaleColors.TextSecondary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(onClick = onClearRecent)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
             GroupedContainer {
                 recent.take(5).forEachIndexed { index, item ->
                     if (index > 0) GroupDivider()
                     val check = CheckType.entries.firstOrNull { it.id == item.checkId }
-                    GroupedRow(
-                        icon = SuiteIcon.CLOCK,
-                        accent = SolWhaleColors.AccentBlue,
-                        title = item.target,
-                        subtitle = check?.pillLabel ?: "Check",
-                        onClick = { onOpenRecent(item) },
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            GroupedRow(
+                                icon = SuiteIcon.CLOCK,
+                                accent = SolWhaleColors.AccentBlue,
+                                title = item.target,
+                                subtitle = check?.pillLabel ?: "Check",
+                                onClick = { onOpenRecent(item) },
+                                showChevron = false,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .padding(end = 10.dp)
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable { onRemoveRecent(item) }
+                                .semantics { contentDescription = "Remove recent check" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            LineIcon(Glyph.CLOSE, SolWhaleColors.TextMuted, size = 16.dp)
+                        }
+                    }
                 }
             }
         }

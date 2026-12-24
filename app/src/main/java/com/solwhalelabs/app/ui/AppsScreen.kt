@@ -26,6 +26,8 @@ data class SuiteRow(
 )
 
 val securitySuiteRows = listOf(
+    SuiteRow("room-sweep", "Room Sweep", "On-device", StatusTone.GREEN, "Spot hidden Wi-Fi cameras & sensors", SuiteIcon.ROOM, SolWhaleColors.AccentSky),
+    SuiteRow("wiretap-check", "Phone Wiretap Check", "On-device", StatusTone.GREEN, "Scan for traffic taps & spyware hooks", SuiteIcon.TAP, SolWhaleColors.AccentCoral),
     SuiteRow("scam-scanner", "Scam Scanner", "Offline", StatusTone.SLATE, "Analyse texts, links, and WhatsApps", SuiteIcon.SCAM, SolWhaleColors.AccentCoral),
     SuiteRow("wifi-radar", "Wi-Fi Radar", "On-device", StatusTone.GREEN, "Scan devices on your Wi-Fi", SuiteIcon.WIFI, SolWhaleColors.AccentTeal),
     SuiteRow("passgen", "PassGen", "Offline", StatusTone.SLATE, "Generate strong offline passwords", SuiteIcon.KEY, SolWhaleColors.AccentAmber),

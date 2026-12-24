@@ -23,6 +23,13 @@ class LocalHistoryStore(context: Context) {
         return updated to count
     }
 
+    /** Removes one saved recent check and returns the updated list. */
+    fun removeRecent(entry: RecentCheck): List<RecentCheck> {
+        val updated = RecentChecks.remove(recent(), entry)
+        prefs.edit().putString(KEY_RECENT, updated.joinToString("\n") { it.encode() }).apply()
+        return updated
+    }
+
     fun clearRecent() {
         prefs.edit().remove(KEY_RECENT).apply()
     }
