@@ -1,0 +1,375 @@
+package com.solwhalelabs.app.auth
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+import java.net.URLDecoder
+
+data class AuthUser(
+    val email: String,
+    val marketingOptIn: Boolean,
+    val xUsername: String? = null,
+    val authProvider: String = "email",
+    val needsEmail: Boolean = false,
+)
+
+sealed class AuthResult<out T> {
+    data class Ok<T>(val data: T) : AuthResult<T>()
+    data class Err(
+        val message: String,
+        val statusCode: Int = -1,
+        val isUnauthorized: Boolean = false,
+    ) : AuthResult<Nothing>()
+}
+
+sealed class AuthCallbackResult {
+    data class Success(
+        val token: String,
+        val needsEmail: Boolean,
+        val xUsername: String?,
+    ) : AuthCallbackResult()
+
+    data class Error(val message: String) : AuthCallbackResult()
+    data object Ignored : AuthCallbackResult()
+}
+
+/** Pure JVM parser for solwhale://auth/callback deep links returned by X OAuth. */
+object AuthCallbackParser {
+    const val SCHEME = "solwhale"
+    const val HOST = "auth"
+    const val PATH = "/callback"
+
+    fun parse(rawUri: String?): AuthCallbackResult {
+        if (rawUri.isNullOrBlank()) return AuthCallbackResult.Ignored
+        val uri = runCatching { URI(rawUri.trim()) }.getOrNull() ?: return AuthCallbackResult.Ignored
+        if (!uri.scheme.equals(SCHEME, ignoreCase = true)) return AuthCallbackResult.Ignored
+        if (!uri.host.equals(HOST, ignoreCase = true)) return AuthCallbackResult.Ignored
+        val path = uri.path.orEmpty().trimEnd('/')
+        if (path != PATH) return AuthCallbackResult.Ignored
+
+        val params = parseQuery(uri.rawQuery.orEmpty())
+        val error = params["error"]?.trim().orEmpty()
+        if (error.isNotEmpty()) {
+            val friendly = when (error.lowercase()) {
+                "access_denied", "cancelled", "canceled", "user_cancelled" ->
+                    "X sign-in was cancelled. Try again or continue with email."
+                "not_configured", "unavailable" ->
+                    "X sign-in is temporarily unavailable. Continue with email instead."
+                else ->
+                    "Could not complete X sign-in. Try again or continue with email."
+            }
+            return AuthCallbackResult.Error(friendly)
+        }
+        val token = params["token"]?.trim().orEmpty()
+        if (token.isEmpty()) {
+            return AuthCallbackResult.Error("Could not complete X sign-in. Try again or continue with email.")
+        }
+        val needsEmail = params["needs_email"]?.trim()?.equals("true", ignoreCase = true) == true
+        val xUsername = params["x_username"]?.trim()?.removePrefix("@")?.ifBlank { null }
+        return AuthCallbackResult.Success(
+            token = token,
+            needsEmail = needsEmail,
+            xUsername = xUsername,
+        )
+    }
+
+    private fun parseQuery(rawQuery: String): Map<String, String> {
+        if (rawQuery.isBlank()) return emptyMap()
+        val out = LinkedHashMap<String, String>()
+        for (part in rawQuery.split('&')) {
+            if (part.isEmpty()) continue
+            val idx = part.indexOf('=')
+            val key = decode(if (idx >= 0) part.substring(0, idx) else part)
+            val value = if (idx >= 0) decode(part.substring(idx + 1)) else ""
+            if (key.isNotEmpty()) out[key] = value
+        }
+        return out
+    }
+
+    private fun decode(s: String): String =
+        runCatching { URLDecoder.decode(s, "UTF-8") }.getOrDefault(s)
+}
+
+/** Pure validation helpers matching the SolWhale Auth Worker contract. */
+object AuthValidator {
+    private val EMAIL_REGEX = Regex(
+        """^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"""
+    )
+    private val CODE_REGEX = Regex("""^\d{6}$""")
+
+    fun normaliseEmail(raw: String): String? {
+        val e = raw.trim().lowercase()
+        if (e.isEmpty() || e.length > 254 || e.contains("..")) return null
+        return if (EMAIL_REGEX.matches(e)) e else null
+    }
+
+    fun normaliseCode(raw: String): String = raw.filter { it.isDigit() }.take(6)
+
+    fun isValidCode(raw: String): Boolean = CODE_REGEX.matches(raw.trim())
+}
+
+/** Pure JSON request builders and response parsers for https://auth.solwhalelabs.com. */
+object AuthProtocol {
+    fun requestCodeBody(email: String): String =
+        JSONObject().put("email", email).toString()
+
+    fun verifyCodeBody(email: String, code: String, marketingOptIn: Boolean): String =
+        JSONObject()
+            .put("email", email)
+            .put("code", code)
+            .put("marketing_opt_in", marketingOptIn)
+            .toString()
+
+    fun completeEmailBody(email: String, marketingOptIn: Boolean): String =
+        JSONObject()
+            .put("email", email)
+            .put("marketing_opt_in", marketingOptIn)
+            .toString()
+
+    fun preferencesBody(marketingOptIn: Boolean): String =
+        JSONObject().put("marketing_opt_in", marketingOptIn).toString()
+
+    fun parseRequestCode(status: Int, body: String): AuthResult<Int> {
+        if (status !in 200..299) return errorFor(status, body)
+        val obj = parseObj(body) ?: return AuthResult.Err("Unexpected response from SolWhale.", status)
+        if (!obj.optBoolean("ok", false)) return errorFor(status, body)
+        return AuthResult.Ok(obj.optInt("expires_in_seconds", 600))
+    }
+
+    fun parseVerifyCode(status: Int, body: String): AuthResult<AuthSession> {
+        if (status !in 200..299) return errorFor(status, body)
+        val obj = parseObj(body) ?: return AuthResult.Err("Unexpected response from SolWhale.", status)
+        if (!obj.optBoolean("ok", false)) return errorFor(status, body)
+        val token = obj.optString("token", "").trim()
+        val user = obj.optJSONObject("user")
+        val email = user?.optString("email", "")?.trim()?.lowercase().orEmpty()
+        if (token.isEmpty() || email.isEmpty()) {
+            return AuthResult.Err("Unexpected sign-in response. Please try again.", status)
+        }
+        val optIn = user?.optBoolean("marketing_opt_in", false) ?: false
+        val xUsername = optNullableString(user, "x_username")?.removePrefix("@")
+        val provider = optNullableString(user, "auth_provider") ?: "email"
+        return AuthResult.Ok(
+            AuthSession(
+                token = token,
+                email = email,
+                marketingOptIn = optIn,
+                xUsername = xUsername,
+                authProvider = provider,
+                needsEmail = false,
+            )
+        )
+    }
+
+    fun parseUserResponse(status: Int, body: String): AuthResult<AuthUser> {
+        if (status !in 200..299) return errorFor(status, body)
+        val obj = parseObj(body) ?: return AuthResult.Err("Unexpected response from SolWhale.", status)
+        if (!obj.optBoolean("ok", false)) return errorFor(status, body)
+        val user = obj.optJSONObject("user")
+            ?: return AuthResult.Err("Unexpected response from SolWhale.", status)
+        val email = optNullableString(user, "email")?.lowercase().orEmpty()
+        val xUsername = optNullableString(user, "x_username")?.removePrefix("@")
+        val provider = optNullableString(user, "auth_provider")?.lowercase() ?: if (xUsername != null) "x" else "email"
+        val needsEmail = if (user.has("needs_email")) {
+            user.optBoolean("needs_email", email.isEmpty())
+        } else {
+            email.isEmpty()
+        }
+        if (email.isEmpty() && !needsEmail) {
+            return AuthResult.Err("Unexpected response from SolWhale.", status)
+        }
+        return AuthResult.Ok(
+            AuthUser(
+                email = email,
+                marketingOptIn = user.optBoolean("marketing_opt_in", false),
+                xUsername = xUsername,
+                authProvider = provider,
+                needsEmail = needsEmail,
+            )
+        )
+    }
+
+    fun parseDeleteAccount(status: Int, body: String): AuthResult<Boolean> {
+        if (status !in 200..299) return errorFor(status, body)
+        val obj = parseObj(body) ?: return AuthResult.Err("Unexpected response from SolWhale.", status)
+        if (!obj.optBoolean("ok", false)) return errorFor(status, body)
+        return AuthResult.Ok(obj.optBoolean("deleted", true))
+    }
+
+    internal fun errorFor(status: Int, body: String): AuthResult.Err {
+        if (status == -1) {
+            return AuthResult.Err(
+                message = body.ifBlank { "Could not reach SolWhale. Check your connection and try again." },
+                statusCode = -1,
+            )
+        }
+        val serverMsg = parseObj(body)?.optString("error", "")?.trim().orEmpty()
+        val fallback = when (status) {
+            400 -> "Check your input and try again."
+            401 -> "Your session or code is no longer valid."
+            429 -> "Too many attempts. Please wait a few minutes and try again."
+            in 500..599 -> "SolWhale sign-in is temporarily unavailable. Please try again shortly."
+            else -> "Something went wrong. Please try again."
+        }
+        return AuthResult.Err(
+            message = serverMsg.ifBlank { fallback },
+            statusCode = status,
+            isUnauthorized = status == 401,
+        )
+    }
+
+    private fun optNullableString(obj: JSONObject?, key: String): String? {
+        if (obj == null || !obj.has(key) || obj.isNull(key)) return null
+        return obj.optString(key, "").trim().ifBlank { null }
+    }
+
+    private fun parseObj(body: String): JSONObject? = runCatching { JSONObject(body) }.getOrNull()
+}
+
+interface AuthTransport {
+    fun request(
+        method: String,
+        url: String,
+        jsonBody: String? = null,
+        bearerToken: String? = null,
+    ): Pair<Int, String>
+}
+
+class HttpAuthTransport : AuthTransport {
+    override fun request(
+        method: String,
+        url: String,
+        jsonBody: String?,
+        bearerToken: String?,
+    ): Pair<Int, String> {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = method
+                connectTimeout = 12_000
+                readTimeout = 18_000
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("User-Agent", "SolWhale-Android/1.6.1")
+                if (!bearerToken.isNullOrBlank()) {
+                    setRequestProperty("Authorization", "Bearer " + bearerToken.trim())
+                }
+                if (jsonBody != null) {
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    OutputStreamWriter(outputStream, Charsets.UTF_8).use { it.write(jsonBody) }
+                }
+            }
+            val code = conn.responseCode
+            val stream = if (code in 200..399) conn.inputStream else conn.errorStream
+            val text = if (stream != null) {
+                BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
+            } else {
+                ""
+            }
+            code to text
+        } catch (_: Exception) {
+            -1 to "Could not reach SolWhale. Check your connection and try again."
+        } finally {
+            conn?.disconnect()
+        }
+    }
+}
+
+class AuthApiClient(
+    private val baseUrl: String = AUTH_BASE_URL,
+    private val transport: AuthTransport = HttpAuthTransport(),
+) {
+    suspend fun requestCode(rawEmail: String): AuthResult<Int> = withContext(Dispatchers.IO) {
+        val email = AuthValidator.normaliseEmail(rawEmail)
+            ?: return@withContext AuthResult.Err("Enter a valid email address.", 400)
+        val (status, body) = transport.request(
+            method = "POST",
+            url = "$baseUrl/auth/request-code",
+            jsonBody = AuthProtocol.requestCodeBody(email),
+        )
+        AuthProtocol.parseRequestCode(status, body)
+    }
+
+    suspend fun verifyCode(
+        rawEmail: String,
+        rawCode: String,
+        marketingOptIn: Boolean,
+    ): AuthResult<AuthSession> = withContext(Dispatchers.IO) {
+        val email = AuthValidator.normaliseEmail(rawEmail)
+            ?: return@withContext AuthResult.Err("Enter a valid email address.", 400)
+        val code = AuthValidator.normaliseCode(rawCode)
+        if (!AuthValidator.isValidCode(code)) {
+            return@withContext AuthResult.Err("Enter the 6-digit code.", 400)
+        }
+        val (status, body) = transport.request(
+            method = "POST",
+            url = "$baseUrl/auth/verify-code",
+            jsonBody = AuthProtocol.verifyCodeBody(email, code, marketingOptIn),
+        )
+        AuthProtocol.parseVerifyCode(status, body)
+    }
+
+    suspend fun me(token: String): AuthResult<AuthUser> = withContext(Dispatchers.IO) {
+        val clean = token.trim()
+        if (clean.isEmpty()) return@withContext AuthResult.Err("Not signed in.", 401, isUnauthorized = true)
+        val (status, body) = transport.request(
+            method = "GET",
+            url = "$baseUrl/auth/me",
+            bearerToken = clean,
+        )
+        AuthProtocol.parseUserResponse(status, body)
+    }
+
+    suspend fun completeEmail(
+        token: String,
+        rawEmail: String,
+        marketingOptIn: Boolean,
+    ): AuthResult<AuthUser> = withContext(Dispatchers.IO) {
+        val clean = token.trim()
+        if (clean.isEmpty()) return@withContext AuthResult.Err("Not signed in.", 401, isUnauthorized = true)
+        val email = AuthValidator.normaliseEmail(rawEmail)
+            ?: return@withContext AuthResult.Err("Enter a valid email address.", 400)
+        val (status, body) = transport.request(
+            method = "POST",
+            url = "$baseUrl/auth/complete-email",
+            jsonBody = AuthProtocol.completeEmailBody(email, marketingOptIn),
+            bearerToken = clean,
+        )
+        AuthProtocol.parseUserResponse(status, body)
+    }
+
+    suspend fun updatePreferences(token: String, marketingOptIn: Boolean): AuthResult<AuthUser> =
+        withContext(Dispatchers.IO) {
+            val clean = token.trim()
+            if (clean.isEmpty()) return@withContext AuthResult.Err("Not signed in.", 401, isUnauthorized = true)
+            val (status, body) = transport.request(
+                method = "PATCH",
+                url = "$baseUrl/auth/preferences",
+                jsonBody = AuthProtocol.preferencesBody(marketingOptIn),
+                bearerToken = clean,
+            )
+            AuthProtocol.parseUserResponse(status, body)
+        }
+
+    suspend fun deleteAccount(token: String): AuthResult<Boolean> = withContext(Dispatchers.IO) {
+        val clean = token.trim()
+        if (clean.isEmpty()) return@withContext AuthResult.Err("Not signed in.", 401, isUnauthorized = true)
+        val (status, body) = transport.request(
+            method = "DELETE",
+            url = "$baseUrl/auth/account",
+            bearerToken = clean,
+        )
+        AuthProtocol.parseDeleteAccount(status, body)
+    }
+
+    companion object {
+        const val AUTH_BASE_URL = "https://auth.solwhalelabs.com"
+        const val X_AUTH_START_URL = "$AUTH_BASE_URL/auth/x/start"
+    }
+}

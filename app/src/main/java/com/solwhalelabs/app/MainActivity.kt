@@ -14,7 +14,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.solwhalelabs.app.auth.AuthApiClient
+import com.solwhalelabs.app.auth.AuthCallbackParser
+import com.solwhalelabs.app.auth.AuthCallbackResult
+import com.solwhalelabs.app.auth.AuthSessionStore
 import com.solwhalelabs.app.billing.BillingManager
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.solwhalelabs.app.data.LocalHistoryStore
 import com.solwhalelabs.app.tools.passgen.PassphraseGenerator
 import com.solwhalelabs.app.ui.AppActions
@@ -24,12 +29,17 @@ import com.solwhalelabs.app.ui.SolWhaleTheme
 class MainActivity : ComponentActivity() {
     private lateinit var history: LocalHistoryStore
     private lateinit var billingManager: BillingManager
+    private lateinit var authStore: AuthSessionStore
+    private val authClient = AuthApiClient()
+    private val authCallbackFlow = MutableStateFlow<AuthCallbackResult?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         history = LocalHistoryStore(this)
+        authStore = AuthSessionStore(this)
         billingManager = BillingManager(this)
         billingManager.startConnection()
+        handleAuthIntent(intent)
         val canvas = android.graphics.Color.parseColor("#0B0C0F")
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(canvas),
@@ -55,6 +65,8 @@ class MainActivity : ComponentActivity() {
             recordRecentRisk = { id, target, risk -> history.recordRisk(id, target, risk) },
             loadLastScanRisk = { history.lastScanFlaggedRisk() },
             saveLastScanRisk = { risk -> history.setLastScanFlaggedRisk(risk) },
+            loadLastDeviceExposure = { history.lastDeviceExposure() },
+            saveLastDeviceExposure = { exposure -> history.setLastDeviceExposure(exposure) },
             passgenWords = wordlist,
             onCopySensitive = ::copySensitive,
             onWipeClipboard = ::wipeClipboard,
@@ -64,11 +76,31 @@ class MainActivity : ComponentActivity() {
             onSubscribe = { productId -> billingManager.launchSubscription(this, productId) },
             onRestorePurchases = { billingManager.restorePurchases() },
             onClearBillingStatus = { billingManager.clearStatus() },
+            authClient = authClient,
+            loadAuthSession = { authStore.load() },
+            saveAuthSession = { session -> authStore.save(session) },
+            clearAuthSession = { authStore.clear() },
+            authCallbackFlow = authCallbackFlow,
+            onConsumeAuthCallback = { authCallbackFlow.value = null },
         )
         setContent {
             SolWhaleTheme {
                 SolWhaleApp(actions = actions)
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAuthIntent(intent)
+    }
+
+    private fun handleAuthIntent(intent: Intent?) {
+        val raw = intent?.dataString ?: return
+        val parsed = AuthCallbackParser.parse(raw)
+        if (parsed != AuthCallbackResult.Ignored) {
+            authCallbackFlow.value = parsed
         }
     }
 

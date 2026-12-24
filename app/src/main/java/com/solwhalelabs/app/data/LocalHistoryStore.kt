@@ -53,6 +53,16 @@ class LocalHistoryStore(context: Context) {
         prefs.edit().putBoolean(KEY_LAST_RISK, risk).apply()
     }
 
+    /** Latest Phone Wiretap Check exposure index (0..100), or null if never run. */
+    fun lastDeviceExposure(): Int? {
+        val raw = prefs.getInt(KEY_DEVICE_EXPOSURE, -1)
+        return if (raw >= 0) raw else null
+    }
+
+    fun setLastDeviceExposure(exposure: Int) {
+        prefs.edit().putInt(KEY_DEVICE_EXPOSURE, exposure.coerceAtLeast(0)).apply()
+    }
+
     fun clearRecent() {
         prefs.edit().remove(KEY_RECENT).remove(KEY_RISKS).putBoolean(KEY_LAST_RISK, false).apply()
     }
@@ -63,6 +73,7 @@ class LocalHistoryStore(context: Context) {
         private const val KEY_COUNT = "checks_run"
         private const val KEY_RISKS = "recent_risks"
         private const val KEY_LAST_RISK = "last_scan_risk"
+        private const val KEY_DEVICE_EXPOSURE = "last_device_exposure"
         private const val RISK_SEP = "\u001E"
     }
 }

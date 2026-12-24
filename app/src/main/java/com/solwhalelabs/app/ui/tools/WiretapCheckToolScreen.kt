@@ -59,6 +59,7 @@ import com.solwhalelabs.app.ui.SectionLabel
 import com.solwhalelabs.app.ui.SolWhaleColors
 import com.solwhalelabs.app.ui.StatusPill
 import com.solwhalelabs.app.ui.StatusTone
+import com.solwhalelabs.app.ui.ToolsPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -236,10 +237,10 @@ private fun ScanBar(progress: Float) {
 
 @Composable
 private fun ExposureRing(report: WiretapReport) {
-    val target = report.index / 100f
+    val target = if (report.index == 0) 1f else report.index / 100f
     val animated by animateFloatAsState(targetValue = target, animationSpec = tween(900), label = "ring")
     val ringColor = when (report.level) {
-        ExposureLevel.LOW -> SolWhaleColors.AccentEmerald
+        ExposureLevel.LOW -> ToolsPalette.ProtectedEmerald
         ExposureLevel.REVIEW -> SolWhaleColors.AccentAmber
         ExposureLevel.HIGH -> SolWhaleColors.AccentCoral
     }

@@ -80,12 +80,12 @@ import com.solwhalelabs.app.data.ToolEntry
 import kotlinx.coroutines.delay
 
 
-/** Real protection state for the Home hero ring, derived only from live app state. */
+/** Real device protection state for the Home hero ring (Phone Wiretap Check + Scam Shield only). */
 enum class ProtectionState { PROTECTED, ATTENTION, RISK }
 
-fun protectionState(scamShieldOn: Boolean, lastScanFlaggedRisk: Boolean): ProtectionState = when {
-    lastScanFlaggedRisk -> ProtectionState.RISK
-    scamShieldOn -> ProtectionState.PROTECTED
+fun homeProtectionState(scamShieldOn: Boolean, lastDeviceExposure: Int?): ProtectionState = when {
+    lastDeviceExposure != null && lastDeviceExposure > 0 -> ProtectionState.RISK
+    lastDeviceExposure == 0 && scamShieldOn -> ProtectionState.PROTECTED
     else -> ProtectionState.ATTENTION
 }
 
@@ -172,12 +172,12 @@ fun HomeScreen(
     onOpenAppsTab: () -> Unit,
     onOpenX: () -> Unit,
     scamShieldOn: Boolean = false,
-    lastScanFlaggedRisk: Boolean = false,
+    lastDeviceExposure: Int? = null,
     recentRisk: Map<String, Boolean> = emptyMap(),
     onOpenScanTab: () -> Unit = {},
     onScanLink: () -> Unit = {},
 ) {
-    val state = protectionState(scamShieldOn, lastScanFlaggedRisk)
+    val state = homeProtectionState(scamShieldOn, lastDeviceExposure)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -190,6 +190,7 @@ fun HomeScreen(
         HeroStatusCard(
             state = state,
             scamShieldOn = scamShieldOn,
+            lastDeviceExposure = lastDeviceExposure,
             checksRun = checksRun,
             onQuickCheck = { ToolDirectory.byId("wiretap-check")?.let(onOpenTool) },
         )
@@ -280,6 +281,7 @@ fun HomeScreen(
 private fun HeroStatusCard(
     state: ProtectionState,
     scamShieldOn: Boolean,
+    lastDeviceExposure: Int?,
     checksRun: Int,
     onQuickCheck: () -> Unit,
 ) {
@@ -294,9 +296,14 @@ private fun HeroStatusCard(
         ProtectionState.RISK -> "Risk flagged"
     }
     val checksLabel = RecentChecks.counterLabel(checksRun)
+    val devicePart = when {
+        lastDeviceExposure == null -> "Run a phone check"
+        lastDeviceExposure == 0 -> "Phone check clear"
+        else -> "Phone check flagged exposure"
+    }
     val statusLine = (if (scamShieldOn) "Scam Shield On" else "Scam Shield Off") +
-        (if (checksLabel.isNotEmpty()) "  \u00B7  $checksLabel" else "") +
-        (if (state == ProtectionState.RISK) "  \u00B7  Last scan flagged risk" else "")
+        "  \u00B7  " + devicePart +
+        (if (checksLabel.isNotEmpty()) "  \u00B7  " + checksLabel else "")
     val shape = RoundedCornerShape(24.dp)
     Column(
         modifier = Modifier

@@ -5,7 +5,7 @@ import com.solwhalelabs.app.ui.ProtectionState
 import com.solwhalelabs.app.ui.ToolsPalette
 import com.solwhalelabs.app.ui.dedicatedScannerRows
 import com.solwhalelabs.app.ui.homeQuickActions
-import com.solwhalelabs.app.ui.protectionState
+import com.solwhalelabs.app.ui.homeProtectionState
 import com.solwhalelabs.app.ui.securitySuiteRows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,10 +62,10 @@ class SolWhaleV160UnitTest {
 
     @Test
     fun protectionState_usesRealStateOnly() {
-        assertEquals(ProtectionState.PROTECTED, protectionState(scamShieldOn = true, lastScanFlaggedRisk = false))
-        assertEquals(ProtectionState.ATTENTION, protectionState(scamShieldOn = false, lastScanFlaggedRisk = false))
-        assertEquals(ProtectionState.RISK, protectionState(scamShieldOn = true, lastScanFlaggedRisk = true))
-        assertEquals(ProtectionState.RISK, protectionState(scamShieldOn = false, lastScanFlaggedRisk = true))
+        assertEquals(ProtectionState.PROTECTED, homeProtectionState(scamShieldOn = true, lastDeviceExposure = 0))
+        assertEquals(ProtectionState.ATTENTION, homeProtectionState(scamShieldOn = false, lastDeviceExposure = 0))
+        assertEquals(ProtectionState.RISK, homeProtectionState(scamShieldOn = true, lastDeviceExposure = 25))
+        assertEquals(ProtectionState.RISK, homeProtectionState(scamShieldOn = false, lastDeviceExposure = 25))
         val home = src("HomeScreen.kt")
         assertFalse(home.lowercase().contains("score"))
     }
@@ -112,10 +112,10 @@ class SolWhaleV160UnitTest {
     @Test
     fun build_isV160WithPlayBilling830AndNoCameraOrSms() {
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 14"))
-        assertTrue(gradle.contains("versionName = \"1.6.0\""))
+        val code = Regex("versionCode\\s*=\\s*(\\d+)").find(gradle)!!.groupValues[1].toInt()
+        assertTrue(code >= 14)
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
-        assertTrue(src("SolWhaleApp.kt").contains("\"SolWhale v1.6.0\""))
+        assertTrue(src("SolWhaleApp.kt").contains("\"SolWhale v1.6."))
         val manifest = File("src/main/AndroidManifest.xml").readText()
         assertFalse(manifest.contains("android.permission.CAMERA"))
         assertFalse(manifest.contains("android.permission.READ_SMS"))

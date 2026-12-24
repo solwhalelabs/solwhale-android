@@ -23,7 +23,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
@@ -37,8 +41,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import com.solwhalelabs.app.auth.AuthApiClient
+import com.solwhalelabs.app.auth.AuthCallbackResult
+import com.solwhalelabs.app.auth.AuthResult
+import com.solwhalelabs.app.auth.AuthSession
 import com.solwhalelabs.app.billing.BillingProducts
+import kotlinx.coroutines.launch
 import com.solwhalelabs.app.billing.BillingState
 import com.solwhalelabs.app.tools.scam.ScamShieldPrefs
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solwhalelabs.app.data.Catalog
@@ -76,7 +87,7 @@ import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 import com.solwhalelabs.app.ui.tools.RoomSweepToolScreen
 import com.solwhalelabs.app.ui.tools.WiretapCheckToolScreen
 
-const val APP_VERSION_LABEL = "SolWhale v1.6.0"
+const val APP_VERSION_LABEL = "SolWhale v1.6.1"
 
 enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
@@ -102,6 +113,8 @@ class AppActions(
     val recordRecentRisk: (String, String, Boolean) -> Unit = { _, _, _ -> },
     val loadLastScanRisk: () -> Boolean = { false },
     val saveLastScanRisk: (Boolean) -> Unit = {},
+    val loadLastDeviceExposure: () -> Int? = { null },
+    val saveLastDeviceExposure: (Int) -> Unit = {},
     val passgenWords: List<String>,
     val onCopySensitive: (String) -> Unit,
     val onWipeClipboard: (String) -> Unit,
@@ -111,6 +124,12 @@ class AppActions(
     val onSubscribe: (String) -> Unit = {},
     val onRestorePurchases: () -> Unit = {},
     val onClearBillingStatus: () -> Unit = {},
+    val authClient: AuthApiClient = AuthApiClient(),
+    val loadAuthSession: () -> AuthSession? = { null },
+    val saveAuthSession: (AuthSession) -> Unit = {},
+    val clearAuthSession: () -> Unit = {},
+    val authCallbackFlow: StateFlow<AuthCallbackResult?> = MutableStateFlow(null),
+    val onConsumeAuthCallback: () -> Unit = {},
 )
 
 @Composable
@@ -126,6 +145,92 @@ fun SolWhaleApp(actions: AppActions) {
     var showPlans by remember { mutableStateOf(false) }
     var upgradeFeature by remember { mutableStateOf<String?>(null) }
     var scamShieldActive by remember { mutableStateOf(ScamShieldPrefs(context).isActive()) }
+    var authSession by remember { mutableStateOf(actions.loadAuthSession()) }
+    var authCallbackError by remember { mutableStateOf<String?>(null) }
+    val pendingCallback by actions.authCallbackFlow.collectAsState()
+
+    fun signOut() {
+        actions.clearAuthSession()
+        authSession = null
+        showPlans = false
+        activeNativeTool = null
+        activeScanner = null
+        webTarget = null
+    }
+
+    LaunchedEffect(pendingCallback) {
+        when (val cb = pendingCallback) {
+            is AuthCallbackResult.Success -> {
+                val provisional = AuthSession(
+                    token = cb.token,
+                    email = "",
+                    marketingOptIn = false,
+                    xUsername = cb.xUsername,
+                    authProvider = "x",
+                    needsEmail = cb.needsEmail,
+                )
+                actions.saveAuthSession(provisional)
+                authSession = provisional
+                authCallbackError = null
+                actions.onConsumeAuthCallback()
+            }
+            is AuthCallbackResult.Error -> {
+                authCallbackError = cb.message
+                actions.onConsumeAuthCallback()
+            }
+            else -> Unit
+        }
+    }
+
+    LaunchedEffect(authSession?.token) {
+        val current = authSession ?: return@LaunchedEffect
+        when (val me = actions.authClient.me(current.token)) {
+            is AuthResult.Ok -> {
+                val synced = current.copy(
+                    email = me.data.email.ifBlank { current.email },
+                    marketingOptIn = me.data.marketingOptIn,
+                    xUsername = me.data.xUsername ?: current.xUsername,
+                    authProvider = me.data.authProvider,
+                    needsEmail = me.data.needsEmail,
+                )
+                actions.saveAuthSession(synced)
+                authSession = synced
+            }
+            is AuthResult.Err -> {
+                if (me.isUnauthorized) signOut()
+            }
+        }
+    }
+
+    val signedIn = authSession
+    if (signedIn == null) {
+        SignInScreen(
+            authClient = actions.authClient,
+            externalError = authCallbackError,
+            onClearExternalError = { authCallbackError = null },
+            onContinueWithX = { actions.onOpenExternal(AuthApiClient.X_AUTH_START_URL) },
+            onSignedIn = { session ->
+                actions.saveAuthSession(session)
+                authSession = session
+                authCallbackError = null
+            },
+            onOpenExternal = actions.onOpenExternal,
+        )
+        return
+    }
+    if (signedIn.needsEmail || signedIn.email.isBlank()) {
+        CompleteEmailScreen(
+            session = signedIn,
+            authClient = actions.authClient,
+            onCompleted = { completed ->
+                actions.saveAuthSession(completed)
+                authSession = completed
+            },
+            onSignOut = ::signOut,
+            onOpenExternal = actions.onOpenExternal,
+        )
+        return
+    }
 
     LaunchedEffect(hasShieldAccess) {
         if (hasShieldAccess && upgradeFeature != null) {
@@ -141,6 +246,7 @@ fun SolWhaleApp(actions: AppActions) {
     var recent by remember { mutableStateOf(actions.loadRecent()) }
     var recentRisks by remember { mutableStateOf(actions.loadRecentRisks()) }
     var lastScanRisk by remember { mutableStateOf(actions.loadLastScanRisk()) }
+    var lastDeviceExposure by remember { mutableStateOf(actions.loadLastDeviceExposure()) }
     fun noteRisk(check: CheckType, target: String, risk: Boolean) {
         val stored = if (check == CheckType.BREACH) target.trim().lowercase() else target.trim()
         if (stored.isBlank() || InputGuard.looksLikeWalletSecret(stored)) return
@@ -440,7 +546,7 @@ fun SolWhaleApp(actions: AppActions) {
                         onOpenAppsTab = { activeTab = AppTab.APPS },
                         onOpenX = { actions.onOpenExternal(ShareText.X_URL) },
                         scamShieldOn = hasShieldAccess && scamShieldActive,
-                        lastScanFlaggedRisk = lastScanRisk,
+                        lastDeviceExposure = lastDeviceExposure,
                         recentRisk = recentRisks,
                         onOpenScanTab = { activeTab = AppTab.SCAN },
                         onScanLink = { openScanner(CheckType.WEBSITE) },
@@ -482,6 +588,13 @@ fun SolWhaleApp(actions: AppActions) {
                         onOpenX = { actions.onOpenExternal(ShareText.X_URL) },
                     )
                     AppTab.ACCOUNT -> AccountScreen(
+                        authSession = signedIn,
+                        authClient = actions.authClient,
+                        onSessionUpdated = { updated ->
+                            actions.saveAuthSession(updated)
+                            authSession = updated
+                        },
+                        onSignOut = ::signOut,
                         currentPlanName = billingState.activeTier.displayName,
                         onOpenPlans = { showPlans = true },
                         onOpenWeb = ::openWeb,
@@ -553,49 +666,125 @@ private fun BottomNavBar(
 
 @Composable
 private fun AccountScreen(
+    authSession: AuthSession,
+    authClient: AuthApiClient,
+    onSessionUpdated: (AuthSession) -> Unit,
+    onSignOut: () -> Unit,
     currentPlanName: String,
     onOpenPlans: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
     onOpenExternal: (String) -> Unit,
     onOpenEmail: (String) -> Unit,
-    onManageInGooglePlay: () -> Unit = {},
-    onRestorePurchases: () -> Unit = {},
-    restoring: Boolean = false,
+    onManageInGooglePlay: () -> Unit,
+    onRestorePurchases: () -> Unit,
+    restoring: Boolean,
 ) {
     val paid = currentPlanName != "Core"
+    val scope = rememberCoroutineScope()
+    var prefUpdating by remember { mutableStateOf(false) }
+    var accountError by remember { mutableStateOf<String?>(null) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var deletingAccount by remember { mutableStateOf(false) }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { if (!deletingAccount) showDeleteConfirm = false },
+            containerColor = SolWhaleColors.GroupSurface,
+            titleContentColor = SolWhaleColors.TextPrimary,
+            textContentColor = SolWhaleColors.TextSecondary,
+            title = {
+                Text("Delete account?", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            },
+            text = {
+                Text(
+                    "This permanently deletes your SolWhale account and removes your email from updates. Any active Google Play subscription must still be cancelled in Google Play.",
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = !deletingAccount,
+                    onClick = {
+                        deletingAccount = true
+                        accountError = null
+                        scope.launch {
+                            val res = authClient.deleteAccount(authSession.token)
+                            deletingAccount = false
+                            when (res) {
+                                is AuthResult.Ok -> {
+                                    showDeleteConfirm = false
+                                    onSignOut()
+                                }
+                                is AuthResult.Err -> {
+                                    showDeleteConfirm = false
+                                    if (res.isUnauthorized) {
+                                        onSignOut()
+                                    } else {
+                                        accountError = res.message
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ToolsPalette.RiskCoral,
+                        contentColor = Color.White,
+                    ),
+                    shape = RoundedCornerShape(999.dp),
+                ) {
+                    if (deletingAccount) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                    } else {
+                        Text("Delete account", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    enabled = !deletingAccount,
+                    onClick = { showDeleteConfirm = false },
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                    shape = RoundedCornerShape(999.dp),
+                ) {
+                    Text("Cancel", color = SolWhaleColors.TextPrimary)
+                }
+            },
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(SolWhaleColors.Canvas),
+            .background(SolWhaleColors.Canvas)
+            .verticalScroll(rememberScrollState()),
     ) {
-        ScreenTitle("Account")
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-        ) {
-            Spacer(modifier = Modifier.height(8.dp))
-            val cardShape = RoundedCornerShape(24.dp)
+        Text(
+            text = "Account",
+            color = SolWhaleColors.TextPrimary,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.5).sp,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 14.dp),
+        )
+        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+            val cardShape = RoundedCornerShape(22.dp)
+            // Current plan card
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(cardShape)
                     .background(SolWhaleColors.GroupSurface)
-                    .border(
-                        1.dp,
-                        if (paid) ToolsPalette.PrimaryBlue.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.08f),
-                        cardShape,
-                    )
-                    .padding(20.dp),
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), cardShape)
+                    .padding(18.dp),
             ) {
-                Text("Current plan", color = SolWhaleColors.TextMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text("Current plan", color = SolWhaleColors.TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = currentPlanName,
                         color = SolWhaleColors.TextPrimary,
-                        fontSize = 28.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.4).sp,
                         modifier = Modifier.weight(1f),
@@ -619,6 +808,163 @@ private fun AccountScreen(
                     fontSize = 13.sp,
                 )
             }
+
+            Spacer(modifier = Modifier.height(20.dp))
+            SectionLabel("Signed-in account")
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(SolWhaleColors.GroupSurface)
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), cardShape)
+                    .padding(18.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconTile(SuiteIcon.MAIL, ToolsPalette.Blue, ToolsPalette.Blue)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = authSession.email,
+                            color = SolWhaleColors.TextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (!authSession.xUsername.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(ToolsPalette.TileBase)
+                                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(999.dp))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                SuiteGlyph(SuiteIcon.X_MARK, Color.White, size = 10.dp)
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = "@" + authSession.xUsername,
+                                    color = SolWhaleColors.TextSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = "Signed in with email",
+                                color = SolWhaleColors.TextMuted,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+                HorizontalDivider(thickness = 1.dp, color = SolWhaleColors.Hairline)
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "Security alerts and SolWhale updates",
+                            color = SolWhaleColors.TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = if (authSession.marketingOptIn) "Subscribed to email updates" else "Opted out of email updates",
+                            color = SolWhaleColors.TextMuted,
+                            fontSize = 12.sp,
+                        )
+                    }
+                    Switch(
+                        checked = authSession.marketingOptIn,
+                        enabled = !prefUpdating,
+                        onCheckedChange = { next ->
+                            val previous = authSession
+                            accountError = null
+                            prefUpdating = true
+                            onSessionUpdated(previous.copy(marketingOptIn = next))
+                            scope.launch {
+                                val res = authClient.updatePreferences(previous.token, next)
+                                prefUpdating = false
+                                when (res) {
+                                    is AuthResult.Ok -> {
+                                        onSessionUpdated(
+                                            previous.copy(
+                                                email = res.data.email.ifBlank { previous.email },
+                                                marketingOptIn = res.data.marketingOptIn,
+                                                xUsername = res.data.xUsername ?: previous.xUsername,
+                                                authProvider = res.data.authProvider,
+                                            )
+                                        )
+                                    }
+                                    is AuthResult.Err -> {
+                                        onSessionUpdated(previous)
+                                        if (res.isUnauthorized) {
+                                            onSignOut()
+                                        } else {
+                                            accountError = res.message
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = ToolsPalette.PrimaryBlue,
+                            uncheckedThumbColor = SolWhaleColors.TextSecondary,
+                            uncheckedTrackColor = ToolsPalette.TileBase,
+                        ),
+                    )
+                }
+
+                if (accountError != null) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = accountError!!,
+                        color = ToolsPalette.RiskCoral,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 42.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(ToolsPalette.TileBase)
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+                            .clickable(onClick = onSignOut),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("Sign out", color = SolWhaleColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 42.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(ToolsPalette.RiskCoral.copy(alpha = 0.14f))
+                            .border(1.dp, ToolsPalette.RiskCoral.copy(alpha = 0.34f), RoundedCornerShape(999.dp))
+                            .clickable { showDeleteConfirm = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("Delete account", color = ToolsPalette.RiskCoral, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(20.dp))
             SectionLabel("Google Play billing")
             GroupedContainer {
@@ -637,7 +983,6 @@ private fun AccountScreen(
                     tileColor = ToolsPalette.Teal,
                     title = "Restore purchases",
                     subtitle = if (restoring) "Checking Google Play…" else "Sync active plans on this device",
-                    showChevron = false,
                     onClick = onRestorePurchases,
                 )
             }
