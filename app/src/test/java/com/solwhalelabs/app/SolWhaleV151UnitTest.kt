@@ -26,10 +26,11 @@ class SolWhaleV151UnitTest {
     @Test
     fun carousel_cardsHaveExactBulletsCtasAndPlayProducts() {
         val (shield, command, apex) = PlansCatalog.carouselCards
-        assertEquals(listOf("Live Scam Shield", "Room Sweep camera scan", "Wi-Fi & router alerts"), shield.bullets)
-        assertEquals(listOf("Everything in Shield", "Multi-domain Shadow Map", "Store & app exposure watch"), command.bullets)
-        assertEquals(listOf("Full org attack-surface watch", "Priority takedowns", "Weekly security reports"), apex.bullets)
+        assertEquals(listOf("Live Scam Shield for incoming SMS & WhatsApp", "Room Sweep hidden camera & magnetic sensor scans", "Wi-Fi Radar & router hardening checks", "Personal breach & leaked-password alerts", "Unlimited Phone Wiretap & fake-email checks"), shield.bullets)
+        assertEquals(listOf("Everything in Shield", "Continuous Shadow Map watch (up to 5 domains)", "Fake invoice & email spoofing alerts", "Exposed login, API & store checkout monitoring", "Monthly plain-English exposure report", "Priority support when an alert fires"), command.bullets)
+        assertEquals(listOf("Everything in Command", "Unlimited domains, subdomains & cloud endpoints", "Lookalike domain & brand impersonation alerts", "Weekly security reports", "Priority spoofed-site & scam takedown help", "Direct lockdown guidance on new exposures"), apex.bullets)
         assertEquals(listOf("Get Shield", "Get Command", "Get Apex"), PlansCatalog.carouselCards.map { it.ctaLabel })
+        assertEquals(listOf(5, 6, 6), PlansCatalog.carouselCards.map { it.bullets.size })
         assertEquals(
             listOf(BillingProducts.SHIELD_MONTHLY, BillingProducts.COMMAND_MONTHLY, BillingProducts.APEX_MONTHLY),
             PlansCatalog.carouselCards.map { it.productId },

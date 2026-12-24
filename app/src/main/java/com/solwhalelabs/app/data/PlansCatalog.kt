@@ -32,9 +32,11 @@ object PlansCatalog {
             name = "Shield",
             ctaLabel = "Get Shield",
             bullets = listOf(
-                "Live Scam Shield",
-                "Room Sweep camera scan",
-                "Wi-Fi & router alerts",
+                "Live Scam Shield for incoming SMS & WhatsApp",
+                "Room Sweep hidden camera & magnetic sensor scans",
+                "Wi-Fi Radar & router hardening checks",
+                "Personal breach & leaked-password alerts",
+                "Unlimited Phone Wiretap & fake-email checks",
             ),
         ),
         PricingCard(
@@ -43,8 +45,11 @@ object PlansCatalog {
             ctaLabel = "Get Command",
             bullets = listOf(
                 "Everything in Shield",
-                "Multi-domain Shadow Map",
-                "Store & app exposure watch",
+                "Continuous Shadow Map watch (up to 5 domains)",
+                "Fake invoice & email spoofing alerts",
+                "Exposed login, API & store checkout monitoring",
+                "Monthly plain-English exposure report",
+                "Priority support when an alert fires",
             ),
             mostPopular = true,
         ),
@@ -53,9 +58,12 @@ object PlansCatalog {
             name = "Apex",
             ctaLabel = "Get Apex",
             bullets = listOf(
-                "Full org attack-surface watch",
-                "Priority takedowns",
+                "Everything in Command",
+                "Unlimited domains, subdomains & cloud endpoints",
+                "Lookalike domain & brand impersonation alerts",
                 "Weekly security reports",
+                "Priority spoofed-site & scam takedown help",
+                "Direct lockdown guidance on new exposures",
             ),
         ),
     )

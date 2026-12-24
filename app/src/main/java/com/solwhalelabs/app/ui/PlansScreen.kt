@@ -219,13 +219,13 @@ private fun PricingCardView(
                 )
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Spacer(modifier = Modifier.height(20.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 card.bullets.forEach { bullet ->
                     Row(verticalAlignment = Alignment.Top) {
-                        Text(text = "✓", color = BulletText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(text = "✓", color = BulletText, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(modifier = Modifier.width(10.dp))
-                        Text(text = bullet, color = BulletText, fontSize = 14.sp, lineHeight = 19.sp)
+                        Text(text = bullet, color = BulletText, fontSize = 13.5.sp, lineHeight = 18.sp)
                     }
                 }
             }
