@@ -39,6 +39,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                 .enableOneTimeProducts()
                 .build(),
         )
+        .enableAutoServiceReconnection()
         .build()
 
     fun startConnection() {
@@ -79,7 +80,8 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             .setProductList(products)
             .build()
 
-        billingClient.queryProductDetailsAsync(params) { result, detailsList ->
+        billingClient.queryProductDetailsAsync(params) { result, detailsResult ->
+            val detailsList = detailsResult.productDetailsList
             if (result.responseCode != BillingClient.BillingResponseCode.OK) return@queryProductDetailsAsync
             val prices = mutableMapOf<String, String>()
             for (details in detailsList) {

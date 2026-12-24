@@ -6,13 +6,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -20,15 +26,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solwhalelabs.app.billing.BillingProducts
 import com.solwhalelabs.app.billing.BillingState
-import com.solwhalelabs.app.billing.PlanTier
 import com.solwhalelabs.app.data.PlansCatalog
-import com.solwhalelabs.app.data.SubscriptionPlan
+import com.solwhalelabs.app.data.PricingCard
 import com.solwhalelabs.app.ui.tools.NativeToolTopBar
+
+private val PopularBlue = Color(0xFF2563EB)
+private val CardBorder = Color(0xFF262933)
+private val OutlineBorder = Color(0xFF3A3F4B)
+private val CardTitle = Color(0xFFF3F4F6)
+private val BulletText = Color(0xFFD1D5DB)
+private val CaptionMuted = Color(0xFF8B92A0)
 
 @Composable
 fun PlansScreen(
@@ -38,6 +51,9 @@ fun PlansScreen(
     onManageInGooglePlay: () -> Unit,
     onClose: () -> Unit,
 ) {
+    val cards = PlansCatalog.carouselCards
+    val pagerState = rememberPagerState(initialPage = PlansCatalog.INITIAL_PAGE) { cards.size }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -48,172 +64,185 @@ fun PlansScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                text = "Subscriptions are billed through Google Play and can be managed or cancelled any time in Play Store settings.",
-                color = SolWhaleColors.TextMuted,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
+            // Compact current-plan pill
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(SolWhaleColors.GroupSurface)
+                    .border(1.dp, CardBorder, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            ) {
+                Text(
+                    text = "Current plan: ${billingState.activeTier.displayName}",
+                    color = BulletText,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
 
             billingState.statusMessage?.let { msg ->
+                Spacer(modifier = Modifier.height(12.dp))
                 Box(
                     modifier = Modifier
+                        .padding(horizontal = 20.dp)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
                         .background(SolWhaleColors.GroupSurface)
-                        .border(1.dp, SolWhaleColors.HairlineStrong, RoundedCornerShape(14.dp))
+                        .border(1.dp, CardBorder, RoundedCornerShape(14.dp))
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                 ) {
-                    Text(
-                        text = msg,
-                        color = SolWhaleColors.TextPrimary,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                    )
+                    Text(text = msg, color = CardTitle, fontSize = 13.sp, lineHeight = 18.sp)
                 }
             }
 
-            SectionLabel("Personal")
-            PlansCatalog.personalPlans.forEach { plan ->
-                PlanCard(
-                    plan = plan,
-                    billingState = billingState,
-                    highlighted = plan.tier == PlanTier.SHIELD,
-                    onSubscribe = onSubscribe,
-                )
-            }
+            Spacer(modifier = Modifier.height(22.dp))
 
-            Spacer(modifier = Modifier.height(2.dp))
-            SectionLabel("Business")
-            PlansCatalog.businessPlans.forEach { plan ->
-                PlanCard(
-                    plan = plan,
+            HorizontalPager(
+                state = pagerState,
+                contentPadding = PaddingValues(horizontal = 44.dp),
+                pageSpacing = 12.dp,
+                verticalAlignment = Alignment.Top,
+                modifier = Modifier.fillMaxWidth(),
+            ) { page ->
+                PricingCardView(
+                    card = cards[page],
                     billingState = billingState,
-                    highlighted = false,
                     onSubscribe = onSubscribe,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(2.dp))
-            SectionLabel("Google Play billing")
-            GroupedContainer {
-                GroupedRow(
-                    icon = SuiteIcon.LINK,
-                    accent = SolWhaleColors.AccentSky,
-                    title = "Manage in Google Play",
-                    subtitle = "Change or cancel active subscriptions",
-                    onClick = onManageInGooglePlay,
-                )
-                GroupDivider()
-                GroupedRow(
-                    icon = SuiteIcon.SHIELD_EYE,
-                    accent = SolWhaleColors.AccentEmerald,
-                    title = "Restore purchases",
-                    subtitle = if (billingState.isLoading) "Checking Google Play…" else "Sync active plans on this device",
-                    showChevron = false,
-                    onClick = onRestorePurchases,
                 )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                cards.indices.forEach { i ->
+                    val active = pagerState.currentPage == i
+                    Box(
+                        modifier = Modifier
+                            .size(if (active) 8.dp else 7.dp)
+                            .clip(CircleShape)
+                            .background(if (active) PopularBlue else OutlineBorder),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+            Column(modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                GroupedContainer {
+                    GroupedRow(
+                        icon = SuiteIcon.LINK,
+                        accent = SolWhaleColors.AccentSky,
+                        title = "Manage in Google Play",
+                        subtitle = "Change or cancel your subscription",
+                        onClick = onManageInGooglePlay,
+                    )
+                    GroupDivider()
+                    GroupedRow(
+                        icon = SuiteIcon.SHIELD_EYE,
+                        accent = SolWhaleColors.AccentEmerald,
+                        title = "Restore purchases",
+                        subtitle = if (billingState.isLoading) "Checking Google Play…" else "Sync active plans on this device",
+                        showChevron = false,
+                        onClick = onRestorePurchases,
+                    )
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = PlansCatalog.BILLING_CAPTION,
+                    color = CaptionMuted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+            }
+            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }
 
 @Composable
-private fun PlanCard(
-    plan: SubscriptionPlan,
+private fun PricingCardView(
+    card: PricingCard,
     billingState: BillingState,
-    highlighted: Boolean,
     onSubscribe: (String) -> Unit,
 ) {
-    val isCurrent = billingState.activeTier == plan.tier
-    val price = BillingProducts.formatPrice(plan.tier, billingState.productPrices)
-    val borderColor = when {
-        isCurrent -> SolWhaleColors.PillGreenFg.copy(alpha = 0.35f)
-        highlighted -> SolWhaleColors.AccentSky.copy(alpha = 0.30f)
-        else -> SolWhaleColors.GroupBorder
-    }
+    val isCurrent = billingState.activeTier == card.tier
+    val price = BillingProducts.formatPrice(card.tier, billingState.productPrices)
+    val highlighted = card.mostPopular
+    val shape = RoundedCornerShape(24.dp)
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(SolWhaleColors.GroupSurface)
-            .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 14.dp)
+                .clip(shape)
+                .background(SolWhaleColors.GroupSurface)
+                .border(
+                    width = if (highlighted) 1.5.dp else 1.dp,
+                    color = if (highlighted) PopularBlue else CardBorder,
+                    shape = shape,
+                )
+                .padding(horizontal = 20.dp, vertical = 24.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = plan.name,
-                    color = SolWhaleColors.TextPrimary,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                if (isCurrent) {
-                    StatusPill("Current plan", StatusTone.GREEN)
-                }
-            }
-            Text(
-                text = price,
-                color = if (highlighted && !isCurrent) SolWhaleColors.AccentSky else SolWhaleColors.TextPrimary,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+            Text(text = card.name, color = CardTitle, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(text = price, color = BulletText, fontSize = 16.sp, fontWeight = FontWeight.Medium)
 
-        Text(
-            text = plan.summary,
-            color = SolWhaleColors.TextMuted,
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-        )
-
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            plan.features.forEach { feat ->
-                Text(
-                    text = "• $feat",
-                    color = SolWhaleColors.TextSecondary,
-                    fontSize = 12.5.sp,
-                    lineHeight = 17.sp,
-                )
-            }
-        }
-
-        val pid = plan.productId
-        if (pid != null && !isCurrent) {
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(20.dp))
+            val pid = card.productId
+            val buttonShape = RoundedCornerShape(999.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(if (highlighted) SolWhaleColors.SoftLight else SolWhaleColors.IconTile)
-                    .border(
-                        width = 1.dp,
-                        color = if (highlighted) SolWhaleColors.SoftLight else SolWhaleColors.HairlineStrong,
-                        shape = RoundedCornerShape(999.dp),
+                    .clip(buttonShape)
+                    .then(
+                        when {
+                            isCurrent -> Modifier.background(SolWhaleColors.GroupSurface).border(1.dp, CardBorder, buttonShape)
+                            highlighted -> Modifier.background(Color.White)
+                            else -> Modifier.background(SolWhaleColors.GroupSurface).border(1.dp, OutlineBorder, buttonShape)
+                        },
                     )
-                    .clickable { onSubscribe(pid) }
-                    .padding(vertical = 11.dp),
+                    .clickable(enabled = !isCurrent && pid != null) { if (pid != null) onSubscribe(pid) }
+                    .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "Subscribe with Google Play",
-                    color = if (highlighted) SolWhaleColors.Canvas else SolWhaleColors.TextPrimary,
-                    fontSize = 13.5.sp,
+                    text = if (isCurrent) PlansCatalog.CURRENT_PLAN_LABEL else card.ctaLabel,
+                    color = when {
+                        isCurrent -> CaptionMuted
+                        highlighted -> SolWhaleColors.Canvas
+                        else -> CardTitle
+                    },
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                card.bullets.forEach { bullet ->
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(text = "✓", color = BulletText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(text = bullet, color = BulletText, fontSize = 14.sp, lineHeight = 19.sp)
+                    }
+                }
+            }
+        }
+
+        if (highlighted) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(PopularBlue)
+                    .padding(horizontal = 14.dp, vertical = 5.dp),
+            ) {
+                Text(
+                    text = PlansCatalog.MOST_POPULAR_LABEL,
+                    color = Color.White,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
             }

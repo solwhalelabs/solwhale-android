@@ -63,8 +63,8 @@ class SolWhaleV141UnitTest {
 
     @Test
     fun plansCatalog_hasAllTiersForGooglePlayBilling() {
-        assertEquals(4, PlansCatalog.allPlans.size)
-        assertEquals(listOf("Core", "Shield", "Command", "Apex"), PlansCatalog.allPlans.map { it.name })
+        assertEquals(3, PlansCatalog.carouselCards.size)
+        assertEquals(listOf("Shield", "Command", "Apex"), PlansCatalog.carouselCards.map { it.name })
         assertEquals("https://play.google.com/store/account/subscriptions", PlansCatalog.PLAY_SUBSCRIPTIONS_URL)
     }
 

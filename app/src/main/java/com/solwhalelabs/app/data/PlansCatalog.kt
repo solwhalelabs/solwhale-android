@@ -3,17 +3,13 @@ package com.solwhalelabs.app.data
 import com.solwhalelabs.app.billing.BillingProducts
 import com.solwhalelabs.app.billing.PlanTier
 
-enum class PlanAudience(val label: String) {
-    PERSONAL("Personal"),
-    BUSINESS("Business"),
-}
-
-data class SubscriptionPlan(
+/** One swipeable pricing card on the Plans & Upgrade carousel. */
+data class PricingCard(
     val tier: PlanTier,
     val name: String,
-    val audience: PlanAudience,
-    val summary: String,
-    val features: List<String>,
+    val ctaLabel: String,
+    val bullets: List<String>,
+    val mostPopular: Boolean = false,
 ) {
     val productId: String? get() = tier.productId
     val fallbackPrice: String get() = tier.fallbackPrice
@@ -22,55 +18,45 @@ data class SubscriptionPlan(
 object PlansCatalog {
     val PLAY_SUBSCRIPTIONS_URL: String = BillingProducts.PLAY_SUBSCRIPTIONS_URL
 
-    val personalPlans: List<SubscriptionPlan> = listOf(
-        SubscriptionPlan(
-            tier = PlanTier.CORE,
-            name = "Core",
-            audience = PlanAudience.PERSONAL,
-            summary = "Essential on-device checks included on your phone.",
-            features = listOf(
-                "PassGen, Photo Cleaner & Password Leak Check",
-                "Camera QR Scan, Fake Email & Phone Wiretap Check",
-                "Manual Scam Shield text check & single Shadow Map scans",
-            ),
-        ),
-        SubscriptionPlan(
+    /** Page the carousel opens on, so Command sits in the centre. */
+    const val INITIAL_PAGE = 1
+    const val MOST_POPULAR_LABEL = "Most popular"
+    const val BILLING_CAPTION = "Billed via Google Play · Cancel any time"
+    const val CURRENT_PLAN_LABEL = "Current plan"
+    const val UPGRADE_SHEET_CTA = "Get Shield"
+
+    /** Shield | Command (centre, most popular) | Apex. Core is shown as the top current-plan pill. */
+    val carouselCards: List<PricingCard> = listOf(
+        PricingCard(
             tier = PlanTier.SHIELD,
             name = "Shield",
-            audience = PlanAudience.PERSONAL,
-            summary = "Real-time personal protection against scam messages & hidden cameras.",
-            features = listOf(
-                "Live Scam Shield for incoming SMS & WhatsApp alerts",
-                "Room Sweep Magnetic & Wi-Fi camera scans",
-                "Continuous personal breach & domain alerts",
+            ctaLabel = "Get Shield",
+            bullets = listOf(
+                "Live Scam Shield",
+                "Room Sweep camera scan",
+                "Wi-Fi & router alerts",
             ),
         ),
-    )
-
-    val businessPlans: List<SubscriptionPlan> = listOf(
-        SubscriptionPlan(
+        PricingCard(
             tier = PlanTier.COMMAND,
             name = "Command",
-            audience = PlanAudience.BUSINESS,
-            summary = "Multi-domain attack-surface & store watch for founders and teams.",
-            features = listOf(
-                "Everything in Shield on Android",
-                "Multi-domain Shadow Map & email spoofing watch",
-                "AI app & online store exposure alerts",
+            ctaLabel = "Get Command",
+            bullets = listOf(
+                "Everything in Shield",
+                "Multi-domain Shadow Map",
+                "Store & app exposure watch",
             ),
+            mostPopular = true,
         ),
-        SubscriptionPlan(
+        PricingCard(
             tier = PlanTier.APEX,
             name = "Apex",
-            audience = PlanAudience.BUSINESS,
-            summary = "Full organisation watch across domains, stores & client sites.",
-            features = listOf(
-                "Everything in Command",
-                "Organisation-wide attack-surface monitoring",
-                "Priority takedown playbooks & weekly reports",
+            ctaLabel = "Get Apex",
+            bullets = listOf(
+                "Full org attack-surface watch",
+                "Priority takedowns",
+                "Weekly security reports",
             ),
         ),
     )
-
-    val allPlans: List<SubscriptionPlan> = personalPlans + businessPlans
 }

@@ -125,7 +125,7 @@ fun UpgradeBottomSheet(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "Subscribe with Google Play",
+                    text = com.solwhalelabs.app.data.PlansCatalog.UPGRADE_SHEET_CTA,
                     color = SolWhaleColors.Canvas,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.SemiBold,

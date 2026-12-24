@@ -63,8 +63,7 @@ class SolWhaleV150UnitTest {
 
     @Test
     fun plansCatalog_isCleanPersonalAndBusinessPlaySubscriptions() {
-        assertEquals(listOf("Core", "Shield"), PlansCatalog.personalPlans.map { it.name })
-        assertEquals(listOf("Command", "Apex"), PlansCatalog.businessPlans.map { it.name })
+        assertEquals(listOf("Shield", "Command", "Apex"), PlansCatalog.carouselCards.map { it.name })
         assertEquals(ToolTarget.NativeTool(NativeToolKind.PLANS), ToolDirectory.byId("ddos-bot-lockdown")?.target)
     }
 
