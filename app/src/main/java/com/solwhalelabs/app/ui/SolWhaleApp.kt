@@ -63,7 +63,7 @@ import com.solwhalelabs.app.ui.tools.PasswordLeakToolScreen
 import com.solwhalelabs.app.ui.tools.FakeEmailToolScreen
 import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 
-const val APP_VERSION_LABEL = "SolWhale v1.3.0"
+const val APP_VERSION_LABEL = "SolWhale v1.3.1"
 
 enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
@@ -278,6 +278,7 @@ fun SolWhaleApp(actions: AppActions) {
                         },
                         recent = recent,
                         onOpenRecent = ::openRecent,
+                        onOpenWifiRadar = { activeNativeTool = NativeToolKind.WIFI_RADAR },
                     )
                     AppTab.APPS -> AppsScreen(
                         isInstalled = actions.isAppInstalled,

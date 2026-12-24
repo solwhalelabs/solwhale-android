@@ -3,52 +3,49 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -56,12 +53,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solwhalelabs.app.data.ApiOutcome
-import com.solwhalelabs.app.data.Catalog
 import com.solwhalelabs.app.data.CheckItem
 import com.solwhalelabs.app.data.CheckType
-import com.solwhalelabs.app.data.PlanCategory
-import com.solwhalelabs.app.data.PlanItem
 import com.solwhalelabs.app.data.RiskLevel
+import com.solwhalelabs.app.data.ScanModeAction
+import com.solwhalelabs.app.data.ScanModes
 import com.solwhalelabs.app.data.ScanResult
 import com.solwhalelabs.app.data.SolWhaleApi
 import com.solwhalelabs.app.data.WifiChecklist
@@ -78,6 +74,7 @@ internal fun ScanScreen(
     onShareResult: (ScanResult) -> Unit = {},
     recent: List<com.solwhalelabs.app.data.RecentChecks.RecentCheck> = emptyList(),
     onOpenRecent: (com.solwhalelabs.app.data.RecentChecks.RecentCheck) -> Unit = {},
+    onOpenWifiRadar: () -> Unit = {},
 ) {
     var selectedCheck by rememberSaveable { mutableStateOf(CheckType.WEBSITE) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -152,134 +149,48 @@ internal fun ScanScreen(
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Pill shortcuts for all 7 anti-hacking checks
+        // Unified pill scan bar with an inline submit arrow
+        val barReady = if (selectedCheck == CheckType.WIFI_ROUTER) true else query.isNotBlank()
+        val submit: () -> Unit = {
+            if (selectedCheck == CheckType.WIFI_ROUTER || query.isNotBlank()) runCheck()
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .height(54.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(SolWhaleColors.GroupSurface)
+                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(28.dp))
+                .padding(start = 18.dp, end = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            CheckType.entries.forEach { check ->
-                val active = check == selectedCheck
-                Box(
-                    modifier = Modifier
-                        .heightIn(min = 38.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(if (active) SolWhaleColors.SoftLight else SolWhaleColors.GroupSurface)
-                        .border(
-                            width = 1.dp,
-                            color = if (active) SolWhaleColors.SoftLight else SolWhaleColors.GroupBorder,
-                            shape = RoundedCornerShape(999.dp),
-                        )
-                        .clickable {
-                            selectedCheck = check
-                            errorMessage = null
-                            scanResult = null
-                            query = ""
-                        }
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
+            LineIcon(Glyph.SCAN, SolWhaleColors.TextMuted, size = 20.dp)
+            Spacer(modifier = Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (query.isEmpty() && selectedCheck != CheckType.WIFI_ROUTER) {
                     Text(
-                        text = check.pillLabel,
-                        color = if (active) SolWhaleColors.ButtonPrimaryFg else SolWhaleColors.TextSecondary,
-                        fontSize = 13.sp,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        text = ScanModes.placeholderFor(selectedCheck),
+                        color = SolWhaleColors.Placeholder,
+                        fontSize = 16.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // Scanner Card
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = SolWhaleColors.GroupSurface,
-            border = BorderStroke(1.dp, SolWhaleColors.GroupBorder),
-        ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Text(
-                    text = selectedCheck.title,
-                    color = SolWhaleColors.TextPrimary,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = selectedCheck.subtitle,
-                    color = SolWhaleColors.TextMuted,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-
-                if (selectedCheck == CheckType.WIFI_ROUTER) {
-                    WifiChecklistCard(
-                        flaggedIds = wifiFlags,
-                        onToggle = { id, checked ->
-                            wifiFlags = if (checked) wifiFlags + id else wifiFlags - id
-                        },
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                } else {
-                    if (selectedCheck == CheckType.WALLET) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            listOf("solana" to "Solana", "ethereum" to "Ethereum", "base" to "Base").forEach { (id, label) ->
-                                val active = walletChain == id
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (active) SolWhaleColors.SurfaceElevated else Color.Transparent)
-                                        .border(
-                                            1.dp,
-                                            if (active) SolWhaleColors.TextPrimary else SolWhaleColors.HairlineStrong,
-                                            RoundedCornerShape(10.dp),
-                                        )
-                                        .clickable { walletChain = id },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = label,
-                                        color = if (active) SolWhaleColors.TextPrimary else SolWhaleColors.TextMuted,
-                                        fontSize = 13.sp,
-                                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                    }
-
-                    OutlinedTextField(
+                if (selectedCheck != CheckType.WIFI_ROUTER) {
+                    BasicTextField(
                         value = query,
-                        onValueChange = { query = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = selectedCheck != CheckType.PACKAGES,
-                        maxLines = if (selectedCheck == CheckType.PACKAGES) 4 else 1,
-                        placeholder = {
-                            Text(
-                                text = selectedCheck.placeholder,
-                                color = SolWhaleColors.TextMuted,
-                                fontSize = 14.sp,
-                            )
+                        onValueChange = {
+                            query = it
+                            if (errorMessage != null) errorMessage = null
                         },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = SolWhaleColors.TextPrimary,
-                            unfocusedTextColor = SolWhaleColors.TextPrimary,
-                            focusedContainerColor = SolWhaleColors.InputSurface,
-                            unfocusedContainerColor = SolWhaleColors.InputSurface,
-                            focusedBorderColor = SolWhaleColors.TextPrimary,
-                            unfocusedBorderColor = SolWhaleColors.HairlineStrong,
-                            cursorColor = SolWhaleColors.TextPrimary,
-                        ),
-                        shape = RoundedCornerShape(12.dp),
+                        singleLine = true,
+                        textStyle = TextStyle(color = SolWhaleColors.TextPrimary, fontSize = 16.sp),
+                        cursorBrush = SolidColor(SolWhaleColors.TextPrimary),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = when (selectedCheck) {
                                 CheckType.BREACH -> KeyboardType.Email
@@ -287,38 +198,96 @@ internal fun ScanScreen(
                                 else -> KeyboardType.Text
                             },
                             imeAction = ImeAction.Search,
+                            autoCorrectEnabled = false,
                         ),
-                        keyboardActions = KeyboardActions(onSearch = { runCheck() }),
+                        keyboardActions = KeyboardActions(onSearch = { submit() }, onGo = { submit() }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = "Scan input" },
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
+                } else {
+                    Text(
+                        text = selectedCheck.pillLabel,
+                        color = SolWhaleColors.TextPrimary,
+                        fontSize = 16.sp,
+                        maxLines = 1,
+                    )
                 }
+            }
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(if (barReady && !loading) SolWhaleColors.ButtonPrimaryBg else SolWhaleColors.PillSlateBg)
+                    .clickable(enabled = barReady && !loading) { submit() }
+                    .semantics { contentDescription = "Run scan" },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = SolWhaleColors.TextSecondary,
+                    )
+                } else {
+                    LineIcon(
+                        Glyph.ARROW_UP,
+                        if (barReady) SolWhaleColors.ButtonPrimaryFg else SolWhaleColors.ArrowIdleFg,
+                        size = 18.dp,
+                        strokeWidth = 2.dp,
+                    )
+                }
+            }
+        }
 
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        if (selectedCheck == CheckType.WALLET) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("solana" to "Solana", "ethereum" to "Ethereum", "base" to "Base").forEach { (id, label) ->
+                    val active = walletChain == id
                     Box(
                         modifier = Modifier
-                            .height(42.dp)
+                            .weight(1f)
+                            .heightIn(min = 40.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(if (loading) SolWhaleColors.ActionSlate else SolWhaleColors.SoftLight)
-                            .clickable(enabled = !loading) { runCheck() }
-                            .padding(horizontal = 20.dp),
+                            .background(if (active) SolWhaleColors.SoftLight else SolWhaleColors.GroupSurface)
+                            .border(
+                                1.dp,
+                                if (active) SolWhaleColors.SoftLight else SolWhaleColors.GroupBorder,
+                                RoundedCornerShape(50),
+                            )
+                            .clickable { walletChain = id },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (loading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = SolWhaleColors.TextPrimary,
-                            )
-                        } else {
-                            Text(
-                                text = if (selectedCheck == CheckType.WIFI_ROUTER) "See result" else "Run check",
-                                color = SolWhaleColors.Canvas,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
+                        Text(
+                            text = label,
+                            color = if (active) SolWhaleColors.ButtonPrimaryFg else SolWhaleColors.TextSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        )
                     }
+                }
+            }
+        }
+
+        if (selectedCheck == CheckType.WIFI_ROUTER) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = SolWhaleColors.GroupSurface,
+                border = BorderStroke(1.dp, SolWhaleColors.GroupBorder),
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    WifiChecklistCard(
+                        flaggedIds = wifiFlags,
+                        onToggle = { id, checked ->
+                            wifiFlags = if (checked) wifiFlags + id else wifiFlags - id
+                        },
+                    )
                 }
             }
         }
@@ -338,24 +307,6 @@ internal fun ScanScreen(
                     lineHeight = 19.sp,
                     modifier = Modifier.padding(16.dp),
                 )
-            }
-        }
-
-        if (recent.isNotEmpty() && scanResult == null && !loading) {
-            Spacer(modifier = Modifier.height(24.dp))
-            SectionLabel("Recent checks")
-            GroupedContainer {
-                recent.take(5).forEachIndexed { index, item ->
-                    if (index > 0) GroupDivider()
-                    val check = CheckType.entries.firstOrNull { it.id == item.checkId }
-                    GroupedRow(
-                        icon = SuiteIcon.CLOCK,
-                        accent = SolWhaleColors.AccentBlue,
-                        title = item.target,
-                        subtitle = check?.pillLabel ?: "Check",
-                        onClick = { onOpenRecent(item) },
-                    )
-                }
             }
         }
 
@@ -385,25 +336,61 @@ internal fun ScanScreen(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-        SectionLabel("Explore")
+        SectionLabel("Scan modes")
         GroupedContainer {
-            GroupedRow(
-                icon = SuiteIcon.MAP,
-                accent = SolWhaleColors.AccentEmerald,
-                title = "Attack-Surface Shadow Map",
-                subtitle = "Map exposed domains & mail",
-                onClick = {
-                    val domain = com.solwhalelabs.app.data.DomainDetector.normaliseDomain(query)
-                    val targetUrl = if (domain != null) {
-                        "https://solwhalelabs.com/shadow-map/?domain=$domain"
-                    } else {
-                        "https://solwhalelabs.com/shadow-map/"
-                    }
-                    onOpenUrl(targetUrl)
-                },
-            )
+            ScanModes.rows.forEachIndexed { index, mode ->
+                if (index > 0) GroupDivider()
+                val (icon, accent) = when (mode.id) {
+                    "website" -> SuiteIcon.LINK to SolWhaleColors.AccentBlue
+                    "ai_app" -> SuiteIcon.QR to SolWhaleColors.AccentViolet
+                    "store" -> SuiteIcon.DOC to SolWhaleColors.AccentAmber
+                    "wifi_router" -> SuiteIcon.WIFI to SolWhaleColors.AccentTeal
+                    "wallet" -> SuiteIcon.KEY to SolWhaleColors.AccentCoral
+                    else -> SuiteIcon.MAP to SolWhaleColors.AccentEmerald
+                }
+                val isActive = mode.action == ScanModeAction.SELECT && mode.check == selectedCheck
+                GroupedRow(
+                    icon = icon,
+                    accent = accent,
+                    title = mode.title,
+                    subtitle = mode.subtitle,
+                    pill = if (isActive) "Active" else null,
+                    onClick = {
+                        when (mode.action) {
+                            ScanModeAction.SELECT -> {
+                                if (mode.check != null && mode.check != selectedCheck) {
+                                    selectedCheck = mode.check
+                                    errorMessage = null
+                                    scanResult = null
+                                }
+                            }
+                            ScanModeAction.OPEN_WIFI_RADAR -> onOpenWifiRadar()
+                            ScanModeAction.OPEN_SHADOW_MAP -> onOpenUrl(ScanModes.shadowMapUrl(query))
+                        }
+                    },
+                )
+            }
         }
 
+        if (recent.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(24.dp))
+            SectionLabel("Recent checks")
+            GroupedContainer {
+                recent.take(5).forEachIndexed { index, item ->
+                    if (index > 0) GroupDivider()
+                    val check = CheckType.entries.firstOrNull { it.id == item.checkId }
+                    GroupedRow(
+                        icon = SuiteIcon.CLOCK,
+                        accent = SolWhaleColors.AccentBlue,
+                        title = item.target,
+                        subtitle = check?.pillLabel ?: "Check",
+                        onClick = { onOpenRecent(item) },
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
         Spacer(modifier = Modifier.height(24.dp))
     }
 }
