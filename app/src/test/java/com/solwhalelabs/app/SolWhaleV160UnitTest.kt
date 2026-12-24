@@ -115,7 +115,7 @@ class SolWhaleV160UnitTest {
         val code = Regex("versionCode\\s*=\\s*(\\d+)").find(gradle)!!.groupValues[1].toInt()
         assertTrue(code >= 14)
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
-        assertTrue(src("SolWhaleApp.kt").contains("\"SolWhale v1.6."))
+        assertTrue(src("SolWhaleApp.kt").contains("APP_VERSION_LABEL = \"v1.6."))
         val manifest = File("src/main/AndroidManifest.xml").readText()
         assertFalse(manifest.contains("android.permission.CAMERA"))
         assertFalse(manifest.contains("android.permission.READ_SMS"))

@@ -14,6 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -70,6 +71,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.painterResource
+import com.solwhalelabs.app.R
 import com.solwhalelabs.app.data.Catalog
 import com.solwhalelabs.app.data.DomainDetector
 import com.solwhalelabs.app.data.RecentChecks
@@ -118,17 +121,14 @@ fun HomeTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
+            // Real SolWhale whale logo brand mark, cleanly rounded.
+            Image(
+                painter = painterResource(R.drawable.solwhale_logo),
+                contentDescription = "SolWhale logo",
                 modifier = Modifier
                     .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(ToolsPalette.TileBase)
-                    .background(ToolsPalette.Blue.copy(alpha = 0.16f))
-                    .border(1.dp, ToolsPalette.Blue.copy(alpha = 0.28f), RoundedCornerShape(10.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                LineIcon(Glyph.SHIELD, ToolsPalette.Blue, size = 20.dp)
-            }
+                    .clip(RoundedCornerShape(9.dp)),
+            )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = "SolWhale",

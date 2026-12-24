@@ -73,7 +73,7 @@ class SolWhaleV154UnitTest {
         assertTrue("versionCode must be >= 12", code >= 12)
         assertTrue(gradle.contains("versionName = "))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
-        assertTrue(app.contains("\"SolWhale v1."))
+        assertTrue(app.contains("APP_VERSION_LABEL = \"v1.6."))
         assertEquals(Color(0xFF6EA8FF), ToolsPalette.ElectricBlue)
         assertEquals(
             listOf(ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Violet),

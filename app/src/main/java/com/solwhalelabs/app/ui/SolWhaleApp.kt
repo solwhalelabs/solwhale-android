@@ -87,7 +87,7 @@ import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 import com.solwhalelabs.app.ui.tools.RoomSweepToolScreen
 import com.solwhalelabs.app.ui.tools.WiretapCheckToolScreen
 
-const val APP_VERSION_LABEL = "SolWhale v1.6.1"
+const val APP_VERSION_LABEL = "v1.6.1"
 
 enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
@@ -870,7 +870,7 @@ private fun AccountScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
-                            text = "Security alerts and SolWhale updates",
+                            text = "Security alerts & updates",
                             color = SolWhaleColors.TextPrimary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,

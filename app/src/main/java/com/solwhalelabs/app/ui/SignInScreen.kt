@@ -1,5 +1,6 @@
 package com.solwhalelabs.app.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,8 +50,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.solwhalelabs.app.R
 import com.solwhalelabs.app.auth.AuthApiClient
 import com.solwhalelabs.app.auth.AuthResult
 import com.solwhalelabs.app.auth.AuthSession
@@ -60,7 +63,7 @@ import kotlinx.coroutines.launch
 
 private enum class SignInStep { EMAIL, CODE }
 
-const val SIGN_IN_MARKETING_LABEL = "Send me security alerts and SolWhale updates"
+const val SIGN_IN_MARKETING_LABEL = "Send me security alerts and updates"
 
 @Composable
 fun SignInScreen(
@@ -141,10 +144,10 @@ fun SignInScreen(
         }
     }
 
-    AuthScreenShell(onOpenExternal = onOpenExternal) {
+    AuthScreenShell(onOpenExternal = onOpenExternal, showWordmark = step == SignInStep.EMAIL) {
         if (step == SignInStep.EMAIL) {
             Text(
-                text = "Sign in to SolWhale",
+                text = "Sign in",
                 color = SolWhaleColors.TextPrimary,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -479,6 +482,7 @@ fun CompleteEmailScreen(
 @Composable
 private fun AuthScreenShell(
     onOpenExternal: (String) -> Unit,
+    showWordmark: Boolean = true,
     cardContent: @Composable () -> Unit,
 ) {
     Column(
@@ -494,17 +498,15 @@ private fun AuthScreenShell(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(
+        // Real SolWhale whale logo, cleanly rounded.
+        Image(
+            painter = painterResource(R.drawable.solwhale_logo),
+            contentDescription = "SolWhale logo",
             modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(ToolsPalette.TileBase)
-                .background(ToolsPalette.Blue.copy(alpha = 0.16f))
-                .border(1.dp, ToolsPalette.Blue.copy(alpha = 0.30f), RoundedCornerShape(16.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            LineIcon(Glyph.SHIELD, ToolsPalette.Blue, size = 28.dp, strokeWidth = 1.9.dp)
-        }
+                .size(60.dp)
+                .clip(RoundedCornerShape(16.dp)),
+        )
+        if (showWordmark) {
         Spacer(modifier = Modifier.height(14.dp))
         Text(
             text = "SolWhale",
@@ -513,6 +515,7 @@ private fun AuthScreenShell(
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.3).sp,
         )
+        }
         Spacer(modifier = Modifier.height(24.dp))
 
         val cardShape = RoundedCornerShape(24.dp)

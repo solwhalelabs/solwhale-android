@@ -249,7 +249,7 @@ class SolWhaleV161UnitTest {
         assertTrue(gradle.contains("versionCode = 15"))
         assertTrue(gradle.contains("""versionName = "1.6.1""""))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
-        assertTrue(app.contains("SolWhale v1.6.1"))
+        assertTrue(app.contains("""APP_VERSION_LABEL = "v1.6.1""""))
 
         // Deep link & permissions guardrails
         assertTrue(manifest.contains("""android:launchMode="singleTop""""))
@@ -260,10 +260,12 @@ class SolWhaleV161UnitTest {
         assertFalse(manifest.contains("android.permission.CAMERA"))
 
         // Sign-in screen requirements
-        assertEquals("Send me security alerts and SolWhale updates", SIGN_IN_MARKETING_LABEL)
+        assertEquals("Send me security alerts and updates", SIGN_IN_MARKETING_LABEL)
         assertTrue(signIn.contains("Continue with X"))
         assertTrue(signIn.contains("Continue with email"))
-        assertTrue(signIn.contains("Sign in to SolWhale"))
+        assertTrue(signIn.contains("""text = "Sign in","""))
+        assertFalse(signIn.contains("Sign in to SolWhale"))
+        assertTrue(signIn.contains("showWordmark = step == SignInStep.EMAIL"))
         assertTrue(signIn.contains("Check your inbox"))
         assertTrue(signIn.contains("Verify & continue"))
         assertTrue(signIn.contains("Resend code"))
@@ -277,7 +279,23 @@ class SolWhaleV161UnitTest {
         assertTrue(app.contains("Sign out"))
         assertTrue(app.contains("Delete account"))
         assertTrue(app.contains("Delete account?"))
-        assertTrue(app.contains("Security alerts and SolWhale updates"))
+        assertTrue(app.contains("Security alerts & updates"))
         assertFalse(app.contains("© 2026"))
+    }
+
+    @Test
+    fun polish_usesRealWhaleLogoOnSignInAndHome() {
+        val signIn = readText("src/main/java/com/solwhalelabs/app/ui/SignInScreen.kt")
+        val home = readText("src/main/java/com/solwhalelabs/app/ui/HomeScreen.kt")
+        assertTrue(signIn.contains("painterResource(R.drawable.solwhale_logo)"))
+        assertFalse(signIn.contains("LineIcon(Glyph.SHIELD"))
+        assertTrue(home.contains("painterResource(R.drawable.solwhale_logo)"))
+        val logo = File(projectRoot(), "src/main/res/drawable-nodpi/solwhale_logo.png")
+        assertTrue(logo.exists())
+        val bytes = logo.readBytes()
+        fun be(i: Int) = ((bytes[i].toInt() and 0xFF) shl 24) or ((bytes[i + 1].toInt() and 0xFF) shl 16) or
+            ((bytes[i + 2].toInt() and 0xFF) shl 8) or (bytes[i + 3].toInt() and 0xFF)
+        assertEquals(256, be(16))
+        assertEquals(256, be(20))
     }
 }
