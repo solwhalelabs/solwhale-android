@@ -416,6 +416,52 @@ internal fun ScanScreen(
             }
         }
 
+        Spacer(modifier = Modifier.height(18.dp))
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    val domain = com.solwhalelabs.app.data.DomainDetector.normaliseDomain(query)
+                    val targetUrl = if (domain != null) {
+                        "https://solwhalelabs.com/shadow-map/?domain=$domain"
+                    } else {
+                        "https://solwhalelabs.com/shadow-map/"
+                    }
+                    onOpenUrl(targetUrl)
+                },
+            shape = RoundedCornerShape(14.dp),
+            color = SolWhaleColors.SurfaceLow,
+            border = BorderStroke(1.dp, SolWhaleColors.Hairline),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Attack-Surface Shadow Map",
+                        color = SolWhaleColors.TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Map exposed subdomains, DNS & mail posture",
+                        color = SolWhaleColors.TextMuted,
+                        fontSize = 12.sp,
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "Open →",
+                    color = SolWhaleColors.TextSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+
         Spacer(modifier = Modifier.height(28.dp))
         Text(
             text = Catalog.FOOTER_TEXT,

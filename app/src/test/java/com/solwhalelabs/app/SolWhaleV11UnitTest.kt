@@ -18,9 +18,9 @@ class SolWhaleV11UnitTest {
     private fun ids(query: String): List<String> = ToolDirectory.search(query).map { it.id }
 
     @Test
-    fun directory_hasAllFourteenToolsWithAntiHackingSubtitles() {
-        assertEquals(14, ToolDirectory.entries.size)
-        assertEquals(14, ToolDirectory.entries.map { it.id }.toSet().size)
+    fun directory_hasAllEighteenToolsWithAntiHackingSubtitles() {
+        assertEquals(18, ToolDirectory.entries.size)
+        assertEquals(18, ToolDirectory.entries.map { it.id }.toSet().size)
         ToolDirectory.entries.forEach {
             assertTrue(it.title.isNotBlank())
             assertTrue(it.subtitle.isNotBlank())
@@ -68,18 +68,18 @@ class SolWhaleV11UnitTest {
 
     @Test
     fun search_blankReturnsAllAndUnknownReturnsEmpty() {
-        assertEquals(14, ToolDirectory.search("").size)
-        assertEquals(14, ToolDirectory.search("   ").size)
+        assertEquals(18, ToolDirectory.search("").size)
+        assertEquals(18, ToolDirectory.search("   ").size)
         assertTrue(ToolDirectory.search("zzqxv").isEmpty())
     }
 
     @Test
     fun categoryFiltering_returnsOnlyToolsInThatCategory() {
-        assertEquals(14, ToolDirectory.inCategory(ToolCategory.ALL).size)
+        assertEquals(18, ToolDirectory.inCategory(ToolCategory.ALL).size)
         val crypto = ToolDirectory.inCategory(ToolCategory.CRYPTO).map { it.id }
         assertEquals(listOf("wallet-drainer-check"), crypto)
         val apps = ToolDirectory.inCategory(ToolCategory.APPS).map { it.id }
-        assertEquals(setOf("nullspy", "passgen", "wifi-radar"), apps.toSet())
+        assertEquals(setOf("nullspy", "passgen", "wifi-radar", "scam-scanner", "qr-detonator", "exif-stripper"), apps.toSet())
         val personal = ToolDirectory.inCategory(ToolCategory.PERSONAL).map { it.id }
         assertTrue(personal.containsAll(listOf("nullspy", "wifi-router-check", "breach-check")))
         assertFalse(personal.contains("agency-scanner"))
@@ -186,7 +186,7 @@ class SolWhaleV11UnitTest {
     fun suiteAppTargets_pointAtCorrectPackages() {
         val packages = ToolDirectory.entries.mapNotNull { (it.target as? ToolTarget.AndroidApp)?.packageName }
         assertEquals(
-            setOf("com.solwhalelabs.phonescanner", "com.solwhalelabs.passgen", "com.solwhalelabs.wifiradar"),
+            setOf("com.solwhalelabs.phonescanner"),
             packages.toSet(),
         )
     }

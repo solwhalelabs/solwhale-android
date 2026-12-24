@@ -49,9 +49,16 @@ import com.solwhalelabs.app.data.ShareText
 import com.solwhalelabs.app.data.SolWhaleApi
 import com.solwhalelabs.app.data.ToolDirectory
 import com.solwhalelabs.app.data.ToolEntry
+import android.net.Uri
+import com.solwhalelabs.app.data.NativeToolKind
 import com.solwhalelabs.app.data.ToolTarget
+import com.solwhalelabs.app.ui.tools.ExifStripperToolScreen
+import com.solwhalelabs.app.ui.tools.PassGenToolScreen
+import com.solwhalelabs.app.ui.tools.QrDetonatorToolScreen
+import com.solwhalelabs.app.ui.tools.ScamScannerToolScreen
+import com.solwhalelabs.app.ui.tools.WifiRadarToolScreen
 
-const val APP_VERSION_LABEL = "SolWhale v1.1.0"
+const val APP_VERSION_LABEL = "SolWhale v1.2.0"
 
 enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
@@ -65,17 +72,23 @@ class AppActions(
     val onOpenExternal: (String) -> Unit,
     val onOpenEmail: (String) -> Unit,
     val onShare: (String, String) -> Unit,
+    val onShareImage: (Uri) -> Unit,
     val isAppInstalled: (String) -> Boolean,
     val onLaunchApp: (String) -> Boolean,
     val loadRecent: () -> List<RecentCheck>,
     val loadChecksRun: () -> Int,
     val recordCheck: (String, String) -> Pair<List<RecentCheck>, Int>,
+    val passgenWords: List<String>,
+    val onCopySensitive: (String) -> Unit,
+    val onWipeClipboard: (String) -> Unit,
+    val onSetScreenshotBlock: (Boolean) -> Unit,
 )
 
 @Composable
 fun SolWhaleApp(actions: AppActions) {
     var activeTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
     var webTarget by remember { mutableStateOf<WebTarget?>(null) }
+    var activeNativeTool by remember { mutableStateOf<NativeToolKind?>(null) }
     var scanLaunch by remember { mutableStateOf<ScanLaunch?>(null) }
     var launchNonce by remember { mutableIntStateOf(0) }
     var recent by remember { mutableStateOf(actions.loadRecent()) }
@@ -101,8 +114,18 @@ fun SolWhaleApp(actions: AppActions) {
 
     fun openTool(tool: ToolEntry) {
         when (val t = tool.target) {
-            is ToolTarget.NativeCheck -> launchScan(t.check, "", false)
-            is ToolTarget.WebPage -> openWeb(tool.title, t.url)
+            is ToolTarget.NativeCheck -> {
+                activeNativeTool = null
+                launchScan(t.check, "", false)
+            }
+            is ToolTarget.NativeTool -> {
+                webTarget = null
+                activeNativeTool = t.tool
+            }
+            is ToolTarget.WebPage -> {
+                activeNativeTool = null
+                openWeb(tool.title, t.url)
+            }
             is ToolTarget.AndroidApp -> {
                 if (!(actions.isAppInstalled(t.packageName) && actions.onLaunchApp(t.packageName))) {
                     if (t.fallbackUrl.startsWith(ToolDirectory.SITE)) {
@@ -117,6 +140,46 @@ fun SolWhaleApp(actions: AppActions) {
                 activeTab = AppTab.APPS
             }
         }
+    }
+
+    val nativeTool = activeNativeTool
+    if (nativeTool != null) {
+        BackHandler { activeNativeTool = null }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(SolWhaleColors.Canvas)
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+        ) {
+            when (nativeTool) {
+                NativeToolKind.PASSGEN -> PassGenToolScreen(
+                    words = actions.passgenWords,
+                    onCopySensitive = actions.onCopySensitive,
+                    onWipeClipboard = actions.onWipeClipboard,
+                    onSetScreenshotBlock = actions.onSetScreenshotBlock,
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.WIFI_RADAR -> WifiRadarToolScreen(
+                    onShare = actions.onShare,
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.SCAM_SCANNER -> ScamScannerToolScreen(
+                    onShare = actions.onShare,
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.QR_DETONATOR -> QrDetonatorToolScreen(
+                    onOpenExternal = actions.onOpenExternal,
+                    onShare = actions.onShare,
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.EXIF_STRIPPER -> ExifStripperToolScreen(
+                    onShareImage = actions.onShareImage,
+                    onClose = { activeNativeTool = null },
+                )
+            }
+        }
+        return
     }
 
     val web = webTarget

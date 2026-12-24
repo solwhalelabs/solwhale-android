@@ -1,13 +1,21 @@
 package com.solwhalelabs.app
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.PersistableBundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.solwhalelabs.app.data.LocalHistoryStore
+import com.solwhalelabs.app.tools.passgen.PassphraseGenerator
 import com.solwhalelabs.app.ui.AppActions
 import com.solwhalelabs.app.ui.SolWhaleApp
 import com.solwhalelabs.app.ui.SolWhaleTheme
@@ -23,15 +31,24 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(canvas),
             navigationBarStyle = SystemBarStyle.dark(canvas),
         )
+        val wordlist = runCatching {
+            assets.open("wordlist.txt").bufferedReader().use { PassphraseGenerator.parseWordlist(it.readText()) }
+        }.getOrDefault(emptyList())
+
         val actions = AppActions(
             onOpenExternal = ::openExternal,
             onOpenEmail = ::openSupportEmail,
             onShare = ::shareText,
+            onShareImage = ::shareImage,
             isAppInstalled = ::isAppInstalled,
             onLaunchApp = ::launchApp,
             loadRecent = { history.recent() },
             loadChecksRun = { history.checksRun() },
             recordCheck = { id, target -> history.record(id, target) },
+            passgenWords = wordlist,
+            onCopySensitive = ::copySensitive,
+            onWipeClipboard = ::wipeClipboard,
+            onSetScreenshotBlock = ::setScreenshotBlock,
         )
         setContent {
             SolWhaleTheme {
@@ -60,6 +77,52 @@ class MainActivity : ComponentActivity() {
                 putExtra(Intent.EXTRA_TEXT, text)
             }
             startActivity(Intent.createChooser(send, null))
+        }
+    }
+
+    private fun shareImage(uri: Uri) {
+        runCatching {
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "image/jpeg"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(send, null))
+        }
+    }
+
+    private fun clipboard(): ClipboardManager =
+        getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+
+    private fun copySensitive(text: String) {
+        val clip = ClipData.newPlainText("SolWhale PassGen", text)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            clip.description.extras = PersistableBundle().apply {
+                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+            }
+        }
+        clipboard().setPrimaryClip(clip)
+    }
+
+    private fun wipeClipboard(expected: String) {
+        val cm = clipboard()
+        if (!cm.hasPrimaryClip()) return
+        val clip = cm.primaryClip ?: return
+        if (clip.itemCount == 0) return
+        val current = clip.getItemAt(0).coerceToText(this)?.toString()
+        if (current != expected) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            cm.clearPrimaryClip()
+        } else {
+            cm.setPrimaryClip(ClipData.newPlainText("", ""))
+        }
+    }
+
+    private fun setScreenshotBlock(enabled: Boolean) {
+        if (enabled) {
+            window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
 

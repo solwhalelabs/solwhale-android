@@ -1,9 +1,21 @@
 package com.solwhalelabs.app.data
 
+/** Built-in native tool screens that open directly inside SolWhale. */
+enum class NativeToolKind(val id: String, val title: String) {
+    PASSGEN("passgen", "SolWhale PassGen"),
+    WIFI_RADAR("wifi-radar", "SolWhale Wi-Fi Radar"),
+    SCAM_SCANNER("scam-scanner", "Scam Text & Link Scanner"),
+    QR_DETONATOR("qr-detonator", "QR & Link Detonator"),
+    EXIF_STRIPPER("exif-stripper", "EXIF Photo Stripper"),
+}
+
 /** Where a directory entry takes the user. */
 sealed class ToolTarget {
     /** Opens one of the 7 built-in native checks on the Scan tab. */
     data class NativeCheck(val check: CheckType) : ToolTarget()
+
+    /** Opens a built-in native tool screen directly inside SolWhale. */
+    data class NativeTool(val tool: NativeToolKind) : ToolTarget()
 
     /** Opens a solwhalelabs.com page in the in-app tool view. */
     data class WebPage(val url: String) : ToolTarget()
@@ -53,6 +65,17 @@ object ToolDirectory {
             target = ToolTarget.NativeCheck(CheckType.WEBSITE),
         ),
         ToolEntry(
+            id = "shadow-map",
+            title = "Attack-Surface Shadow Map",
+            subtitle = "Map exposed subdomains, DNS & mail posture",
+            categories = setOf(ToolCategory.WEBSITES, ToolCategory.BUSINESS),
+            keywords = listOf(
+                "shadow", "map", "shadow map", "attack surface", "subdomain", "subdomains",
+                "dns", "mail", "ssl", "portals", "exposed", "domain", "website", "posture",
+            ),
+            target = ToolTarget.WebPage(SITE + "/shadow-map/"),
+        ),
+        ToolEntry(
             id = "ai-app-check",
             title = "AI-Built App Check",
             subtitle = "Catch leaked keys & open databases",
@@ -84,6 +107,39 @@ object ToolDirectory {
                 "phishing", "impersonation", "dmarc", "report", "fraud", "business",
             ),
             target = ToolTarget.WebPage(SITE + "/report/"),
+        ),
+        ToolEntry(
+            id = "scam-scanner",
+            title = "Scam Text & Link Scanner",
+            subtitle = "Spot phishing texts, fake links & lures on-device",
+            categories = setOf(ToolCategory.PERSONAL, ToolCategory.APPS),
+            keywords = listOf(
+                "scam", "sms", "text", "phishing", "smishing", "whatsapp", "link", "message",
+                "fraud", "fake", "parcel", "bank", "lure", "impersonation", "apps",
+            ),
+            target = ToolTarget.NativeTool(NativeToolKind.SCAM_SCANNER),
+        ),
+        ToolEntry(
+            id = "qr-detonator",
+            title = "QR & Link Detonator",
+            subtitle = "Inspect QR codes, short links & redirects first",
+            categories = setOf(ToolCategory.PERSONAL, ToolCategory.APPS),
+            keywords = listOf(
+                "qr", "qr code", "link", "detonator", "redirect", "redirects", "shortener",
+                "bitly", "url", "punycode", "inspect", "apps",
+            ),
+            target = ToolTarget.NativeTool(NativeToolKind.QR_DETONATOR),
+        ),
+        ToolEntry(
+            id = "exif-stripper",
+            title = "EXIF Photo Stripper",
+            subtitle = "Strip GPS location & camera metadata on-device",
+            categories = setOf(ToolCategory.PERSONAL, ToolCategory.APPS),
+            keywords = listOf(
+                "exif", "photo", "photos", "image", "metadata", "gps", "location", "strip",
+                "stripper", "ghost", "camera", "clean photo", "apps",
+            ),
+            target = ToolTarget.NativeTool(NativeToolKind.EXIF_STRIPPER),
         ),
         ToolEntry(
             id = "nullspy",
@@ -180,32 +236,24 @@ object ToolDirectory {
         ToolEntry(
             id = "passgen",
             title = "SolWhale PassGen",
-            subtitle = "Offline password, passphrase & token generator",
+            subtitle = "Built-in offline password, passphrase & token generator",
             categories = setOf(ToolCategory.APPS, ToolCategory.PERSONAL),
             keywords = listOf(
                 "password", "passwords", "passphrase", "token", "generator", "passgen", "apps",
-                "offline", "strong password",
+                "offline", "strong password", "pin", "uuid",
             ),
-            target = ToolTarget.AndroidApp(
-                packageName = "com.solwhalelabs.passgen",
-                fallbackUrl = "https://github.com/solwhalelabs/solwhale-passgen/releases/latest",
-                fallbackTitle = "SolWhale PassGen",
-            ),
+            target = ToolTarget.NativeTool(NativeToolKind.PASSGEN),
         ),
         ToolEntry(
             id = "wifi-radar",
             title = "SolWhale Wi-Fi Radar",
-            subtitle = "On-device local network & router radar",
+            subtitle = "Built-in local network, router & port radar",
             categories = setOf(ToolCategory.APPS, ToolCategory.PERSONAL),
             keywords = listOf(
                 "wifi", "wi-fi", "radar", "router", "network", "local network", "devices",
-                "apps", "lan", "camera",
+                "apps", "lan", "camera", "ports",
             ),
-            target = ToolTarget.AndroidApp(
-                packageName = "com.solwhalelabs.wifiradar",
-                fallbackUrl = "https://github.com/solwhalelabs/solwhale-wifi-radar/releases/latest",
-                fallbackTitle = "SolWhale Wi-Fi Radar",
-            ),
+            target = ToolTarget.NativeTool(NativeToolKind.WIFI_RADAR),
         ),
     )
 
