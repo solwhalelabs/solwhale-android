@@ -84,6 +84,6 @@ class TotpVaultStore(
                     .put("periodSec", a.periodSec),
             )
         }
-        blobStore.writeBlob(cipher.encrypt(arr.toString()))
+        runCatching { blobStore.writeBlob(cipher.encrypt(arr.toString())) }
     }
 }

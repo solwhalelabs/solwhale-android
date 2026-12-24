@@ -30,6 +30,12 @@ enum class NativeToolKind(val id: String, val title: String) {
     USB_GUARD("usb-guard", "USB Juice-Jacking Guard"),
     INTRUDER_LOG("intruder-log", "Fake-Vault Intruder Log"),
     DRAINER_SIM("drainer-sim", "Wallet Drainer Simulator"),
+    GHOST_RADAR("ghost-radar", "Ghost Radar"),
+    SECRET_DEAD_DROP("secret-dead-drop", "Secret Dead-Drop"),
+    USERNAME_HUNTER("username-hunter", "Username Ghost Hunter"),
+    PHOTO_GPS_XRAY("photo-gps-xray", "Photo GPS X-Ray"),
+    SPOOF_CEO("spoof-ceo", "Spoof-a-CEO Simulator"),
+    LIVE_LEAK_XRAY("live-leak-xray", "Live Leak X-Ray"),
 }
 
 /** Where a directory entry takes the user. */
@@ -460,6 +466,54 @@ object ToolDirectory {
             categories = setOf(ToolCategory.CRYPTO, ToolCategory.PERSONAL),
             keywords = listOf("wallet", "drainer", "crypto", "permit2", "approval", "airdrop", "simulator"),
             target = ToolTarget.NativeTool(NativeToolKind.DRAINER_SIM),
+        ),
+        ToolEntry(
+            id = "ghost-radar",
+            title = "Ghost Radar",
+            subtitle = "Spot hidden Wi-Fi, camera prefixes & beacons",
+            categories = setOf(ToolCategory.PERSONAL),
+            keywords = listOf("ghost", "radar", "hidden", "wifi", "camera", "oui", "bluetooth", "beacon"),
+            target = ToolTarget.NativeTool(NativeToolKind.GHOST_RADAR),
+        ),
+        ToolEntry(
+            id = "secret-dead-drop",
+            title = "Secret Dead-Drop",
+            subtitle = "Passphrase-locked notes & hidden PNG messages",
+            categories = setOf(ToolCategory.PERSONAL),
+            keywords = listOf("dead drop", "steganography", "png", "encrypt", "secret", "note", "hidden"),
+            target = ToolTarget.NativeTool(NativeToolKind.SECRET_DEAD_DROP),
+        ),
+        ToolEntry(
+            id = "username-hunter",
+            title = "Username Ghost Hunter",
+            subtitle = "Check 12 platforms for exposed or copied handles",
+            categories = setOf(ToolCategory.PERSONAL),
+            keywords = listOf("username", "handle", "impersonation", "ghost", "hunter", "profile"),
+            target = ToolTarget.NativeTool(NativeToolKind.USERNAME_HUNTER),
+        ),
+        ToolEntry(
+            id = "photo-gps-xray",
+            title = "Photo GPS X-Ray",
+            subtitle = "Inspect photo GPS & camera tags, strip cleanly",
+            categories = setOf(ToolCategory.PERSONAL),
+            keywords = listOf("photo", "gps", "exif", "xray", "metadata", "location", "strip"),
+            target = ToolTarget.NativeTool(NativeToolKind.PHOTO_GPS_XRAY),
+        ),
+        ToolEntry(
+            id = "spoof-ceo",
+            title = "Spoof-a-CEO Simulator",
+            subtitle = "Check SPF, DKIM & DMARC email spoof risk",
+            categories = setOf(ToolCategory.BUSINESS, ToolCategory.WEBSITES),
+            keywords = listOf("spoof", "ceo", "invoice", "spf", "dkim", "dmarc", "email", "domain"),
+            target = ToolTarget.NativeTool(NativeToolKind.SPOOF_CEO),
+        ),
+        ToolEntry(
+            id = "live-leak-xray",
+            title = "Live Leak X-Ray",
+            subtitle = "Check password & email breach exposure on-device",
+            categories = setOf(ToolCategory.PERSONAL),
+            keywords = listOf("leak", "breach", "password", "email", "xray", "pwned", "exposure"),
+            target = ToolTarget.NativeTool(NativeToolKind.LIVE_LEAK_XRAY),
         ),
     )
 

@@ -23,9 +23,9 @@ class SolWhaleV150UnitTest {
             BillingProducts.ALL_SUBSCRIPTION_IDS,
         )
         assertEquals("$0", PlanTier.CORE.fallbackPrice)
-        assertEquals("$19/mo", PlanTier.SHIELD.fallbackPrice)
-        assertEquals("$49/mo", PlanTier.COMMAND.fallbackPrice)
-        assertEquals("$99/mo", PlanTier.APEX.fallbackPrice)
+        assertEquals("$4.99/mo", PlanTier.SHIELD.fallbackPrice)
+        assertEquals("$9.99/mo", PlanTier.COMMAND.fallbackPrice)
+        assertEquals("$19.99/mo", PlanTier.APEX.fallbackPrice)
         assertNull(PlanTier.CORE.productId)
         assertEquals("https://play.google.com/store/account/subscriptions", BillingProducts.PLAY_SUBSCRIPTIONS_URL)
     }
@@ -56,7 +56,7 @@ class SolWhaleV150UnitTest {
     fun formatPrice_usesLivePlayPriceWhenAvailableAndFallsBackOtherwise() {
         val live = mapOf(BillingProducts.SHIELD_MONTHLY to "£14.99/mo")
         assertEquals("£14.99/mo", BillingProducts.formatPrice(PlanTier.SHIELD, live))
-        assertEquals("$49/mo", BillingProducts.formatPrice(PlanTier.COMMAND, live))
+        assertEquals("$9.99/mo", BillingProducts.formatPrice(PlanTier.COMMAND, live))
         assertEquals("$0", BillingProducts.formatPrice(PlanTier.CORE, live))
         assertEquals(PlanTier.CORE, BillingState().activeTier)
     }

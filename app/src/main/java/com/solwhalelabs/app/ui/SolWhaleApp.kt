@@ -98,7 +98,13 @@ import com.solwhalelabs.app.ui.tools.DisguiseModeScreen
 import com.solwhalelabs.app.ui.tools.DrainerSimulatorScreen
 import com.solwhalelabs.app.ui.tools.IntruderLogScreen
 import com.solwhalelabs.app.ui.tools.StalkerTrackerScreen
+import com.solwhalelabs.app.ui.tools.GhostRadarScreen
+import com.solwhalelabs.app.ui.tools.LiveLeakXRayScreen
+import com.solwhalelabs.app.ui.tools.PhotoGpsXRayScreen
+import com.solwhalelabs.app.ui.tools.SecretDeadDropScreen
+import com.solwhalelabs.app.ui.tools.SpoofCeoScreen
 import com.solwhalelabs.app.ui.tools.UsbGuardScreen
+import com.solwhalelabs.app.ui.tools.UsernameHunterScreen
 import com.solwhalelabs.app.ui.tools.LeakWatchToolScreen
 import com.solwhalelabs.app.ui.tools.LinkUnshortenerScreen
 import com.solwhalelabs.app.ui.tools.PanicWipeToolScreen
@@ -116,7 +122,7 @@ import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 import com.solwhalelabs.app.ui.tools.RoomSweepToolScreen
 import com.solwhalelabs.app.ui.tools.WiretapCheckToolScreen
 
-const val APP_VERSION_LABEL = "v1.9.0"
+const val APP_VERSION_LABEL = "2.0.0"
 
 enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
@@ -616,6 +622,37 @@ private fun SolWhaleAppContent(
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.DRAINER_SIM -> DrainerSimulatorScreen(
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.GHOST_RADAR -> GhostRadarScreen(
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.SECRET_DEAD_DROP -> SecretDeadDropScreen(
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
+                    onCopyText = actions.onCopySensitive,
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.USERNAME_HUNTER -> UsernameHunterScreen(
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
+                    onOpenExternal = actions.onOpenExternal,
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.PHOTO_GPS_XRAY -> PhotoGpsXRayScreen(
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.SPOOF_CEO -> SpoofCeoScreen(
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
+                    onCopyText = actions.onCopySensitive,
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.LIVE_LEAK_XRAY -> LiveLeakXRayScreen(
                     hasShieldAccess = hasShieldAccess,
                     onRequireShield = { upgradeFeature = it },
                     onClose = { activeNativeTool = null },

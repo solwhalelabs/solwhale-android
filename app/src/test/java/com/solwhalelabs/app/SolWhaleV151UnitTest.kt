@@ -35,7 +35,7 @@ class SolWhaleV151UnitTest {
             listOf(BillingProducts.SHIELD_MONTHLY, BillingProducts.COMMAND_MONTHLY, BillingProducts.APEX_MONTHLY),
             PlansCatalog.carouselCards.map { it.productId },
         )
-        assertEquals(listOf("$19/mo", "$49/mo", "$99/mo"), PlansCatalog.carouselCards.map { it.fallbackPrice })
+        assertEquals(listOf("$4.99/mo", "$9.99/mo", "$19.99/mo"), PlansCatalog.carouselCards.map { it.fallbackPrice })
         assertEquals("Billed via Google Play · Cancel any time", PlansCatalog.BILLING_CAPTION)
         assertEquals("Get Shield", PlansCatalog.UPGRADE_SHEET_CTA)
     }

@@ -65,7 +65,8 @@ fun LinkUnshortenerScreen(
             OutlinedTextField(
                 value = urlInput,
                 onValueChange = { urlInput = it; errorMsg = null },
-                label = { Text("Shortened URL (e.g. https://t.co/...)") },
+                label = { Text("Shortened link") },
+                placeholder = { Text("https://t.co/...") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(

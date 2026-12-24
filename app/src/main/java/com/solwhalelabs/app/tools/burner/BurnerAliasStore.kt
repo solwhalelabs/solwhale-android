@@ -92,6 +92,6 @@ class BurnerAliasStore(
                     .put("createdAtMs", e.createdAtMs),
             )
         }
-        blobStore.writeBlob(cipher.encrypt(arr.toString()))
+        runCatching { blobStore.writeBlob(cipher.encrypt(arr.toString())) }
     }
 }

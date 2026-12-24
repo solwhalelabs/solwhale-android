@@ -19,8 +19,8 @@ class SolWhaleV11UnitTest {
 
     @Test
     fun directory_hasAllEighteenToolsWithAntiHackingSubtitles() {
-        assertEquals(39, ToolDirectory.entries.size)
-        assertEquals(39, ToolDirectory.entries.map { it.id }.toSet().size)
+        assertEquals(45, ToolDirectory.entries.size)
+        assertEquals(45, ToolDirectory.entries.map { it.id }.toSet().size)
         ToolDirectory.entries.forEach {
             assertTrue(it.title.isNotBlank())
             assertTrue(it.subtitle.isNotBlank())
@@ -68,14 +68,14 @@ class SolWhaleV11UnitTest {
 
     @Test
     fun search_blankReturnsAllAndUnknownReturnsEmpty() {
-        assertEquals(39, ToolDirectory.search("").size)
-        assertEquals(39, ToolDirectory.search("   ").size)
+        assertEquals(45, ToolDirectory.search("").size)
+        assertEquals(45, ToolDirectory.search("   ").size)
         assertTrue(ToolDirectory.search("zzqxv").isEmpty())
     }
 
     @Test
     fun categoryFiltering_returnsOnlyToolsInThatCategory() {
-        assertEquals(39, ToolDirectory.inCategory(ToolCategory.ALL).size)
+        assertEquals(45, ToolDirectory.inCategory(ToolCategory.ALL).size)
         val crypto = ToolDirectory.inCategory(ToolCategory.CRYPTO).map { it.id }
         assertEquals(listOf("wallet-drainer-check", "totp-auth", "drainer-sim"), crypto)
         val apps = ToolDirectory.inCategory(ToolCategory.APPS).map { it.id }

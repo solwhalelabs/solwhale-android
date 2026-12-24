@@ -3,7 +3,6 @@ package com.solwhalelabs.app.vault
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.security.KeyStore
-import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -11,7 +10,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-/** Pure-JVM AES-256-GCM codec (random 12-byte IV per entry, 128-bit auth tag). */
+/** Pure-JVM AES-256-GCM codec (provider-generated random 12-byte IV per entry, 128-bit auth tag). */
 interface AesGcmCipher {
     fun encrypt(plaintext: String): String
     fun decrypt(encoded: String): String?
@@ -19,13 +18,15 @@ interface AesGcmCipher {
 
 class AesGcmCodec(
     private val keyProvider: () -> SecretKey,
-    private val rng: SecureRandom = SecureRandom(),
 ) : AesGcmCipher {
     override fun encrypt(plaintext: String): String {
-        val iv = ByteArray(IV_BYTES)
-        rng.nextBytes(iv)
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, keyProvider(), GCMParameterSpec(TAG_BITS, iv))
+        // Must NOT pass caller-provided GCMParameterSpec on ENCRYPT_MODE:
+        // AndroidKeyStore with setRandomizedEncryptionRequired(true) generates its own random 12-byte IV
+        // and throws InvalidAlgorithmParameterException if a caller-provided IV is supplied.
+        cipher.init(Cipher.ENCRYPT_MODE, keyProvider())
+        val iv = cipher.iv
+        require(iv != null && iv.size == IV_BYTES) { "Expected 12-byte GCM IV" }
         val ct = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
         val out = ByteArray(iv.size + ct.size)
         System.arraycopy(iv, 0, out, 0, iv.size)
@@ -51,7 +52,7 @@ class AesGcmCodec(
         fun withRawKey(keyBytes: ByteArray): AesGcmCodec {
             require(keyBytes.size == 32) { "AES-256 key must be 32 bytes" }
             val spec = SecretKeySpec(keyBytes.copyOf(), "AES")
-            return AesGcmCodec({ spec })
+            return AesGcmCodec { spec }
         }
     }
 }
@@ -63,14 +64,23 @@ object VaultCrypto : AesGcmCipher {
 
     private val codec = AesGcmCodec(::getOrCreateKey)
 
-    override fun encrypt(plaintext: String): String = codec.encrypt(plaintext)
+    override fun encrypt(plaintext: String): String = try {
+        codec.encrypt(plaintext)
+    } catch (_: Exception) {
+        // Recover cleanly if a device OS update invalidated the Keystore entry
+        destroyKey()
+        codec.encrypt(plaintext)
+    }
 
     override fun decrypt(encoded: String): String? = codec.decrypt(encoded)
 
     private fun getOrCreateKey(): SecretKey {
         val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        val existing = (ks.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
+        val existing = runCatching {
+            (ks.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
+        }.getOrNull()
         if (existing != null) return existing
+        runCatching { if (ks.containsAlias(KEY_ALIAS)) ks.deleteEntry(KEY_ALIAS) }
         val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         val spec = KeyGenParameterSpec.Builder(
             KEY_ALIAS,

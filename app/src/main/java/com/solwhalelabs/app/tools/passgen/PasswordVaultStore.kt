@@ -116,7 +116,7 @@ class PasswordVaultStore(
                     .put("updatedAtMs", e.updatedAtMs),
             )
         }
-        blobStore.writeBlob(cipher.encrypt(arr.toString()))
+        runCatching { blobStore.writeBlob(cipher.encrypt(arr.toString())) }
     }
 
     companion object {

@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solwhalelabs.app.tools.leakwatch.LeakItemCategory
@@ -75,14 +76,15 @@ fun LeakWatchToolScreen(onClose: () -> Unit) {
                             .padding(vertical = 8.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text(cat.label, color = if (active) Color(0xFF60A5FA) else SolWhaleColors.TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Text(cat.label, color = if (active) Color(0xFF60A5FA) else SolWhaleColors.TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
             OutlinedTextField(
                 value = labelInput,
                 onValueChange = { labelInput = it },
-                label = { Text("Label (optional, e.g. Personal, Monzo)") },
+                label = { Text("Label (optional)") },
+                placeholder = { Text("e.g. Personal, Work, Bank") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -95,7 +97,8 @@ fun LeakWatchToolScreen(onClose: () -> Unit) {
             OutlinedTextField(
                 value = valueInput,
                 onValueChange = { valueInput = it; errorMsg = null },
-                label = { Text(category.placeholder) },
+                label = { Text(category.label) },
+                placeholder = { Text(category.placeholder) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(

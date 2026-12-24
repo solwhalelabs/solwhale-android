@@ -28,6 +28,9 @@ class SolWhaleV152UnitTest {
                 "Mic & Camera Tripwire" to "Shield",
                 "USB Juice-Jacking Guard" to "Shield",
                 "Fake-Vault Intruder Log" to "Command",
+                "Ghost Radar" to "Command",
+                "Spoof-a-CEO Simulator" to "Command",
+                "Live Leak X-Ray" to "Shield",
                 "PassGen Vault" to "Core",
                 "2FA Authenticator" to "Core",
                 "App Permission Spy" to "Core",
@@ -38,11 +41,14 @@ class SolWhaleV152UnitTest {
                 "Disguise Mode" to "Command",
                 "Burner Email Aliases" to "Shield",
                 "Wallet Drainer Simulator" to "Command",
+                "Secret Dead-Drop" to "Command",
+                "Username Ghost Hunter" to "Shield",
+                "Photo GPS X-Ray" to "Core",
             ),
             securitySuiteRows.associate { it.title to it.tierBadge },
         )
-        assertEquals(12, protectionRows.size)
-        assertEquals(10, utilityRows.size)
+        assertEquals(15, protectionRows.size)
+        assertEquals(13, utilityRows.size)
         assertEquals(1, securitySuiteRows.count { it.showsLiveStatus })
         assertEquals("Shield", securitySuiteRows.first { it.showsLiveStatus }.tierBadge)
     }

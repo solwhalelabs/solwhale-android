@@ -123,13 +123,17 @@ class LeakWatchStore(
             }
         }
         val next = listOf(item) + loadAll().filterNot { it.sha256Hex == item.sha256Hex && it.category == item.category }
-        saveAll(next)
-        return Result.success(item)
+        return runCatching {
+            saveAll(next)
+            item
+        }.recoverCatching {
+            throw IllegalStateException("Could not save encrypted item on this device. Please try again.")
+        }
     }
 
     fun delete(id: String): List<LeakWatchItem> {
         val next = loadAll().filterNot { it.id == id }
-        saveAll(next)
+        runCatching { saveAll(next) }
         return next
     }
 

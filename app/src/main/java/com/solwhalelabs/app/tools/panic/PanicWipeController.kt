@@ -12,6 +12,7 @@ import com.solwhalelabs.app.data.LocalHistoryStore
 import com.solwhalelabs.app.tools.brokers.DataBrokerChecklistStore
 import com.solwhalelabs.app.tools.burner.BurnerAliasStore
 import com.solwhalelabs.app.tools.canary.CanaryTrapStore
+import com.solwhalelabs.app.tools.deaddrop.DeadDropStore
 import com.solwhalelabs.app.tools.disguise.DisguiseModeManager
 import com.solwhalelabs.app.tools.intruder.IntruderLogStore
 import com.solwhalelabs.app.tools.eviltwin.EvilTwinBaselineStore
@@ -42,6 +43,7 @@ object PanicWipeController {
         runCatching { CanaryTrapStore(appCtx).wipeAll(); wiped.add("Canary Traps") }
         runCatching { BurnerAliasStore(appCtx).wipeAll(); wiped.add("Burner Email Aliases") }
         runCatching { IntruderLogStore(appCtx).wipeAll(); wiped.add("Intruder Log") }
+        runCatching { DeadDropStore(appCtx).wipeAll(); wiped.add("Secret Dead-Drop") }
         runCatching { DisguiseModeManager.restoreDefault(appCtx); wiped.add("Disguise Mode") }
         runCatching { EvilTwinBaselineStore(appCtx).clear(); wiped.add("Wi-Fi Baselines") }
         runCatching { VaultLockManager(appCtx).wipePin(); wiped.add("Vault & Duress PINs") }

@@ -2,6 +2,8 @@ package com.solwhalelabs.app.billing
 
 import android.app.Activity
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
 
 class BillingManager(context: Context) : PurchasesUpdatedListener {
@@ -24,6 +27,10 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val productDetailsMap = ConcurrentHashMap<String, ProductDetails>()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private var pendingActivityRef: WeakReference<Activity>? = null
+    private var pendingProductId: String? = null
 
     private val _state = MutableStateFlow(
         BillingState(
@@ -52,9 +59,31 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             override fun onBillingSetupFinished(result: BillingResult) {
                 if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                     _state.update { it.copy(billingAvailable = true, isLoading = false) }
-                    queryCatalogAndPurchases(announceRestore = false)
+                    val pendingSku = pendingProductId
+                    val pendingAct = pendingActivityRef?.get()
+                    if (pendingSku != null && pendingAct != null && !pendingAct.isFinishing) {
+                        pendingProductId = null
+                        pendingActivityRef = null
+                        queryAndLaunchSubscription(pendingAct, pendingSku)
+                        queryActiveSubscriptions(announceRestore = false)
+                    } else {
+                        queryCatalogAndPurchases(announceRestore = false)
+                    }
                 } else {
-                    _state.update { it.copy(billingAvailable = false, isLoading = false) }
+                    val hadPending = pendingProductId != null
+                    pendingProductId = null
+                    pendingActivityRef = null
+                    _state.update {
+                        it.copy(
+                            billingAvailable = false,
+                            isLoading = false,
+                            statusMessage = if (hadPending) {
+                                "Google Play Billing is unavailable on this device. Check Play Store sign-in and try again."
+                            } else {
+                                it.statusMessage
+                            },
+                        )
+                    }
                 }
             }
 
@@ -69,7 +98,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         queryActiveSubscriptions(announceRestore = announceRestore)
     }
 
-    private fun querySubscriptionCatalog() {
+    private fun querySubscriptionCatalog(onComplete: (() -> Unit)? = null) {
         val products = BillingProducts.ALL_SUBSCRIPTION_IDS.map { productId ->
             QueryProductDetailsParams.Product.newBuilder()
                 .setProductId(productId)
@@ -81,24 +110,26 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             .build()
 
         billingClient.queryProductDetailsAsync(params) { result, detailsResult ->
-            val detailsList = detailsResult.productDetailsList
-            if (result.responseCode != BillingClient.BillingResponseCode.OK) return@queryProductDetailsAsync
-            val prices = mutableMapOf<String, String>()
-            for (details in detailsList) {
-                productDetailsMap[details.productId] = details
-                val formatted = details.subscriptionOfferDetails
-                    ?.firstOrNull()
-                    ?.pricingPhases
-                    ?.pricingPhaseList
-                    ?.firstOrNull()
-                    ?.formattedPrice
-                if (!formatted.isNullOrBlank()) {
-                    prices[details.productId] = "$formatted/mo"
+            if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                val detailsList = detailsResult.productDetailsList
+                val prices = mutableMapOf<String, String>()
+                for (details in detailsList) {
+                    productDetailsMap[details.productId] = details
+                    val formatted = details.subscriptionOfferDetails
+                        ?.firstOrNull()
+                        ?.pricingPhases
+                        ?.pricingPhaseList
+                        ?.firstOrNull()
+                        ?.formattedPrice
+                    if (!formatted.isNullOrBlank()) {
+                        prices[details.productId] = "$formatted/mo"
+                    }
+                }
+                if (prices.isNotEmpty()) {
+                    _state.update { it.copy(productPrices = it.productPrices + prices) }
                 }
             }
-            if (prices.isNotEmpty()) {
-                _state.update { it.copy(productPrices = it.productPrices + prices) }
-            }
+            onComplete?.invoke()
         }
     }
 
@@ -181,24 +212,67 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     }
 
     fun launchSubscription(activity: Activity, productId: String) {
-        if (!billingClient.isReady) {
-            _state.update {
-                it.copy(
-                    statusMessage = "Google Play Billing is not ready yet. Check Play Store sign-in and try again.",
-                )
+        val existing = productDetailsMap[productId]
+        val hasOffer = existing?.subscriptionOfferDetails?.firstOrNull()?.offerToken?.isNotBlank() == true
+        when (BillingProducts.decideTapAction(billingClient.isReady, hasOffer)) {
+            BillingTapAction.RECONNECT_AND_LAUNCH -> {
+                pendingActivityRef = WeakReference(activity)
+                pendingProductId = productId
+                _state.update {
+                    it.copy(
+                        isLoading = true,
+                        statusMessage = "Connecting to Google Play…",
+                    )
+                }
+                startConnection()
             }
-            startConnection()
-            return
+            BillingTapAction.REQUERY_AND_LAUNCH -> {
+                queryAndLaunchSubscription(activity, productId)
+            }
+            BillingTapAction.LAUNCH_NOW -> {
+                launchWithDetails(activity, existing!!)
+            }
         }
-        val details = productDetailsMap[productId]
-        val offerToken = details?.subscriptionOfferDetails?.firstOrNull()?.offerToken
-        if (details == null || offerToken.isNullOrBlank()) {
+    }
+
+    private fun queryAndLaunchSubscription(activity: Activity, productId: String) {
+        _state.update {
+            it.copy(
+                isLoading = true,
+                statusMessage = "Loading plan from Google Play…",
+            )
+        }
+        querySubscriptionCatalog {
+            mainHandler.post {
+                if (activity.isFinishing) {
+                    _state.update { it.copy(isLoading = false) }
+                    return@post
+                }
+                val details = productDetailsMap[productId]
+                val offerToken = details?.subscriptionOfferDetails?.firstOrNull()?.offerToken
+                if (details == null || offerToken.isNullOrBlank()) {
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            statusMessage = "This plan is not available in Google Play right now. Check Play Store sign-in and try again.",
+                        )
+                    }
+                } else {
+                    launchWithDetails(activity, details)
+                }
+            }
+        }
+    }
+
+    private fun launchWithDetails(activity: Activity, details: ProductDetails) {
+        val offerToken = details.subscriptionOfferDetails?.firstOrNull()?.offerToken
+        if (offerToken.isNullOrBlank()) {
             _state.update {
                 it.copy(
-                    statusMessage = "Plan pricing is loading from Google Play. Please try again in a moment.",
+                    isLoading = false,
+                    statusMessage = "This plan offer is unavailable in Google Play right now. Please try again.",
                 )
             }
-            querySubscriptionCatalog()
             return
         }
         val productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
@@ -208,10 +282,11 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         val flowParams = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(productParams))
             .build()
+        _state.update { it.copy(isLoading = false, statusMessage = null) }
         val launchResult = billingClient.launchBillingFlow(activity, flowParams)
         if (launchResult.responseCode != BillingClient.BillingResponseCode.OK) {
             _state.update {
-                it.copy(statusMessage = "Could not open Google Play checkout (${launchResult.debugMessage}).")
+                it.copy(statusMessage = "Could not open Google Play checkout. Please try again.")
             }
         }
     }
@@ -272,6 +347,8 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     }
 
     fun destroy() {
+        pendingProductId = null
+        pendingActivityRef = null
         if (billingClient.isReady) {
             billingClient.endConnection()
         }

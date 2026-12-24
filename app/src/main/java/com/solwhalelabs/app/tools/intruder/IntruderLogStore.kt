@@ -107,7 +107,7 @@ class IntruderLogStore(
                     .put("note", e.note),
             )
         }
-        blobStore.writeBlob(cipher.encrypt(arr.toString()))
+        runCatching { blobStore.writeBlob(cipher.encrypt(arr.toString())) }
     }
 
     companion object {

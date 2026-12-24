@@ -61,6 +61,13 @@ data class AppStrings(
     val passkeyCancelled: String,
     val passkeyNoneFound: String,
     val passkeyUnavailable: String,
+    // v2.0.0 tools
+    val toolGhostRadar: String,
+    val toolSecretDeadDrop: String,
+    val toolUsernameHunter: String,
+    val toolPhotoGpsXRay: String,
+    val toolSpoofCeo: String,
+    val toolLiveLeakXRay: String,
 )
 
 val LocalAppStrings = staticCompositionLocalOf<AppStrings> { stringsFor(AppLanguage.EN) }
@@ -116,6 +123,12 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         passkeyCancelled = "Passkey sign-in was cancelled.",
         passkeyNoneFound = "No passkey was found on this device. Add one from Account after signing in.",
         passkeyUnavailable = "Passkeys are not available on this device. Continue with Google, GitHub, or email.",
+        toolGhostRadar = "Ghost Radar",
+        toolSecretDeadDrop = "Secret Dead-Drop",
+        toolUsernameHunter = "Username Ghost Hunter",
+        toolPhotoGpsXRay = "Photo GPS X-Ray",
+        toolSpoofCeo = "Spoof-a-CEO Simulator",
+        toolLiveLeakXRay = "Live Leak X-Ray",
     )
     AppLanguage.ES -> AppStrings(
         language = AppLanguage.ES,
@@ -167,6 +180,12 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         passkeyCancelled = "Se canceló el acceso con llave de acceso.",
         passkeyNoneFound = "No se encontró ninguna llave de acceso en este dispositivo. Añade una desde Cuenta después de iniciar sesión.",
         passkeyUnavailable = "Las llaves de acceso no están disponibles en este dispositivo. Continúa con Google, GitHub o correo.",
+        toolGhostRadar = "Radar Fantasma",
+        toolSecretDeadDrop = "Buzón Secreto",
+        toolUsernameHunter = "Buscador de Usuarios",
+        toolPhotoGpsXRay = "Rayos X GPS de Fotos",
+        toolSpoofCeo = "Simulador Anti-Suplantación",
+        toolLiveLeakXRay = "Rayos X de Filtraciones",
     )
     AppLanguage.FR -> AppStrings(
         language = AppLanguage.FR,
@@ -218,6 +237,12 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         passkeyCancelled = "La connexion par clé d’accès a été annulée.",
         passkeyNoneFound = "Aucune clé d’accès trouvée sur cet appareil. Ajoutez-en une depuis Compte après connexion.",
         passkeyUnavailable = "Les clés d’accès ne sont pas disponibles sur cet appareil. Continuez avec Google, GitHub ou e-mail.",
+        toolGhostRadar = "Radar Fantôme",
+        toolSecretDeadDrop = "Boîte Morte Secrète",
+        toolUsernameHunter = "Chasseur de Pseudos",
+        toolPhotoGpsXRay = "Rayons X GPS Photo",
+        toolSpoofCeo = "Simulateur Anti-Usurpation",
+        toolLiveLeakXRay = "Rayons X de Fuites",
     )
     AppLanguage.DE -> AppStrings(
         language = AppLanguage.DE,
@@ -269,6 +294,12 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         passkeyCancelled = "Die Passkey-Anmeldung wurde abgebrochen.",
         passkeyNoneFound = "Auf diesem Gerät wurde kein Passkey gefunden. Füge nach der Anmeldung einen unter Konto hinzu.",
         passkeyUnavailable = "Passkeys sind auf diesem Gerät nicht verfügbar. Fahre mit Google, GitHub oder E-Mail fort.",
+        toolGhostRadar = "Geister-Radar",
+        toolSecretDeadDrop = "Geheimer Briefkasten",
+        toolUsernameHunter = "Benutzernamen-Jäger",
+        toolPhotoGpsXRay = "Foto-GPS-Röntgen",
+        toolSpoofCeo = "CEO-Spoofing-Simulator",
+        toolLiveLeakXRay = "Live-Leck-Röntgen",
     )
     AppLanguage.PT -> AppStrings(
         language = AppLanguage.PT,
@@ -320,6 +351,12 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         passkeyCancelled = "O acesso com chave de acesso foi cancelado.",
         passkeyNoneFound = "Nenhuma chave de acesso encontrada neste dispositivo. Adicione uma em Conta depois de entrar.",
         passkeyUnavailable = "Chaves de acesso não estão disponíveis neste dispositivo. Continue com Google, GitHub ou e-mail.",
+        toolGhostRadar = "Radar Fantasma",
+        toolSecretDeadDrop = "Cofre Secreto",
+        toolUsernameHunter = "Caçador de Nomes",
+        toolPhotoGpsXRay = "Raio-X GPS de Fotos",
+        toolSpoofCeo = "Simulador Anti-Fraude CEO",
+        toolLiveLeakXRay = "Raio-X de Vazamentos",
     )
     AppLanguage.IT -> AppStrings(
         language = AppLanguage.IT,
@@ -371,6 +408,12 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         passkeyCancelled = "L’accesso con passkey è stato annullato.",
         passkeyNoneFound = "Nessuna passkey trovata su questo dispositivo. Aggiungine una da Account dopo l’accesso.",
         passkeyUnavailable = "Le passkey non sono disponibili su questo dispositivo. Continua con Google, GitHub o e-mail.",
+        toolGhostRadar = "Radar Fantasma",
+        toolSecretDeadDrop = "Deposito Segreto",
+        toolUsernameHunter = "Cacciatore di Username",
+        toolPhotoGpsXRay = "Raggi X GPS Foto",
+        toolSpoofCeo = "Simulatore Anti-Spoofing",
+        toolLiveLeakXRay = "Raggi X Violazioni",
     )
     AppLanguage.EL -> AppStrings(
         language = AppLanguage.EL,
@@ -422,6 +465,12 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         passkeyCancelled = "Η σύνδεση με κλειδί πρόσβασης ακυρώθηκε.",
         passkeyNoneFound = "Δεν βρέθηκε κλειδί πρόσβασης σε αυτή τη συσκευή. Προσθέστε ένα από τον Λογαριασμό μετά τη σύνδεση.",
         passkeyUnavailable = "Τα κλειδιά πρόσβασης δεν είναι διαθέσιμα σε αυτή τη συσκευή. Συνεχίστε με Google, GitHub ή email.",
+        toolGhostRadar = "Ραντάρ Φάντασμα",
+        toolSecretDeadDrop = "Μυστική Θυρίδα",
+        toolUsernameHunter = "Κυνηγός Ονομάτων",
+        toolPhotoGpsXRay = "Ακτινογραφία GPS Φωτό",
+        toolSpoofCeo = "Προσομοιωτής Πλαστογραφίας",
+        toolLiveLeakXRay = "Ακτινογραφία Διαρροών",
     )
     AppLanguage.RU -> AppStrings(
         language = AppLanguage.RU,
@@ -473,6 +522,12 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         passkeyCancelled = "Вход с ключом доступа отменён.",
         passkeyNoneFound = "На этом устройстве не найден ключ доступа. Добавьте его в разделе Аккаунт после входа.",
         passkeyUnavailable = "Ключи доступа недоступны на этом устройстве. Продолжите через Google, GitHub или почту.",
+        toolGhostRadar = "Призрачный радар",
+        toolSecretDeadDrop = "Тайник заметок",
+        toolUsernameHunter = "Поиск никнеймов",
+        toolPhotoGpsXRay = "GPS-рентген фото",
+        toolSpoofCeo = "Симулятор подмены писем",
+        toolLiveLeakXRay = "Рентген утечек",
     )
     AppLanguage.UK -> AppStrings(
         language = AppLanguage.UK,
@@ -524,6 +579,12 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         passkeyCancelled = "Вхід із ключем доступу скасовано.",
         passkeyNoneFound = "На цьому пристрої не знайдено ключ доступу. Додайте його в розділі Акаунт після входу.",
         passkeyUnavailable = "Ключі доступу недоступні на цьому пристрої. Продовжте через Google, GitHub або пошту.",
+        toolGhostRadar = "Примарний радар",
+        toolSecretDeadDrop = "Таємна схованка",
+        toolUsernameHunter = "Пошук нікнеймів",
+        toolPhotoGpsXRay = "GPS-рентген фото",
+        toolSpoofCeo = "Симулятор підміни листів",
+        toolLiveLeakXRay = "Рентген витоків",
     )
     AppLanguage.TR -> AppStrings(
         language = AppLanguage.TR,
@@ -575,6 +636,12 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         passkeyCancelled = "Geçiş anahtarıyla giriş iptal edildi.",
         passkeyNoneFound = "Bu cihazda geçiş anahtarı bulunamadı. Giriş yaptıktan sonra Hesap bölümünden ekleyin.",
         passkeyUnavailable = "Geçiş anahtarları bu cihazda kullanılamıyor. Google, GitHub veya e-posta ile devam edin.",
+        toolGhostRadar = "Hayalet Radar",
+        toolSecretDeadDrop = "Gizli Not Kasası",
+        toolUsernameHunter = "Kullanıcı Adı Avcısı",
+        toolPhotoGpsXRay = "Fotoğraf GPS Röntgeni",
+        toolSpoofCeo = "Sahte Yönetici Simülatörü",
+        toolLiveLeakXRay = "Canlı Sızıntı Röntgeni",
     )
     AppLanguage.AR -> AppStrings(
         language = AppLanguage.AR,
@@ -626,6 +693,12 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         passkeyCancelled = "تم إلغاء تسجيل الدخول بمفتاح المرور.",
         passkeyNoneFound = "لم يتم العثور على مفتاح مرور على هذا الجهاز. أضف واحداً من الحساب بعد تسجيل الدخول.",
         passkeyUnavailable = "مفاتيح المرور غير متاحة على هذا الجهاز. تابع باستخدام Google أو GitHub أو البريد الإلكتروني.",
+        toolGhostRadar = "رادار الأشباح",
+        toolSecretDeadDrop = "صندوق الملاحظات السري",
+        toolUsernameHunter = "صائد أسماء المستخدمين",
+        toolPhotoGpsXRay = "فحص موقع الصور",
+        toolSpoofCeo = "محاكي انتحال البريد",
+        toolLiveLeakXRay = "فحص التسريبات المباشر",
     )
     AppLanguage.JA -> AppStrings(
         language = AppLanguage.JA,
@@ -677,6 +750,12 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         passkeyCancelled = "パスキーでのサインインがキャンセルされました。",
         passkeyNoneFound = "この端末にパスキーが見つかりません。サインイン後にアカウントから追加してください。",
         passkeyUnavailable = "この端末ではパスキーを利用できません。Google、GitHub、またはメールで続行してください。",
+        toolGhostRadar = "ゴーストレーダー",
+        toolSecretDeadDrop = "秘密のデッドドロップ",
+        toolUsernameHunter = "ユーザー名ハント",
+        toolPhotoGpsXRay = "写真GPSスキャン",
+        toolSpoofCeo = "なりすましメール検査",
+        toolLiveLeakXRay = "ライブ漏洩チェック",
     )
     AppLanguage.KO -> AppStrings(
         language = AppLanguage.KO,
@@ -728,6 +807,12 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         passkeyCancelled = "패스키 로그인이 취소되었습니다.",
         passkeyNoneFound = "이 기기에서 패스키를 찾을 수 없습니다. 로그인 후 계정에서 추가하세요.",
         passkeyUnavailable = "이 기기에서는 패스키를 사용할 수 없습니다. Google, GitHub 또는 이메일로 계속하세요.",
+        toolGhostRadar = "고스트 레이더",
+        toolSecretDeadDrop = "비밀 데드드롭",
+        toolUsernameHunter = "사용자명 추적기",
+        toolPhotoGpsXRay = "사진 GPS 엑스레이",
+        toolSpoofCeo = "CEO 사칭 시뮬레이터",
+        toolLiveLeakXRay = "실시간 유출 엑스레이",
     )
     AppLanguage.ZH -> AppStrings(
         language = AppLanguage.ZH,
@@ -779,5 +864,11 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         passkeyCancelled = "通行密钥登录已取消。",
         passkeyNoneFound = "此设备上未找到通行密钥。登录后可在账户中添加。",
         passkeyUnavailable = "此设备不支持通行密钥。请使用 Google、GitHub 或邮箱继续。",
+        toolGhostRadar = "幽灵雷达",
+        toolSecretDeadDrop = "秘密死信箱",
+        toolUsernameHunter = "用户名追踪器",
+        toolPhotoGpsXRay = "照片GPS透视",
+        toolSpoofCeo = "仿冒邮件模拟检测",
+        toolLiveLeakXRay = "实时泄露透视",
     )
 }

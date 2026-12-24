@@ -167,6 +167,8 @@ private fun PricingCardView(
     onSubscribe: (String) -> Unit,
 ) {
     val isCurrent = billingState.activeTier == card.tier
+    val pid = card.productId
+    val canTap = !isCurrent && pid != null
     val price = BillingProducts.formatPrice(card.tier, billingState.productPrices)
     val highlighted = card.mostPopular
     val shape = RoundedCornerShape(24.dp)
@@ -183,6 +185,7 @@ private fun PricingCardView(
                     color = if (highlighted) PopularBlue else CardBorder,
                     shape = shape,
                 )
+                .clickable(enabled = canTap) { if (pid != null) onSubscribe(pid) }
                 .padding(horizontal = 20.dp, vertical = 24.dp),
         ) {
             Text(text = card.name, color = CardTitle, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
@@ -190,7 +193,6 @@ private fun PricingCardView(
             Text(text = price, color = BulletText, fontSize = 16.sp, fontWeight = FontWeight.Medium)
 
             Spacer(modifier = Modifier.height(20.dp))
-            val pid = card.productId
             val buttonShape = RoundedCornerShape(999.dp)
             Box(
                 modifier = Modifier

@@ -137,6 +137,33 @@ val protectionRows = listOf(
         tierBadge = "Command",
         tileColor = ToolsPalette.Amber,
     ),
+    SuiteRow(
+        toolId = "ghost-radar",
+        title = "Ghost Radar",
+        subtitle = "Spot hidden Wi-Fi, camera prefixes & beacons",
+        icon = SuiteIcon.ROOM,
+        accent = SolWhaleColors.AccentSky,
+        tierBadge = "Command",
+        tileColor = ToolsPalette.Blue,
+    ),
+    SuiteRow(
+        toolId = "spoof-ceo",
+        title = "Spoof-a-CEO Simulator",
+        subtitle = "Check SPF, DKIM & DMARC email spoof risk",
+        icon = SuiteIcon.MAIL,
+        accent = SolWhaleColors.AccentAmber,
+        tierBadge = "Command",
+        tileColor = ToolsPalette.Amber,
+    ),
+    SuiteRow(
+        toolId = "live-leak-xray",
+        title = "Live Leak X-Ray",
+        subtitle = "Check password & email breach exposure on-device",
+        icon = SuiteIcon.LEAK,
+        accent = SolWhaleColors.AccentEmerald,
+        tierBadge = "Shield",
+        tileColor = ToolsPalette.Teal,
+    ),
 )
 
 val utilityRows = listOf(
@@ -229,6 +256,33 @@ val utilityRows = listOf(
         accent = SolWhaleColors.AccentAmber,
         tierBadge = "Command",
         tileColor = ToolsPalette.Violet,
+    ),
+    SuiteRow(
+        toolId = "secret-dead-drop",
+        title = "Secret Dead-Drop",
+        subtitle = "Locked notes & hidden PNG messages offline",
+        icon = SuiteIcon.KEY,
+        accent = SolWhaleColors.AccentBlue,
+        tierBadge = "Command",
+        tileColor = ToolsPalette.Violet,
+    ),
+    SuiteRow(
+        toolId = "username-hunter",
+        title = "Username Ghost Hunter",
+        subtitle = "Check 12 platforms for exposed or copied handles",
+        icon = SuiteIcon.USER,
+        accent = SolWhaleColors.AccentSky,
+        tierBadge = "Shield",
+        tileColor = ToolsPalette.Blue,
+    ),
+    SuiteRow(
+        toolId = "photo-gps-xray",
+        title = "Photo GPS X-Ray",
+        subtitle = "Inspect photo GPS & camera tags, strip cleanly",
+        icon = SuiteIcon.PHOTO,
+        accent = SolWhaleColors.AccentEmerald,
+        tierBadge = "Core",
+        tileColor = ToolsPalette.Teal,
     ),
 )
 

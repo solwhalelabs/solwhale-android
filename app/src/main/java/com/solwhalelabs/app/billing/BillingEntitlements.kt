@@ -8,9 +8,9 @@ enum class PlanTier(
     val rank: Int,
 ) {
     CORE("core", "Core", null, "$0", 0),
-    SHIELD("shield", "Shield", BillingProducts.SHIELD_MONTHLY, "$19/mo", 1),
-    COMMAND("command", "Command", BillingProducts.COMMAND_MONTHLY, "$49/mo", 2),
-    APEX("apex", "Apex", BillingProducts.APEX_MONTHLY, "$99/mo", 3);
+    SHIELD("shield", "Shield", BillingProducts.SHIELD_MONTHLY, "$4.99/mo", 1),
+    COMMAND("command", "Command", BillingProducts.COMMAND_MONTHLY, "$9.99/mo", 2),
+    APEX("apex", "Apex", BillingProducts.APEX_MONTHLY, "$19.99/mo", 3);
 
     val hasShieldAccess: Boolean
         get() = rank >= SHIELD.rank
@@ -19,6 +19,12 @@ enum class PlanTier(
         fun fromId(id: String?): PlanTier =
             entries.firstOrNull { it.id == id } ?: CORE
     }
+}
+
+enum class BillingTapAction {
+    RECONNECT_AND_LAUNCH,
+    REQUERY_AND_LAUNCH,
+    LAUNCH_NOW,
 }
 
 object BillingProducts {
@@ -54,6 +60,13 @@ object BillingProducts {
     fun formatPrice(tier: PlanTier, livePrices: Map<String, String>): String {
         val pid = tier.productId ?: return tier.fallbackPrice
         return livePrices[pid]?.takeIf { it.isNotBlank() } ?: tier.fallbackPrice
+    }
+
+    /** Decides what BillingManager should do when the user taps a subscription plan card. */
+    fun decideTapAction(isBillingReady: Boolean, hasProductDetails: Boolean): BillingTapAction = when {
+        !isBillingReady -> BillingTapAction.RECONNECT_AND_LAUNCH
+        !hasProductDetails -> BillingTapAction.REQUERY_AND_LAUNCH
+        else -> BillingTapAction.LAUNCH_NOW
     }
 }
 

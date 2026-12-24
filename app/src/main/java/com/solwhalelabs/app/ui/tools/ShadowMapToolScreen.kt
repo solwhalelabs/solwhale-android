@@ -87,7 +87,8 @@ fun ShadowMapToolScreen(
             OutlinedTextField(
                 value = domainInput,
                 onValueChange = { domainInput = it; errorMsg = null },
-                label = { Text("Domain (e.g. example.com)") },
+                label = { Text("Domain") },
+                placeholder = { Text("example.com") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
