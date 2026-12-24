@@ -1,0 +1,78 @@
+package com.solwhalelabs.app
+
+import com.solwhalelabs.app.ui.TierBadgeTone
+import com.solwhalelabs.app.ui.protectionRows
+import com.solwhalelabs.app.ui.securitySuiteRows
+import com.solwhalelabs.app.ui.tierBadgeTone
+import com.solwhalelabs.app.ui.utilityRows
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class SolWhaleV152UnitTest {
+
+    @Test
+    fun toolsTab_showsExactTierBadgeBesideEachToolName() {
+        assertEquals(
+            mapOf(
+                "Room Sweep" to "Shield",
+                "Phone Wiretap Check" to "Core",
+                "Scam Shield" to "Shield",
+                "Shadow Map" to "Command",
+                "PassGen" to "Core",
+                "Photo Cleaner" to "Core",
+            ),
+            securitySuiteRows.associate { it.title to it.tierBadge },
+        )
+        assertEquals(4, protectionRows.size)
+        assertEquals(2, utilityRows.size)
+        assertEquals(1, securitySuiteRows.count { it.showsLiveStatus })
+        assertEquals("Shield", securitySuiteRows.first { it.showsLiveStatus }.tierBadge)
+    }
+
+    @Test
+    fun tierBadges_useSubtleTonePerTier() {
+        assertEquals(TierBadgeTone.SHIELD, tierBadgeTone("Shield"))
+        assertEquals(TierBadgeTone.COMMAND, tierBadgeTone("Command"))
+        assertEquals(TierBadgeTone.CORE, tierBadgeTone("Core"))
+        val apps = File("src/main/java/com/solwhalelabs/app/ui/AppsScreen.kt").readText()
+        val more = apps.substringAfter("More from SolWhale")
+        assertTrue(!more.contains("tierBadge"))
+    }
+
+    @Test
+    fun build_isV152WithPlayBilling830() {
+        val gradle = File("build.gradle.kts").readText()
+        assertTrue(gradle.contains("versionCode = 10"))
+        assertTrue(gradle.contains("versionName = \"1.5.2\""))
+        assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
+    }
+
+    @Test
+    fun mainSources_containZeroExternalCheckoutUrlsAndZeroBannedWords() {
+        val banned = listOf(
+            "\\bvip\\b", "\\bfree\\b", "\\baudits?\\b", "\\bguarantee", "\\bsafe\\b", "\\bsafety\\b",
+            "\\bverified\\b", "\\bbeta\\b", "\\bexclusive\\b", "\\bpublic(ly)?\\b", "\\bscores?\\b",
+            "\\bfindings?\\b", "\\busually\\b", "\\bsignals\\b", "\\breliab", "\\binternal\\b",
+            "\\bexpert\\b", "\\bspecialist\\b", "coming soon",
+        ).map { Regex(it, RegexOption.IGNORE_CASE) }
+        val literal = Regex("\"((?:[^\"\\\\\n]|\\\\.)*)\"")
+        val problems = mutableListOf<String>()
+        File("src/main").walkTopDown().filter { it.isFile && (it.extension == "kt" || it.extension == "xml") }.forEach { f ->
+            val text = f.readText()
+            if (text.contains("solwhalelabs.com/services", ignoreCase = true) || text.contains("gumroad.com", ignoreCase = true)) {
+                problems.add(f.path + " external checkout")
+            }
+            if (f.extension != "kt") return@forEach
+            f.readLines().forEach { line ->
+                if (line.trimStart().startsWith("//") || line.trimStart().startsWith("*") || line.trimStart().startsWith("import ")) return@forEach
+                literal.findAll(line).forEach { m ->
+                    val v = m.groupValues[1]
+                    banned.forEach { b -> if (b.containsMatchIn(v)) problems.add(f.path + ": " + v) }
+                }
+            }
+        }
+        assertTrue(problems.toString(), problems.isEmpty())
+    }
+}

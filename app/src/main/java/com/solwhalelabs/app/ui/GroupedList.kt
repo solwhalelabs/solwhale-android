@@ -140,6 +140,7 @@ fun GroupedRow(
     onClick: () -> Unit,
     pill: String? = null,
     pillTone: StatusTone = StatusTone.GREEN,
+    tierBadge: String? = null,
     trailing: String? = null,
     showChevron: Boolean = true,
     tileColor: Color = SolWhaleColors.IconTile,
@@ -167,8 +168,12 @@ fun GroupedRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
+                if (tierBadge != null) {
+                    Spacer(modifier = Modifier.width(if (pill != null) 6.dp else 8.dp))
+                    TierBadge(tierBadge)
+                }
                 if (pill != null) {
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(if (tierBadge != null) 6.dp else 8.dp))
                     StatusPill(pill, pillTone)
                 }
             }
@@ -332,5 +337,44 @@ fun SuiteGlyph(icon: SuiteIcon, color: Color, size: Dp) {
                 line(0.77f, 0.77f, 0.62f, 0.62f)
             }
         }
+    }
+}
+
+enum class TierBadgeTone { CORE, SHIELD, COMMAND }
+
+fun tierBadgeTone(label: String): TierBadgeTone = when (label) {
+    "Shield" -> TierBadgeTone.SHIELD
+    "Command" -> TierBadgeTone.COMMAND
+    else -> TierBadgeTone.CORE
+}
+
+/** Tiny rounded plan badge shown beside a tool name on the Tools tab. */
+@Composable
+fun TierBadge(label: String) {
+    val tone = tierBadgeTone(label)
+    val bg = when (tone) {
+        TierBadgeTone.SHIELD -> Color(0xFF16263D)
+        TierBadgeTone.COMMAND -> Color(0xFF231E3D)
+        TierBadgeTone.CORE -> Color(0xFF23262F)
+    }
+    val fg = when (tone) {
+        TierBadgeTone.SHIELD -> Color(0xFF60A5FA)
+        TierBadgeTone.COMMAND -> Color(0xFFA78BFA)
+        TierBadgeTone.CORE -> Color(0xFF9CA3AF)
+    }
+    val border = when (tone) {
+        TierBadgeTone.SHIELD -> Color(0xFF2563EB).copy(alpha = 0.35f)
+        TierBadgeTone.COMMAND -> Color(0xFF7C3AED).copy(alpha = 0.35f)
+        TierBadgeTone.CORE -> Color.White.copy(alpha = 0.06f)
+    }
+    val shape = RoundedCornerShape(7.dp)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(bg)
+            .border(1.dp, border, shape)
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+    ) {
+        Text(text = label, color = fg, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }

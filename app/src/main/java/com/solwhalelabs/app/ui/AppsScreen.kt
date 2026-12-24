@@ -22,6 +22,7 @@ data class SuiteRow(
     val icon: SuiteIcon,
     val accent: Color,
     val showsLiveStatus: Boolean = false,
+    val tierBadge: String? = null,
 )
 
 val protectionRows = listOf(
@@ -31,6 +32,7 @@ val protectionRows = listOf(
         subtitle = "Spot hidden cameras & Wi-Fi devices",
         icon = SuiteIcon.ROOM,
         accent = SolWhaleColors.AccentSky,
+        tierBadge = "Shield",
     ),
     SuiteRow(
         toolId = "wiretap-check",
@@ -38,6 +40,7 @@ val protectionRows = listOf(
         subtitle = "Scan for taps, spyware & risky settings",
         icon = SuiteIcon.TAP,
         accent = SolWhaleColors.AccentCoral,
+        tierBadge = "Core",
     ),
     SuiteRow(
         toolId = "scam-scanner",
@@ -46,6 +49,7 @@ val protectionRows = listOf(
         icon = SuiteIcon.SCAM,
         accent = SolWhaleColors.AccentCoral,
         showsLiveStatus = true,
+        tierBadge = "Shield",
     ),
     SuiteRow(
         toolId = "shadow-map",
@@ -53,6 +57,7 @@ val protectionRows = listOf(
         subtitle = "Map exposed domains & mail",
         icon = SuiteIcon.MAP,
         accent = SolWhaleColors.AccentEmerald,
+        tierBadge = "Command",
     ),
 )
 
@@ -63,6 +68,7 @@ val utilityRows = listOf(
         subtitle = "Passwords, passphrases & leak check",
         icon = SuiteIcon.KEY,
         accent = SolWhaleColors.AccentAmber,
+        tierBadge = "Core",
     ),
     SuiteRow(
         toolId = "exif-stripper",
@@ -70,6 +76,7 @@ val utilityRows = listOf(
         subtitle = "Strip hidden GPS & camera data",
         icon = SuiteIcon.PHOTO,
         accent = SolWhaleColors.AccentBlue,
+        tierBadge = "Core",
     ),
 )
 
@@ -108,6 +115,7 @@ fun AppsScreen(
                         accent = row.accent,
                         title = row.title,
                         subtitle = row.subtitle,
+                        tierBadge = row.tierBadge,
                         pill = pill,
                         pillTone = tone,
                         onClick = {
@@ -130,6 +138,7 @@ fun AppsScreen(
                         accent = row.accent,
                         title = row.title,
                         subtitle = row.subtitle,
+                        tierBadge = row.tierBadge,
                         onClick = { ToolDirectory.byId(row.toolId)?.let(onOpenApp) },
                     )
                 }
