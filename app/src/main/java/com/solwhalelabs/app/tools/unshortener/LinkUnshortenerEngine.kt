@@ -102,10 +102,10 @@ object LinkUnshortenerEngine {
 
         for (step in 1..MAX_HOPS) {
             val uri = runCatching { URI(current) }.getOrNull()
-                ?: return@withContext Result.failure(IllegalArgumentException("Malformed redirect URL"))
+                ?: return@withContext Result.failure(IllegalArgumentException("This link has a broken redirect"))
             val host = uri.host.orEmpty()
             if (isBlockedHost(host)) {
-                return@withContext Result.failure(SecurityException("Blocked local or non-routable host: $host"))
+                return@withContext Result.failure(SecurityException("Local network addresses are blocked ($host)"))
             }
             val conn = (URL(current).openConnection() as HttpURLConnection).apply {
                 requestMethod = "HEAD"
@@ -129,7 +129,7 @@ object LinkUnshortenerEngine {
                     ?: return@withContext Result.failure(IllegalArgumentException("Invalid redirect target"))
                 val nextScheme = nextUri.scheme?.lowercase(Locale.ROOT)
                 if (nextScheme != "http" && nextScheme != "https") {
-                    return@withContext Result.failure(SecurityException("Blocked non-HTTP redirect scheme"))
+                    return@withContext Result.failure(SecurityException("This link redirects to something that isn’t a web page"))
                 }
                 current = nextUri.toString()
                 if (step == MAX_HOPS) truncated = true

@@ -14,7 +14,7 @@ enum class LeakItemCategory(val label: String, val placeholder: String) {
     EMAIL("Email", "name@example.com"),
     PHONE("Phone", "+44 7700 900123"),
     ADDRESS("Home address", "10 High Street, London"),
-    BANK_CARD("Bank card", "Card number (stored as BIN + last 4 only)"),
+    BANK_CARD("Bank card", "Card number (only first 6 and last 4 digits kept)"),
 }
 
 data class LeakWatchItem(
@@ -169,7 +169,7 @@ class LeakWatchStore(
                 label = label.trim().ifBlank { "Bank card" },
                 storedValue = masked,
                 sha256Hex = hash,
-                statusNote = "BIN + last 4 + SHA-256 only (full number discarded)",
+                statusNote = "Only the first 6 and last 4 digits are kept — full card number not saved",
             )
         }
 

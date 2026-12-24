@@ -73,7 +73,7 @@ fun AppPermissionSpyScreen(onClose: () -> Unit) {
                 ) {
                     Text("No risky user-app permission combos detected.", color = Color(0xFF10B981), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
-                    Text("Android restricts third-party package visibility unless declared; review sensitive permissions in system Settings any time.", color = SolWhaleColors.TextMuted, fontSize = 12.sp)
+                    Text("Android may hide some apps from this check. You can review sensitive permissions in system Settings any time.", color = SolWhaleColors.TextMuted, fontSize = 12.sp)
                 }
             } else {
                 alerts.forEach { alert ->

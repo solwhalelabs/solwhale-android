@@ -59,7 +59,7 @@ val protectionRows = listOf(
     SuiteRow(
         toolId = "shadow-map",
         title = "Shadow Map",
-        subtitle = "Native DNS, mail posture & crt.sh subdomains",
+        subtitle = "Domain records, email security & subdomains",
         icon = SuiteIcon.MAP,
         accent = SolWhaleColors.AccentEmerald,
         tierBadge = "Command",
@@ -77,7 +77,7 @@ val protectionRows = listOf(
     SuiteRow(
         toolId = "data-brokers",
         title = "Data-Broker Takedown",
-        subtitle = "Opt-out directory & GDPR Article 17 notices",
+        subtitle = "Opt-out links & removal notices",
         icon = SuiteIcon.SHIELD_EYE,
         accent = SolWhaleColors.AccentEmerald,
         tierBadge = "Shield",
@@ -107,7 +107,7 @@ val utilityRows = listOf(
     SuiteRow(
         toolId = "totp-auth",
         title = "2FA Authenticator",
-        subtitle = "Offline RFC 6238 6-digit login codes",
+        subtitle = "Offline 6-digit login codes",
         icon = SuiteIcon.CLOCK,
         accent = SolWhaleColors.AccentSky,
         tierBadge = "Core",
@@ -125,7 +125,7 @@ val utilityRows = listOf(
     SuiteRow(
         toolId = "link-unshortener",
         title = "Link Unshortener",
-        subtitle = "Expand short links & strip tracking params",
+        subtitle = "Expand short links & strip trackers",
         icon = SuiteIcon.LINK,
         accent = SolWhaleColors.AccentEmerald,
         tierBadge = "Core",

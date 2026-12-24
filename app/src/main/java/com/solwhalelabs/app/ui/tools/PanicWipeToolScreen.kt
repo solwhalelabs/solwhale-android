@@ -91,7 +91,7 @@ fun PanicWipeToolScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                "Press and hold for 2 seconds to destroy the Android Keystore master key and shred PassGen Vault, 2FA secrets, Leak Watch, PIN, recent scans, session, cache, and clipboard.",
+                "Press and hold for 2 seconds to shred your local vault, 2FA codes, Leak Watch, PIN, scans, session, and clipboard.",
                 color = SolWhaleColors.TextSecondary,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
@@ -139,6 +139,7 @@ fun PanicWipeToolScreen(
                 }
             }
 
+            Text("Removes SolWhale data only · Full phone reset below", color = SolWhaleColors.TextMuted, fontSize = 11.sp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

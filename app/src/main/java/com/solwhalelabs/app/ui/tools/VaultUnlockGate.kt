@@ -89,7 +89,7 @@ fun VaultUnlockGate(
                     VaultLockManager.promptBiometric(
                         activity = context,
                         title = title,
-                        subtitle = "Unlock encrypted on-device storage",
+                        subtitle = "Unlock your encrypted data",
                         onSuccess = onUnlocked,
                         onError = { errorMsg = it },
                     )
@@ -174,11 +174,11 @@ fun VaultUnlockGate(
 
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.Center) {
-            Text(
-                "Encrypted locally with Android Keystore AES-256-GCM",
-                color = SolWhaleColors.TextMuted,
-                fontSize = 11.sp,
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Encrypted on this device", color = SolWhaleColors.TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(2.dp))
+                Text("Unlocked with fingerprint or PIN · Never synced to servers", color = SolWhaleColors.TextMuted, fontSize = 11.sp)
+            }
         }
     }
 }

@@ -76,7 +76,7 @@ fun TotpAuthenticatorScreen(
         if (!unlocked) {
             VaultUnlockGate(
                 title = "Unlock 2FA Authenticator",
-                subtitle = "Offline RFC 6238 codes stored encrypted on this device",
+                subtitle = "Offline 6-digit login codes, encrypted on this device",
                 onUnlocked = {
                     unlocked = true
                     accounts = store.loadAll()
@@ -91,14 +91,14 @@ fun TotpAuthenticatorScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    "Paste an otpauth://totp/... URI or enter a Base32 secret manually. Secrets stay encrypted in Android Keystore.",
+                    "Paste the setup link or enter the setup key your account gave you. Your keys stay encrypted on this device.",
                     color = SolWhaleColors.TextSecondary,
                     fontSize = 13.sp,
                 )
                 OutlinedTextField(
                     value = uriOrSecret,
                     onValueChange = { uriOrSecret = it; errorMsg = null },
-                    label = { Text("otpauth:// URI or Base32 secret") },
+                    label = { Text("Setup link or setup key") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -156,7 +156,7 @@ fun TotpAuthenticatorScreen(
                             )
                         }
                         if (parsed == null) {
-                            errorMsg = "Invalid otpauth:// URI or Base32 secret"
+                            errorMsg = "That setup link or key isn’t recognised"
                         } else {
                             accounts = store.add(parsed)
                             uriOrSecret = ""

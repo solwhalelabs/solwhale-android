@@ -54,7 +54,7 @@ object PermissionSpyAnalyzer {
             if (PERM_SMS in p && PERM_CALL_LOG in p) {
                 high = true
                 matched.addAll(listOf("SMS messages", "Call logs"))
-                reasons.add("Can read both SMS messages and call history (OTP & call interception risk).")
+                reasons.add("Can read both SMS messages and call history (can expose login codes and calls).")
             }
             if (PERM_CAMERA in p && PERM_MIC in p && hasLoc) {
                 high = true

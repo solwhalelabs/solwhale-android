@@ -98,7 +98,7 @@ fun LanguagePickerDialog(
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                             )
                             Text(
-                                text = lang.englishName + if (lang.isRtl) " · RTL" else "",
+                                text = lang.englishName + if (lang.isRtl) " · Right to left" else "",
                                 color = Color(0xFF9CA3AF),
                                 fontSize = 11.sp,
                             )

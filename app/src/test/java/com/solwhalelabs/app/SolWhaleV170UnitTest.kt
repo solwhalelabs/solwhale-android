@@ -169,7 +169,7 @@ class SolWhaleV170UnitTest {
         assertEquals("reject", mail.dmarcPolicy)
         assertTrue(mail.hasDkimSelector)
         val hi = ShadowMapEngine.buildHighlights(listOf("1.1.1.1"), listOf("10 mx"), listOf("0 issue letsencrypt.org"), mail, listOf("a.example.com"), TlsProbeResult(true, 200, "https://example.com/", true))
-        assertTrue(hi.any { it.contains("Core DNS") })
+        assertTrue(hi.any { it.contains("Domain records") })
     }
 
     @Test

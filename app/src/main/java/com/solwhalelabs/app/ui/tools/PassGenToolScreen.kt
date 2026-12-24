@@ -493,7 +493,7 @@ private fun PassGenVaultPanel(
     if (!unlocked) {
         VaultUnlockGate(
             title = "Unlock PassGen Vault",
-            subtitle = "Shield · AES-256-GCM encrypted on-device password store",
+            subtitle = "Your passwords stay encrypted on this device",
             onUnlocked = {
                 unlocked = true
                 entries = store.loadAll()
@@ -503,6 +503,17 @@ private fun PassGenVaultPanel(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFF141519))
+                .border(1.dp, Color(0xFF232630), RoundedCornerShape(14.dp))
+                .padding(12.dp),
+        ) {
+            Text("Encrypted on this device", color = SolWhaleColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("Unlocked with fingerprint or PIN · Never synced to servers", color = SolWhaleColors.TextMuted, fontSize = 11.sp)
+        }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },

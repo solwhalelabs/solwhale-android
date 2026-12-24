@@ -58,7 +58,7 @@ fun LeakWatchToolScreen(onClose: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "Track emails, phone numbers, home addresses, and bank cards strictly on-device (AES-256-GCM). Bank cards keep only BIN + last 4 + SHA-256 — the full number is discarded immediately.",
+                "Keep an eye on your emails, phone numbers, home addresses, and bank cards. Everything is encrypted on this device. Only the first 6 and last 4 digits of a card are kept — full card numbers are never saved.",
                 color = SolWhaleColors.TextSecondary,
                 fontSize = 13.sp,
             )
@@ -145,7 +145,7 @@ fun LeakWatchToolScreen(onClose: () -> Unit) {
                             }
                         }
                         Text(item.storedValue, color = SolWhaleColors.TextPrimary, fontSize = 14.sp, fontFamily = FontFamily.Monospace)
-                        Text("SHA-256: ${item.sha256Hex.take(16)}… · ${item.statusNote}", color = SolWhaleColors.TextMuted, fontSize = 11.sp)
+                        Text(item.statusNote, color = SolWhaleColors.TextMuted, fontSize = 11.sp)
                     }
                 }
             }

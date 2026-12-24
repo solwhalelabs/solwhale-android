@@ -80,7 +80,7 @@ fun ShadowMapToolScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "Map DNS records, SPF/DMARC/DKIM mail posture, passive crt.sh subdomains, and live HTTPS reachability directly from your phone.",
+                "Check a domain’s records, email security, discovered subdomains, and whether its secure website is reachable, directly from your phone.",
                 color = SolWhaleColors.TextSecondary,
                 fontSize = 13.sp,
             )
@@ -127,23 +127,23 @@ fun ShadowMapToolScreen(
             }
 
             report?.let { r ->
-                ShadowCard("Posture summary") {
+                ShadowCard("Summary") {
                     r.highlights.forEach { line ->
                         Text("• $line", color = SolWhaleColors.TextPrimary, fontSize = 13.sp)
                     }
                 }
-                ShadowCard("HTTPS & TLS") {
+                ShadowCard("Secure website (HTTPS)") {
                     val status = if (r.tlsProbe.reachable) "Reachable (HTTP ${r.tlsProbe.statusCode})" else "Unreachable"
                     ShadowKv("Status", status, if (r.tlsProbe.reachable) Color(0xFF10B981) else Color(0xFFFF5C7A))
-                    ShadowKv("HSTS header", if (r.tlsProbe.hasHsts) "Present" else "Missing", if (r.tlsProbe.hasHsts) Color(0xFF10B981) else Color(0xFFF59E0B))
+                    ShadowKv("Secure connection setting", if (r.tlsProbe.hasHsts) "On" else "Not set", if (r.tlsProbe.hasHsts) Color(0xFF10B981) else Color(0xFFF59E0B))
                     r.tlsProbe.finalUrl?.let { ShadowKv("Final URL", it) }
                 }
-                ShadowCard("Mail authentication") {
+                ShadowCard("Email protection") {
                     ShadowKv("SPF", if (r.mailPosture.hasSpf) "Published" else "Missing", if (r.mailPosture.hasSpf) Color(0xFF10B981) else Color(0xFFFF5C7A))
                     ShadowKv("DMARC", if (r.mailPosture.hasDmarc) "Published (p=${r.mailPosture.dmarcPolicy ?: "?"})" else "Missing", if (r.mailPosture.hasDmarc) Color(0xFF10B981) else Color(0xFFFF5C7A))
-                    ShadowKv("DKIM selector", if (r.mailPosture.hasDkimSelector) "Detected" else "Not on default selectors")
+                    ShadowKv("Email signing key", if (r.mailPosture.hasDkimSelector) "Found" else "Not found")
                 }
-                ShadowCard("DNS records (DoH)") {
+                ShadowCard("DNS records") {
                     ShadowList("A", r.aRecords)
                     ShadowList("AAAA", r.aaaaRecords)
                     ShadowList("MX", r.mxRecords)
@@ -151,9 +151,9 @@ fun ShadowMapToolScreen(
                     ShadowList("CAA", r.caaRecords)
                     ShadowList("TXT", r.txtRecords.take(6))
                 }
-                ShadowCard("Certificate-transparency subdomains (${r.subdomains.size})") {
+                ShadowCard("Discovered subdomains (${r.subdomains.size})") {
                     if (r.subdomains.isEmpty()) {
-                        Text("No passive subdomains returned by crt.sh.", color = SolWhaleColors.TextMuted, fontSize = 12.sp)
+                        Text("No subdomains found.", color = SolWhaleColors.TextMuted, fontSize = 12.sp)
                     } else {
                         r.subdomains.take(30).forEach { host ->
                             Text(host, color = SolWhaleColors.TextPrimary, fontSize = 12.sp, fontFamily = FontFamily.Monospace)

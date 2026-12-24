@@ -80,7 +80,7 @@ object ToolDirectory {
         ToolEntry(
             id = "shadow-map",
             title = "Attack-Surface Shadow Map",
-            subtitle = "Map exposed subdomains, DNS & mail posture",
+            subtitle = "Domain records, email security & subdomains",
             categories = setOf(ToolCategory.WEBSITES, ToolCategory.BUSINESS),
             keywords = listOf(
                 "shadow", "map", "shadow map", "attack surface", "subdomain", "subdomains",
@@ -350,7 +350,7 @@ object ToolDirectory {
         ToolEntry(
             id = "totp-auth",
             title = "2FA Authenticator",
-            subtitle = "Offline RFC 6238 6-digit TOTP codes",
+            subtitle = "Offline 6-digit login codes",
             categories = setOf(ToolCategory.PERSONAL, ToolCategory.CRYPTO),
             keywords = listOf("2fa", "totp", "authenticator", "otp", "codes", "mfa"),
             target = ToolTarget.NativeTool(NativeToolKind.TOTP_AUTH),
@@ -358,7 +358,7 @@ object ToolDirectory {
         ToolEntry(
             id = "link-unshortener",
             title = "Link Unshortener",
-            subtitle = "Expand shortened URLs & strip tracking params",
+            subtitle = "Expand short links & strip trackers",
             categories = setOf(ToolCategory.PERSONAL, ToolCategory.WEBSITES),
             keywords = listOf("link", "unshortener", "bitly", "redirect", "tracker", "utm"),
             target = ToolTarget.NativeTool(NativeToolKind.LINK_UNSHORTENER),
@@ -366,7 +366,7 @@ object ToolDirectory {
         ToolEntry(
             id = "data-brokers",
             title = "Data-Broker Takedown",
-            subtitle = "Opt-out links & GDPR Article 17 erasure templates",
+            subtitle = "Opt-out links & removal notices",
             categories = setOf(ToolCategory.PERSONAL),
             keywords = listOf("broker", "takedown", "gdpr", "erasure", "opt-out", "192", "spokeo"),
             target = ToolTarget.NativeTool(NativeToolKind.DATA_BROKERS),

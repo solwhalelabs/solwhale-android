@@ -118,29 +118,29 @@ object ShadowMapEngine {
         tls: TlsProbeResult,
     ): List<String> = buildList {
         if (!tls.reachable) {
-            add("HTTPS endpoint did not respond on port 443.")
+            add("The secure website did not respond.")
         } else if (!tls.hasHsts) {
-            add("HTTPS responded without a Strict-Transport-Security (HSTS) header.")
+            add("The website does not ask browsers to always use the secure connection.")
         }
         if (mxRecords.isNotEmpty() && !mail.hasSpf) {
-            add("MX records exist without an SPF policy (mail spoofing risk).")
+            add("This domain receives email but has no SPF record, so others may be able to send email pretending to be it.")
         }
         if (!mail.hasDmarc) {
-            add("No DMARC record published at _dmarc.")
+            add("No DMARC record found, so fake emails from this domain are harder to stop.")
         } else if (mail.dmarcPolicy == "none") {
-            add("DMARC is set to monitor-only (p=none); consider quarantine or reject.")
+            add("DMARC is set to watch only; switching it to quarantine or reject would block fake emails.")
         }
         if (caaRecords.isEmpty()) {
-            add("No CAA record restricts which certificate authorities may issue TLS certs.")
+            add("No CAA record limits which companies can issue security certificates for this domain.")
         }
         if (subdomains.size >= 15) {
-            add("${subdomains.size} certificate-transparency hosts observed — review legacy portals.")
+            add("${subdomains.size} subdomains found — check older sites you no longer use.")
         }
         if (aRecords.isEmpty()) {
-            add("No IPv4 A record returned for the apex domain.")
+            add("No website address record was found for this domain.")
         }
         if (isEmpty()) {
-            add("Core DNS, HTTPS, and mail authentication records are present.")
+            add("Domain records, the secure website, and email protection records are in place.")
         }
     }
 

@@ -58,7 +58,7 @@ fun LinkUnshortenerScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "Reveal where bit.ly, t.co, or tinyurl links actually lead before opening them. Blocks local network redirects and strips tracking parameters.",
+                "Reveal where bit.ly, t.co, or tinyurl links actually lead before opening them. Local network addresses are blocked and trackers are removed.",
                 color = SolWhaleColors.TextSecondary,
                 fontSize = 13.sp,
             )
