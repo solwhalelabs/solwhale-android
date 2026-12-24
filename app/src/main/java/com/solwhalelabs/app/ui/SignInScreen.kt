@@ -31,7 +31,9 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import com.solwhalelabs.app.i18n.GlobeIcon
 import androidx.compose.material3.Text
+import com.solwhalelabs.app.i18n.LocalAppStrings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,7 +86,9 @@ fun SignInScreen(
     onContinueWithX: () -> Unit,
     onSignedIn: (AuthSession) -> Unit,
     onOpenExternal: (String) -> Unit,
+    onOpenLanguagePicker: () -> Unit = {},
 ) {
+    val strings = LocalAppStrings.current
     var step by rememberSaveable { mutableStateOf(SignInStep.EMAIL) }
     var emailInput by rememberSaveable { mutableStateOf("") }
     var normalizedEmail by rememberSaveable { mutableStateOf("") }
@@ -211,7 +215,7 @@ fun SignInScreen(
             ) {
                 HorizontalDivider(modifier = Modifier.weight(1f), thickness = 1.dp, color = AuthHairline)
                 Text(
-                    text = "OR",
+                    text = strings.orDivider.uppercase(),
                     color = SolWhaleColors.Placeholder,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
@@ -245,7 +249,7 @@ fun SignInScreen(
             Spacer(modifier = Modifier.height(18.dp))
             val emailReady = AuthValidator.normaliseEmail(emailInput) != null && !loading
             PrimaryAuthButton(
-                label = "Continue",
+                label = strings.continueBtn,
                 contentDescription = "Continue with email",
                 enabled = emailReady,
                 loading = loading,

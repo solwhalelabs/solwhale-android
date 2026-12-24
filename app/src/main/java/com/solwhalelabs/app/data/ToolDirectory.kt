@@ -13,6 +13,13 @@ enum class NativeToolKind(val id: String, val title: String) {
     ROOM_SWEEP("room-sweep", "Room Sweep"),
     WIRETAP_CHECK("wiretap-check", "Phone Wiretap Check"),
     PLANS("plans", "Plans & Upgrade"),
+    SHADOW_MAP("shadow-map", "Shadow Map"),
+    LEAK_WATCH("leak-watch", "Leak Watch"),
+    PANIC_WIPE("panic-wipe", "Panic Wipe"),
+    PERMISSION_SPY("permission-spy", "App Permission Spy"),
+    TOTP_AUTH("totp-auth", "2FA Authenticator"),
+    LINK_UNSHORTENER("link-unshortener", "Link Unshortener"),
+    DATA_BROKERS("data-brokers", "Data-Broker Takedown"),
 }
 
 /** Where a directory entry takes the user. */
@@ -79,7 +86,7 @@ object ToolDirectory {
                 "shadow", "map", "shadow map", "attack surface", "subdomain", "subdomains",
                 "dns", "mail", "ssl", "portals", "exposed", "domain", "website", "posture",
             ),
-            target = ToolTarget.WebPage(SITE + "/shadow-map/"),
+            target = ToolTarget.NativeTool(NativeToolKind.SHADOW_MAP),
         ),
         ToolEntry(
             id = "ai-app-check",
@@ -315,6 +322,54 @@ object ToolDirectory {
                 "apps", "lan", "camera", "ports",
             ),
             target = ToolTarget.NativeTool(NativeToolKind.WIFI_RADAR),
+        ),
+        ToolEntry(
+            id = "leak-watch",
+            title = "Leak Watch",
+            subtitle = "Encrypted on-device email, phone & card watch",
+            categories = setOf(ToolCategory.PERSONAL),
+            keywords = listOf("leak", "watch", "breach", "card", "email", "phone", "address"),
+            target = ToolTarget.NativeTool(NativeToolKind.LEAK_WATCH),
+        ),
+        ToolEntry(
+            id = "panic-wipe",
+            title = "Panic Wipe",
+            subtitle = "2-second hold to shred local SolWhale data",
+            categories = setOf(ToolCategory.PERSONAL),
+            keywords = listOf("panic", "wipe", "shred", "emergency", "erase", "reset"),
+            target = ToolTarget.NativeTool(NativeToolKind.PANIC_WIPE),
+        ),
+        ToolEntry(
+            id = "permission-spy",
+            title = "App Permission Spy",
+            subtitle = "Spot stalkerware & risky app permission combos",
+            categories = setOf(ToolCategory.PERSONAL),
+            keywords = listOf("permission", "spy", "stalkerware", "mic", "location", "sms", "apps"),
+            target = ToolTarget.NativeTool(NativeToolKind.PERMISSION_SPY),
+        ),
+        ToolEntry(
+            id = "totp-auth",
+            title = "2FA Authenticator",
+            subtitle = "Offline RFC 6238 6-digit TOTP codes",
+            categories = setOf(ToolCategory.PERSONAL, ToolCategory.CRYPTO),
+            keywords = listOf("2fa", "totp", "authenticator", "otp", "codes", "mfa"),
+            target = ToolTarget.NativeTool(NativeToolKind.TOTP_AUTH),
+        ),
+        ToolEntry(
+            id = "link-unshortener",
+            title = "Link Unshortener",
+            subtitle = "Expand shortened URLs & strip tracking params",
+            categories = setOf(ToolCategory.PERSONAL, ToolCategory.WEBSITES),
+            keywords = listOf("link", "unshortener", "bitly", "redirect", "tracker", "utm"),
+            target = ToolTarget.NativeTool(NativeToolKind.LINK_UNSHORTENER),
+        ),
+        ToolEntry(
+            id = "data-brokers",
+            title = "Data-Broker Takedown",
+            subtitle = "Opt-out links & GDPR Article 17 erasure templates",
+            categories = setOf(ToolCategory.PERSONAL),
+            keywords = listOf("broker", "takedown", "gdpr", "erasure", "opt-out", "192", "spokeo"),
+            target = ToolTarget.NativeTool(NativeToolKind.DATA_BROKERS),
         ),
     )
 

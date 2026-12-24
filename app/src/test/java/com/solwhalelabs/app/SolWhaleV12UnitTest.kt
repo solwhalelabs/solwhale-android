@@ -263,7 +263,7 @@ class SolWhaleV12UnitTest {
         assertTrue("shadow-map" in ids("subdomain"))
         assertTrue("shadow-map" in ids("attack surface"))
         assertEquals(
-            ToolTarget.WebPage("https://solwhalelabs.com/shadow-map/"),
+            ToolTarget.NativeTool(NativeToolKind.SHADOW_MAP),
             ToolDirectory.byId("shadow-map")?.target,
         )
         assertTrue(ToolCategory.BUSINESS in ToolDirectory.byId("shadow-map")!!.categories)

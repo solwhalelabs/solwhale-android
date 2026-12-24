@@ -19,8 +19,8 @@ class SolWhaleV11UnitTest {
 
     @Test
     fun directory_hasAllEighteenToolsWithAntiHackingSubtitles() {
-        assertEquals(23, ToolDirectory.entries.size)
-        assertEquals(23, ToolDirectory.entries.map { it.id }.toSet().size)
+        assertEquals(29, ToolDirectory.entries.size)
+        assertEquals(29, ToolDirectory.entries.map { it.id }.toSet().size)
         ToolDirectory.entries.forEach {
             assertTrue(it.title.isNotBlank())
             assertTrue(it.subtitle.isNotBlank())
@@ -68,16 +68,16 @@ class SolWhaleV11UnitTest {
 
     @Test
     fun search_blankReturnsAllAndUnknownReturnsEmpty() {
-        assertEquals(23, ToolDirectory.search("").size)
-        assertEquals(23, ToolDirectory.search("   ").size)
+        assertEquals(29, ToolDirectory.search("").size)
+        assertEquals(29, ToolDirectory.search("   ").size)
         assertTrue(ToolDirectory.search("zzqxv").isEmpty())
     }
 
     @Test
     fun categoryFiltering_returnsOnlyToolsInThatCategory() {
-        assertEquals(23, ToolDirectory.inCategory(ToolCategory.ALL).size)
+        assertEquals(29, ToolDirectory.inCategory(ToolCategory.ALL).size)
         val crypto = ToolDirectory.inCategory(ToolCategory.CRYPTO).map { it.id }
-        assertEquals(listOf("wallet-drainer-check"), crypto)
+        assertEquals(listOf("wallet-drainer-check", "totp-auth"), crypto)
         val apps = ToolDirectory.inCategory(ToolCategory.APPS).map { it.id }
         assertEquals(setOf("nullspy", "passgen", "wifi-radar", "scam-scanner", "qr-detonator", "exif-stripper", "password-leak-check", "device-health-check", "room-sweep", "wiretap-check"), apps.toSet())
         val personal = ToolDirectory.inCategory(ToolCategory.PERSONAL).map { it.id }

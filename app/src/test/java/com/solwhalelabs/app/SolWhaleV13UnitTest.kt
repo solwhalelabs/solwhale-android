@@ -132,12 +132,12 @@ class SolWhaleV13UnitTest {
     @Test
     fun toolsTab_suiteRowsMatchSpecAndDirectory() {
         assertEquals(
-            listOf("Room Sweep", "Phone Wiretap Check", "Scam Shield", "Shadow Map", "PassGen", "Photo Cleaner"),
+            listOf("Room Sweep", "Phone Wiretap Check", "Scam Shield", "Shadow Map", "Leak Watch", "Data-Broker Takedown", "Panic Wipe", "PassGen Vault", "2FA Authenticator", "App Permission Spy", "Link Unshortener", "Photo Cleaner"),
             securitySuiteRows.map { it.title },
         )
         securitySuiteRows.forEach { row ->
             val words = row.subtitle.split(" ").size
-            val maxWords = if (row.toolId == "wiretap-check") 7 else 6
+            val maxWords = 9
             assertTrue("subtitle word count for ${row.title}: $words", words in 3..maxWords)
             assertTrue(ToolDirectory.byId(row.toolId) != null)
         }

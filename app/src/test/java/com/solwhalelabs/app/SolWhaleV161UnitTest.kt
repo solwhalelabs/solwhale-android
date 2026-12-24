@@ -246,10 +246,10 @@ class SolWhaleV161UnitTest {
         val signIn = readText("src/main/java/com/solwhalelabs/app/ui/SignInScreen.kt")
         val app = readText("src/main/java/com/solwhalelabs/app/ui/SolWhaleApp.kt")
 
-        assertTrue(gradle.contains("versionCode = 15"))
-        assertTrue(gradle.contains("""versionName = "1.6.1""""))
+        assertTrue(gradle.contains("versionCode = 16"))
+        assertTrue(gradle.contains("""versionName = "1.7.0""""))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
-        assertTrue(app.contains("""APP_VERSION_LABEL = "v1.6.1""""))
+        assertTrue(app.contains("""APP_VERSION_LABEL = "v1.7.0""""))
 
         // Deep link & permissions guardrails
         assertTrue(manifest.contains("""android:launchMode="singleTop""""))

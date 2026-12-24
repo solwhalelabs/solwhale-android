@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.solwhalelabs.app.data.ToolDirectory
 import com.solwhalelabs.app.data.ToolEntry
+import com.solwhalelabs.app.i18n.LocalAppStrings
 
 data class SuiteRow(
     val toolId: String,
@@ -58,23 +59,77 @@ val protectionRows = listOf(
     SuiteRow(
         toolId = "shadow-map",
         title = "Shadow Map",
-        subtitle = "Map exposed domains & mail",
+        subtitle = "Native DNS, mail posture & crt.sh subdomains",
         icon = SuiteIcon.MAP,
         accent = SolWhaleColors.AccentEmerald,
         tierBadge = "Command",
         tileColor = ToolsPalette.Teal,
+    ),
+    SuiteRow(
+        toolId = "leak-watch",
+        title = "Leak Watch",
+        subtitle = "Encrypted on-device email, phone & card watch",
+        icon = SuiteIcon.LEAK,
+        accent = SolWhaleColors.AccentSky,
+        tierBadge = "Shield",
+        tileColor = ToolsPalette.Blue,
+    ),
+    SuiteRow(
+        toolId = "data-brokers",
+        title = "Data-Broker Takedown",
+        subtitle = "Opt-out directory & GDPR Article 17 notices",
+        icon = SuiteIcon.SHIELD_EYE,
+        accent = SolWhaleColors.AccentEmerald,
+        tierBadge = "Shield",
+        tileColor = ToolsPalette.Teal,
+    ),
+    SuiteRow(
+        toolId = "panic-wipe",
+        title = "Panic Wipe",
+        subtitle = "Hold 2s to shred local vault, scans & session",
+        icon = SuiteIcon.PHONE,
+        accent = SolWhaleColors.AccentCoral,
+        tierBadge = "Shield",
+        tileColor = ToolsPalette.Amber,
     ),
 )
 
 val utilityRows = listOf(
     SuiteRow(
         toolId = "passgen",
-        title = "PassGen",
-        subtitle = "Passwords, passphrases & leak check",
+        title = "PassGen Vault",
+        subtitle = "Generator, leak check & encrypted vault",
         icon = SuiteIcon.KEY,
         accent = SolWhaleColors.AccentAmber,
         tierBadge = "Core",
         tileColor = ToolsPalette.Violet,
+    ),
+    SuiteRow(
+        toolId = "totp-auth",
+        title = "2FA Authenticator",
+        subtitle = "Offline RFC 6238 6-digit login codes",
+        icon = SuiteIcon.CLOCK,
+        accent = SolWhaleColors.AccentSky,
+        tierBadge = "Core",
+        tileColor = ToolsPalette.Blue,
+    ),
+    SuiteRow(
+        toolId = "permission-spy",
+        title = "App Permission Spy",
+        subtitle = "Spot stalkerware & risky permission combos",
+        icon = SuiteIcon.SHIELD_EYE,
+        accent = SolWhaleColors.AccentCoral,
+        tierBadge = "Core",
+        tileColor = ToolsPalette.Amber,
+    ),
+    SuiteRow(
+        toolId = "link-unshortener",
+        title = "Link Unshortener",
+        subtitle = "Expand short links & strip tracking params",
+        icon = SuiteIcon.LINK,
+        accent = SolWhaleColors.AccentEmerald,
+        tierBadge = "Core",
+        tileColor = ToolsPalette.Teal,
     ),
     SuiteRow(
         toolId = "exif-stripper",
@@ -101,7 +156,8 @@ fun AppsScreen(
             .fillMaxSize()
             .background(SolWhaleColors.Canvas),
     ) {
-        ScreenTitle("Tools")
+        val strings = LocalAppStrings.current
+        ScreenTitle(strings.toolsTitle)
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -109,7 +165,7 @@ fun AppsScreen(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(modifier = Modifier.height(8.dp))
-            SectionLabel("Protection")
+            SectionLabel(strings.toolsProtectionGroup)
             GroupedContainer {
                 protectionRows.forEachIndexed { index, row ->
                     if (index > 0) GroupDivider()
@@ -139,7 +195,7 @@ fun AppsScreen(
                 }
             }
             Spacer(modifier = Modifier.height(20.dp))
-            SectionLabel("Utilities")
+            SectionLabel(strings.toolsUtilitiesGroup)
             GroupedContainer {
                 utilityRows.forEachIndexed { index, row ->
                     if (index > 0) GroupDivider()

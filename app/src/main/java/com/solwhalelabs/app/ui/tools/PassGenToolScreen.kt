@@ -45,7 +45,18 @@ import com.solwhalelabs.app.tools.passgen.Separator
 import com.solwhalelabs.app.tools.passgen.PasswordGenerator
 import com.solwhalelabs.app.tools.passgen.PasswordOptions
 import com.solwhalelabs.app.tools.passgen.TokenGenerator
+import com.solwhalelabs.app.tools.passgen.PasswordVaultStore
 import com.solwhalelabs.app.tools.passgen.TokenKind
+import com.solwhalelabs.app.tools.passgen.VaultPasswordEntry
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.Color
+import java.util.UUID
 import com.solwhalelabs.app.ui.SolWhaleColors
 import kotlinx.coroutines.delay
 
@@ -59,7 +70,7 @@ fun PassGenToolScreen(
     initialTab: Int = 0,
     onShare: (String, String) -> Unit = { _, _ -> },
 ) {
-    var hubTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
+    var hubTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
     val pwGen = remember { PasswordGenerator() }
     val tokGen = remember { TokenGenerator() }
     val safeWords = remember(words) {
@@ -166,11 +177,20 @@ fun PassGenToolScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             ToolSegmentRow(
-                labels = listOf("Generator", "Leak Check"),
+                labels = listOf("Generator", "Leak Check", "Vault · Shield"),
                 selectedIndex = hubTab,
                 onSelect = { hubTab = it },
             )
-            if (hubTab == 1) {
+            if (hubTab == 2) {
+                PassGenVaultPanel(
+                    suggestedPassword = value,
+                    onCopySensitive = { secret ->
+                        onCopySensitive(secret)
+                        lastCopied = secret
+                        wipeCountdown = 30
+                    },
+                )
+            } else if (hubTab == 1) {
                 PasswordLeakContent(
                     onSetScreenshotBlock = onSetScreenshotBlock,
                     onShare = onShare,
@@ -451,5 +471,119 @@ private fun PassGenToggleRow(
                 uncheckedBorderColor = SolWhaleColors.HairlineStrong,
             ),
         )
+    }
+}
+
+@Composable
+private fun PassGenVaultPanel(
+    suggestedPassword: String,
+    onCopySensitive: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val store = remember(context) { PasswordVaultStore(context) }
+    var unlocked by remember { mutableStateOf(false) }
+    var entries by remember(unlocked) { mutableStateOf(if (unlocked) store.loadAll() else emptyList()) }
+    var query by remember { mutableStateOf("") }
+    var editingId by remember { mutableStateOf<String?>(null) }
+    var label by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var revealedIds by remember { mutableStateOf(emptySet<String>()) }
+
+    if (!unlocked) {
+        VaultUnlockGate(
+            title = "Unlock PassGen Vault",
+            subtitle = "Shield · AES-256-GCM encrypted on-device password store",
+            onUnlocked = {
+                unlocked = true
+                entries = store.loadAll()
+            },
+        )
+        return
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("Search vault") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Color(0xFF3B82F6),
+                unfocusedBorderColor = Color(0xFF262A35),
+                focusedTextColor = SolWhaleColors.TextPrimary,
+                unfocusedTextColor = SolWhaleColors.TextPrimary,
+            ),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFF141519))
+                .border(1.dp, Color(0xFF232630), RoundedCornerShape(14.dp))
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(if (editingId == null) "Save new password" else "Edit saved entry", color = SolWhaleColors.TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Site or app") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF3B82F6), unfocusedBorderColor = Color(0xFF262A35), focusedTextColor = SolWhaleColors.TextPrimary, unfocusedTextColor = SolWhaleColors.TextPrimary))
+            OutlinedTextField(value = username, onValueChange = { username = it }, label = { Text("Username or email") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF3B82F6), unfocusedBorderColor = Color(0xFF262A35), focusedTextColor = SolWhaleColors.TextPrimary, unfocusedTextColor = SolWhaleColors.TextPrimary))
+            OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF3B82F6), unfocusedBorderColor = Color(0xFF262A35), focusedTextColor = SolWhaleColors.TextPrimary, unfocusedTextColor = SolWhaleColors.TextPrimary))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { password = suggestedPassword }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp)) {
+                    Text("Use generated", color = Color(0xFF60A5FA), fontSize = 12.sp)
+                }
+                Button(
+                    onClick = {
+                        if (label.isNotBlank() && password.isNotBlank()) {
+                            entries = store.upsert(
+                                VaultPasswordEntry(
+                                    id = editingId ?: UUID.randomUUID().toString(),
+                                    label = label.trim(),
+                                    username = username.trim(),
+                                    password = password,
+                                ),
+                            )
+                            editingId = null; label = ""; username = ""; password = ""
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
+                ) {
+                    Text(if (editingId == null) "Save" else "Update", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                }
+            }
+        }
+        val visible = remember(entries, query) {
+            val q = query.trim().lowercase()
+            if (q.isEmpty()) entries else entries.filter { it.label.lowercase().contains(q) || it.username.lowercase().contains(q) }
+        }
+        if (visible.isEmpty()) {
+            Text("No saved passwords yet. Everything stays encrypted locally on this device.", color = SolWhaleColors.TextMuted, fontSize = 13.sp)
+        } else {
+            visible.forEach { entry ->
+                val shown = entry.id in revealedIds
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFF141519))
+                        .border(1.dp, Color(0xFF232630), RoundedCornerShape(14.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(entry.label, color = SolWhaleColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    if (entry.username.isNotBlank()) Text(entry.username, color = SolWhaleColors.TextSecondary, fontSize = 12.sp)
+                    Text(if (shown) entry.password else "••••••••••••", color = Color(0xFF60A5FA), fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = { revealedIds = if (shown) revealedIds - entry.id else revealedIds + entry.id }) { Text(if (shown) "Hide" else "Reveal", color = SolWhaleColors.TextSecondary, fontSize = 12.sp) }
+                        TextButton(onClick = { onCopySensitive(entry.password) }) { Text("Copy", color = Color(0xFF10B981), fontSize = 12.sp) }
+                        TextButton(onClick = { editingId = entry.id; label = entry.label; username = entry.username; password = entry.password }) { Text("Edit", color = Color(0xFF60A5FA), fontSize = 12.sp) }
+                        TextButton(onClick = { entries = store.delete(entry.id) }) { Text("Delete", color = Color(0xFFFF5C7A), fontSize = 12.sp) }
+                    }
+                }
+            }
+        }
     }
 }

@@ -74,7 +74,22 @@ import com.solwhalelabs.app.data.SolWhaleApi
 import com.solwhalelabs.app.data.ToolDirectory
 import com.solwhalelabs.app.data.ToolEntry
 import android.net.Uri
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import com.solwhalelabs.app.data.NativeToolKind
+import com.solwhalelabs.app.i18n.AppLanguage
+import com.solwhalelabs.app.i18n.LanguagePickerDialog
+import com.solwhalelabs.app.i18n.LanguageStore
+import com.solwhalelabs.app.i18n.LocalAppStrings
+import com.solwhalelabs.app.i18n.stringsFor
+import com.solwhalelabs.app.ui.tools.AppPermissionSpyScreen
+import com.solwhalelabs.app.ui.tools.DataBrokerTakedownScreen
+import com.solwhalelabs.app.ui.tools.LeakWatchToolScreen
+import com.solwhalelabs.app.ui.tools.LinkUnshortenerScreen
+import com.solwhalelabs.app.ui.tools.PanicWipeToolScreen
+import com.solwhalelabs.app.ui.tools.ShadowMapToolScreen
+import com.solwhalelabs.app.ui.tools.TotpAuthenticatorScreen
 import com.solwhalelabs.app.data.ToolTarget
 import com.solwhalelabs.app.ui.tools.ExifStripperToolScreen
 import com.solwhalelabs.app.ui.tools.PassGenToolScreen
@@ -87,7 +102,7 @@ import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 import com.solwhalelabs.app.ui.tools.RoomSweepToolScreen
 import com.solwhalelabs.app.ui.tools.WiretapCheckToolScreen
 
-const val APP_VERSION_LABEL = "v1.6.1"
+const val APP_VERSION_LABEL = "v1.7.0"
 
 enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
@@ -134,6 +149,39 @@ class AppActions(
 
 @Composable
 fun SolWhaleApp(actions: AppActions) {
+    val context = LocalContext.current
+    val languageStore = remember(context) { LanguageStore(context) }
+    var appLanguage by remember { mutableStateOf(languageStore.load()) }
+    var showLanguagePicker by remember { mutableStateOf(false) }
+    val layoutDir = if (appLanguage.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+    CompositionLocalProvider(
+        LocalAppStrings provides stringsFor(appLanguage),
+        LocalLayoutDirection provides layoutDir,
+    ) {
+        if (showLanguagePicker) {
+            LanguagePickerDialog(
+                current = appLanguage,
+                onSelect = {
+                    appLanguage = it
+                    languageStore.save(it)
+                },
+                onDismiss = { showLanguagePicker = false },
+            )
+        }
+        SolWhaleAppContent(
+            actions = actions,
+            appLanguage = appLanguage,
+            onOpenLanguagePicker = { showLanguagePicker = true },
+        )
+    }
+}
+
+@Composable
+private fun SolWhaleAppContent(
+    actions: AppActions,
+    appLanguage: AppLanguage,
+    onOpenLanguagePicker: () -> Unit,
+) {
     val context = LocalContext.current
     var activeTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
     var webTarget by remember { mutableStateOf<WebTarget?>(null) }
@@ -217,6 +265,7 @@ fun SolWhaleApp(actions: AppActions) {
                 authCallbackError = null
             },
             onOpenExternal = actions.onOpenExternal,
+            onOpenLanguagePicker = onOpenLanguagePicker,
         )
         return
     }
@@ -470,6 +519,39 @@ fun SolWhaleApp(actions: AppActions) {
                 NativeToolKind.WIRETAP_CHECK -> WiretapCheckToolScreen(
                     onClose = { activeNativeTool = null },
                 )
+                NativeToolKind.SHADOW_MAP -> ShadowMapToolScreen(
+                    onClose = { activeNativeTool = null },
+                    onShare = actions.onShare,
+                )
+                NativeToolKind.LEAK_WATCH -> LeakWatchToolScreen(
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.PANIC_WIPE -> PanicWipeToolScreen(
+                    onClose = { activeNativeTool = null },
+                    onDataShredded = {
+                        recent = emptyList()
+                        recentRisks = emptyMap()
+                        lastScanRisk = false
+                        signOut()
+                    },
+                )
+                NativeToolKind.PERMISSION_SPY -> AppPermissionSpyScreen(
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.TOTP_AUTH -> TotpAuthenticatorScreen(
+                    onCopySensitive = actions.onCopySensitive,
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.LINK_UNSHORTENER -> LinkUnshortenerScreen(
+                    onOpenExternal = actions.onOpenExternal,
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.DATA_BROKERS -> DataBrokerTakedownScreen(
+                    onOpenExternal = actions.onOpenExternal,
+                    onCopyText = actions.onCopySensitive,
+                    onShare = actions.onShare,
+                    onClose = { activeNativeTool = null },
+                )
             }
         }
         upgradeFeature?.let { feature ->
@@ -586,7 +668,7 @@ fun SolWhaleApp(actions: AppActions) {
                     AppTab.APPS -> AppsScreen(
                         scamShieldActive = hasShieldAccess && scamShieldActive,
                         onOpenApp = ::openTool,
-                        onOpenShadowMap = { actions.onOpenCustomTab(ToolDirectory.SITE + "/shadow-map/") },
+                        onOpenShadowMap = { activeNativeTool = NativeToolKind.SHADOW_MAP },
                         onOpenX = { actions.onOpenExternal(ShareText.X_URL) },
                     )
                     AppTab.ACCOUNT -> AccountScreen(
@@ -605,6 +687,8 @@ fun SolWhaleApp(actions: AppActions) {
                         onManageInGooglePlay = { actions.onOpenExternal(BillingProducts.PLAY_SUBSCRIPTIONS_URL) },
                         onRestorePurchases = actions.onRestorePurchases,
                         restoring = billingState.isLoading,
+                        currentLanguage = appLanguage,
+                        onOpenLanguagePicker = onOpenLanguagePicker,
                     )
                 }
             }
@@ -617,6 +701,7 @@ private fun BottomNavBar(
     activeTab: AppTab,
     onSelect: (AppTab) -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -655,7 +740,7 @@ private fun BottomNavBar(
                     }
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
-                        text = tab.label,
+                        text = when (tab) { AppTab.HOME -> strings.navHome; AppTab.SCAN -> strings.navScan; AppTab.APPS -> strings.navTools; AppTab.ACCOUNT -> strings.navAccount },
                         color = tint,
                         fontSize = 11.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
@@ -680,7 +765,10 @@ private fun AccountScreen(
     onManageInGooglePlay: () -> Unit,
     onRestorePurchases: () -> Unit,
     restoring: Boolean,
+    currentLanguage: AppLanguage = AppLanguage.EN,
+    onOpenLanguagePicker: () -> Unit = {},
 ) {
+    val strings = LocalAppStrings.current
     val paid = currentPlanName != "Core"
     val scope = rememberCoroutineScope()
     var prefUpdating by remember { mutableStateOf(false) }

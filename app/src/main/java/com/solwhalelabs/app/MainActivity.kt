@@ -10,7 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -26,7 +26,7 @@ import com.solwhalelabs.app.ui.AppActions
 import com.solwhalelabs.app.ui.SolWhaleApp
 import com.solwhalelabs.app.ui.SolWhaleTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private lateinit var history: LocalHistoryStore
     private lateinit var billingManager: BillingManager
     private lateinit var authStore: AuthSessionStore
