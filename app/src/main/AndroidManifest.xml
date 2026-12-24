@@ -4,6 +4,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <queries>
+        <package android:name="com.solwhalelabs.phonescanner" />
+        <package android:name="com.solwhalelabs.wifiradar" />
+        <package android:name="com.solwhalelabs.passgen" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

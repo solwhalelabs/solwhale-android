@@ -6,11 +6,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 object SolWhaleColors {
-    val Canvas = Color(0xFF000000)
-    val SurfaceLow = Color(0xFF0A0A0A)
-    val SurfaceElevated = Color(0xFF141416)
-    val Hairline = Color(0xFF1F1F1F)
-    val HairlineStrong = Color(0xFF2E2E32)
+    val Canvas = Color(0xFF141414)
+    val SurfaceLow = Color(0xFF1A1A1A)
+    val SurfaceElevated = Color(0xFF1F1F1F)
+    val Hairline = Color(0xFF2A2A2A)
+    val HairlineStrong = Color(0xFF2E2E2E)
+    val FocusBorder = Color(0xFF4A4A4A)
+    val NavHairline = Color(0xFF222222)
+    val ArrowIdleBg = Color(0xFF2B2B2B)
+    val ArrowIdleFg = Color(0xFFA0A0A0)
+    val Placeholder = Color(0xFF7A7A7A)
     val TextPrimary = Color(0xFFFFFFFF)
     val TextSecondary = Color(0xFFD0D0D6)
     val TextMuted = Color(0xFF8E8E96)

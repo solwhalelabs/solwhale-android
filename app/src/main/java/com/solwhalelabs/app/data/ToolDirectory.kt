@@ -1,0 +1,357 @@
+package com.solwhalelabs.app.data
+
+/** Where a directory entry takes the user. */
+sealed class ToolTarget {
+    /** Opens one of the 7 built-in native checks on the Scan tab. */
+    data class NativeCheck(val check: CheckType) : ToolTarget()
+
+    /** Opens a solwhalelabs.com page in the in-app tool view. */
+    data class WebPage(val url: String) : ToolTarget()
+
+    /** Opens an installed SolWhale Android app, or its download page when not installed. */
+    data class AndroidApp(
+        val packageName: String,
+        val fallbackUrl: String,
+        val fallbackTitle: String,
+    ) : ToolTarget()
+
+    /** Switches to the Apps tab. */
+    object AppsTab : ToolTarget()
+}
+
+enum class ToolCategory(val label: String) {
+    ALL("All"),
+    WEBSITES("Websites"),
+    PERSONAL("Personal"),
+    BUSINESS("Business"),
+    CRYPTO("Crypto"),
+    APPS("Apps"),
+}
+
+data class ToolEntry(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val categories: Set<ToolCategory>,
+    val keywords: List<String>,
+    val target: ToolTarget,
+)
+
+object ToolDirectory {
+    const val SITE = "https://solwhalelabs.com"
+
+    val entries: List<ToolEntry> = listOf(
+        ToolEntry(
+            id = "website-hack-check",
+            title = "Website Hack Check",
+            subtitle = "Stop account hijacking & exposed paths",
+            categories = setOf(ToolCategory.WEBSITES),
+            keywords = listOf(
+                "hack", "hacked", "website", "site", "domain", "hijack", "hijacked", "takeover",
+                "exposed", "paths", "admin", "email", "spoof", "scan", "check",
+            ),
+            target = ToolTarget.NativeCheck(CheckType.WEBSITE),
+        ),
+        ToolEntry(
+            id = "ai-app-check",
+            title = "AI-Built App Check",
+            subtitle = "Catch leaked keys & open databases",
+            categories = setOf(ToolCategory.WEBSITES, ToolCategory.BUSINESS),
+            keywords = listOf(
+                "ai app", "ai", "app", "bolt", "lovable", "cursor", "v0", "replit", "vibe",
+                "leaked keys", "api key", "keys", "database", "open database", "hack", "leak",
+            ),
+            target = ToolTarget.WebPage(SITE + "/ai-app-check/"),
+        ),
+        ToolEntry(
+            id = "store-hack-check",
+            title = "Store Hack Check",
+            subtitle = "Spot checkout skimmers & fake scripts",
+            categories = setOf(ToolCategory.BUSINESS, ToolCategory.WEBSITES),
+            keywords = listOf(
+                "shopify", "store", "shop", "online store", "woocommerce", "wordpress", "skimmer",
+                "checkout", "card", "payment", "magecart", "scripts", "hack",
+            ),
+            target = ToolTarget.WebPage(SITE + "/store-check/"),
+        ),
+        ToolEntry(
+            id = "fake-invoice-spoofing",
+            title = "Stop Fake Invoices & Spoofing",
+            subtitle = "Lock down domain & email spoofing",
+            categories = setOf(ToolCategory.BUSINESS),
+            keywords = listOf(
+                "invoice", "invoices", "fake invoice", "spoof", "spoofing", "email", "domain",
+                "phishing", "impersonation", "dmarc", "report", "fraud", "business",
+            ),
+            target = ToolTarget.WebPage(SITE + "/report/"),
+        ),
+        ToolEntry(
+            id = "nullspy",
+            title = "NullSpy Phone Scanner",
+            subtitle = "Check Android for hidden spyware",
+            categories = setOf(ToolCategory.PERSONAL, ToolCategory.APPS),
+            keywords = listOf(
+                "spyware", "phone", "android", "stalkerware", "nullspy", "hidden", "apps",
+                "permissions", "tracked", "tracking", "hack", "mobile",
+            ),
+            target = ToolTarget.AndroidApp(
+                packageName = "com.solwhalelabs.phonescanner",
+                fallbackUrl = SITE + "/nullspy/",
+                fallbackTitle = "NullSpy",
+            ),
+        ),
+        ToolEntry(
+            id = "wifi-router-check",
+            title = "Wi-Fi & Router Check",
+            subtitle = "Check router exposure & local network",
+            categories = setOf(ToolCategory.PERSONAL),
+            keywords = listOf(
+                "wifi", "wi-fi", "router", "network", "camera", "cameras", "smart camera",
+                "home", "upnp", "password", "hack", "local network",
+            ),
+            target = ToolTarget.NativeCheck(CheckType.WIFI_ROUTER),
+        ),
+        ToolEntry(
+            id = "breach-check",
+            title = "Breach Check",
+            subtitle = "Check if your email was exposed in leaks",
+            categories = setOf(ToolCategory.PERSONAL),
+            keywords = listOf(
+                "breach", "breached", "leak", "leaked", "email", "password", "passwords",
+                "credentials", "exposed", "account",
+            ),
+            target = ToolTarget.NativeCheck(CheckType.BREACH),
+        ),
+        ToolEntry(
+            id = "wallet-drainer-check",
+            title = "Wallet Drainer Check",
+            subtitle = "Inspect token approvals & risky contracts",
+            categories = setOf(ToolCategory.CRYPTO),
+            keywords = listOf(
+                "wallet", "drainer", "drain", "crypto", "token", "approvals", "approval",
+                "contracts", "solana", "ethereum", "evm", "base", "delegation",
+            ),
+            target = ToolTarget.NativeCheck(CheckType.WALLET),
+        ),
+        ToolEntry(
+            id = "package-check",
+            title = "Package Check",
+            subtitle = "Check npm & GitHub packages for tampering",
+            categories = setOf(ToolCategory.BUSINESS, ToolCategory.WEBSITES),
+            keywords = listOf(
+                "npm", "package", "packages", "github", "repo", "repository", "dependency",
+                "dependencies", "typosquat", "tampering", "supply chain", "malicious",
+            ),
+            target = ToolTarget.NativeCheck(CheckType.PACKAGES),
+        ),
+        ToolEntry(
+            id = "ddos-bot-lockdown",
+            title = "DDoS & Bot Lockdown",
+            subtitle = "Keep your site online under bot attacks",
+            categories = setOf(ToolCategory.BUSINESS, ToolCategory.WEBSITES),
+            keywords = listOf(
+                "ddos", "bot", "bots", "lockdown", "offline", "downtime", "attack", "traffic",
+                "services", "plan", "protection",
+            ),
+            target = ToolTarget.WebPage(SITE + "/services/"),
+        ),
+        ToolEntry(
+            id = "website-watchdog",
+            title = "Website Watchdog",
+            subtitle = "Continuous uptime & hack monitoring",
+            categories = setOf(ToolCategory.BUSINESS, ToolCategory.WEBSITES),
+            keywords = listOf(
+                "watchdog", "monitoring", "monitor", "uptime", "continuous", "alerts", "plan",
+                "hack", "website",
+            ),
+            target = ToolTarget.WebPage(SITE + "/watchdog/"),
+        ),
+        ToolEntry(
+            id = "agency-scanner",
+            title = "Agency Scanner",
+            subtitle = "Multi-site monitoring for client sites",
+            categories = setOf(ToolCategory.BUSINESS),
+            keywords = listOf(
+                "agency", "agencies", "client", "clients", "multi-site", "multisite", "sites",
+                "monitoring", "plan",
+            ),
+            target = ToolTarget.WebPage(SITE + "/agency/"),
+        ),
+        ToolEntry(
+            id = "passgen",
+            title = "SolWhale PassGen",
+            subtitle = "Offline password, passphrase & token generator",
+            categories = setOf(ToolCategory.APPS, ToolCategory.PERSONAL),
+            keywords = listOf(
+                "password", "passwords", "passphrase", "token", "generator", "passgen", "apps",
+                "offline", "strong password",
+            ),
+            target = ToolTarget.AndroidApp(
+                packageName = "com.solwhalelabs.passgen",
+                fallbackUrl = "https://github.com/solwhalelabs/solwhale-passgen/releases/latest",
+                fallbackTitle = "SolWhale PassGen",
+            ),
+        ),
+        ToolEntry(
+            id = "wifi-radar",
+            title = "SolWhale Wi-Fi Radar",
+            subtitle = "On-device local network & router radar",
+            categories = setOf(ToolCategory.APPS, ToolCategory.PERSONAL),
+            keywords = listOf(
+                "wifi", "wi-fi", "radar", "router", "network", "local network", "devices",
+                "apps", "lan", "camera",
+            ),
+            target = ToolTarget.AndroidApp(
+                packageName = "com.solwhalelabs.wifiradar",
+                fallbackUrl = "https://github.com/solwhalelabs/solwhale-wifi-radar/releases/latest",
+                fallbackTitle = "SolWhale Wi-Fi Radar",
+            ),
+        ),
+    )
+
+    val placeholderHints: List<String> = listOf(
+        "Search a tool or website\u2026",
+        "Try: check my online store\u2026",
+        "Try: scan my Wi-Fi router\u2026",
+        "Try: check if my email leaked\u2026",
+    )
+
+    fun byId(id: String): ToolEntry? = entries.firstOrNull { it.id == id }
+
+    fun inCategory(category: ToolCategory): List<ToolEntry> =
+        if (category == ToolCategory.ALL) entries else entries.filter { category in it.categories }
+
+    private fun normalise(text: String): String =
+        text.lowercase().replace('\u2019', '\'').trim().replace(Regex("\\s+"), " ")
+
+    /**
+     * Instant plain-English search. Every typed word must match the title, subtitle or a
+     * keyword (prefix match allowed), so "ai app" or "shop" both return sensible results.
+     */
+    fun search(query: String, category: ToolCategory = ToolCategory.ALL): List<ToolEntry> {
+        val pool = inCategory(category)
+        val q = normalise(query)
+        if (q.isEmpty()) return pool
+        val tokens = q.split(" ").filter { it.isNotBlank() }
+        data class Scored(val entry: ToolEntry, val rank: Int, val index: Int)
+        return pool.mapIndexedNotNull { index, entry ->
+            val title = normalise(entry.title)
+            val subtitle = normalise(entry.subtitle)
+            val keys = entry.keywords.map { normalise(it) }
+            val words = (title + " " + subtitle).split(Regex("[^a-z0-9-]+")).filter { it.isNotBlank() }
+            var rank = 0
+            var allMatch = true
+            for (token in tokens) {
+                val tokenRank = when {
+                    keys.any { it == token } -> 6
+                    title.startsWith(token) -> 5
+                    words.any { it == token } -> 4
+                    keys.any { it.startsWith(token) || it.split(" ").any { w -> w.startsWith(token) } } -> 3
+                    words.any { it.startsWith(token) } -> 2
+                    token.length >= 3 && (title.contains(token) || subtitle.contains(token)) -> 1
+                    else -> 0
+                }
+                if (tokenRank == 0) {
+                    allMatch = false
+                    break
+                }
+                rank += tokenRank
+            }
+            if (!allMatch) return@mapIndexedNotNull null
+            if (title.contains(q)) rank += 4
+            if (keys.any { it == q }) rank += 4
+            Scored(entry, rank, index)
+        }.sortedWith(compareByDescending<Scored> { it.rank }.thenBy { it.index }).map { it.entry }
+    }
+}
+
+/** Detects and normalises website / domain input typed into the Home search bar. */
+object DomainDetector {
+    private val HOST_REGEX = Regex("^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,24}$")
+
+    /**
+     * Returns the bare lower-case host (without scheme, "www.", port, path, query) when the
+     * input looks like a website or domain, otherwise null.
+     */
+    fun normaliseDomain(raw: String): String? {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty() || trimmed.length > 2048) return null
+        if (trimmed.any { it.isWhitespace() }) return null
+        if (trimmed.contains("@")) return null
+        val lower = trimmed.lowercase()
+        val hasScheme = lower.startsWith("http://") || lower.startsWith("https://")
+        if (!hasScheme && lower.contains("://")) return null
+        val rest = if (hasScheme) lower.substringAfter("://") else lower
+        if (rest.isEmpty()) return null
+        var host = rest.substringBefore("/").substringBefore("?").substringBefore("#")
+        host = host.substringBefore(":")
+        if (host.startsWith("www.")) host = host.removePrefix("www.")
+        if (!HOST_REGEX.matches(host)) return null
+        return host
+    }
+
+    fun looksLikeDomain(raw: String): Boolean = normaliseDomain(raw) != null
+}
+
+/** Pure helpers for locally stored recent checks and the checks-run counter. */
+object RecentChecks {
+    const val LIMIT = 8
+    private const val SEP = "\u001F"
+
+    data class RecentCheck(val checkId: String, val target: String) {
+        fun encode(): String = checkId + SEP + target
+    }
+
+    fun decode(line: String): RecentCheck? {
+        val idx = line.indexOf(SEP)
+        if (idx <= 0 || idx == line.length - 1) return null
+        return RecentCheck(line.substring(0, idx), line.substring(idx + SEP.length))
+    }
+
+    fun decodeAll(lines: List<String>): List<RecentCheck> = lines.mapNotNull { decode(it) }
+
+    /** Adds newest first, removes duplicates (same check + same target, case-insensitive), caps at [limit]. */
+    fun add(existing: List<RecentCheck>, entry: RecentCheck, limit: Int = LIMIT): List<RecentCheck> {
+        val target = entry.target.trim()
+        if (target.isEmpty()) return existing
+        val clean = RecentCheck(entry.checkId, target)
+        val rest = existing.filterNot {
+            it.checkId == clean.checkId && it.target.equals(clean.target, ignoreCase = true)
+        }
+        return (listOf(clean) + rest).take(limit.coerceAtLeast(1))
+    }
+
+    fun incrementCounter(current: Int): Int = if (current < 0) 1 else current + 1
+
+    fun counterLabel(count: Int): String = when {
+        count <= 0 -> ""
+        count == 1 -> "1 check run"
+        else -> "$count checks run"
+    }
+}
+
+/** Builds the text shared from the in-app tool top bar. */
+object ShareText {
+    const val HANDLE = "@solwhalelabs"
+    const val X_URL = "https://x.com/solwhalelabs"
+
+    fun build(title: String, url: String?): String {
+        val cleanTitle = title.trim().ifEmpty { "SolWhale" }
+        val parts = mutableListOf(cleanTitle)
+        val cleanUrl = url?.trim().orEmpty()
+        if (cleanUrl.isNotEmpty()) parts += cleanUrl
+        parts += HANDLE
+        return parts.joinToString("\n")
+    }
+
+    fun buildResult(checkTitle: String, target: String, headline: String): String {
+        val parts = mutableListOf(checkTitle.trim())
+        if (target.isNotBlank()) parts += target.trim()
+        if (headline.isNotBlank()) parts += headline.trim()
+        parts += SITE_HOME
+        parts += HANDLE
+        return parts.joinToString("\n")
+    }
+
+    const val SITE_HOME = "https://solwhalelabs.com/"
+}

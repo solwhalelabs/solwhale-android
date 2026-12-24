@@ -136,6 +136,8 @@ object Catalog {
     const val NULLSPY_URL = "https://solwhalelabs.com/nullspy/"
     const val SERVICES_URL = "https://solwhalelabs.com/services/"
     const val PRIVACY_URL = "https://solwhalelabs.com/privacy/"
+    const val TERMS_URL = "https://solwhalelabs.com/terms/"
+    const val ACCOUNT_URL = "https://solwhalelabs.com/account/"
     const val SUPPORT_EMAIL = "hello@solwhalelabs.com"
     const val FOOTER_TEXT = "© 2026 SolWhale Labs."
 

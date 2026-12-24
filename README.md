@@ -2,6 +2,12 @@
 
 Official **SolWhale** Android app (`com.solwhalelabs.app`) by SolWhale Labs.
 
+## v1.1.0
+- **Native Home search screen**: "What do you want to protect today?" with a pill search bar, `+` bottom sheet of all tools by category, quick shortcuts, rotating placeholder hints, and a local Recent checks strip that appears after the first completed check.
+- **4 native tabs**: Home, Scan, Apps (NullSpy, SolWhale Wi-Fi Radar, SolWhale PassGen with Open / Get app), Account.
+- **In-app tool view**: solwhalelabs.com tools open inside the app with a native top bar (Back, title, Share, Reload).
+- Follow @solwhalelabs on X from the Home footer pill or the Account tab.
+
 ## Capabilities
 - **Website & Email Hack Check**: Checks account hijacking exposure, fake invoices, domain spoofing, leaked files, and DDoS hardening.
 - **AI-Built App Check**: Checks Lovable, Bolt, v0, and Replit apps for exposed databases and leaked API keys.
@@ -10,7 +16,7 @@ Official **SolWhale** Android app (`com.solwhalelabs.app`) by SolWhale Labs.
 - **Crypto Wallet Drainer Check**: Read-only Solana and EVM drainer check with on-device rejection of seed phrases and private keys before any network request.
 - **Poisoned Package Check**: Inspects GitHub repositories or `package.json` files for malicious install scripts and typosquat packages.
 - **Email Breach Check**: Checks known credential leak indexes with fail-closed error handling.
-- **Plans & Account**: Direct Chrome Custom Tabs links to SolWhale plans, account sign-in, and NullSpy.
+- **Plans & Account**: SolWhale plans, account sign-in, and NullSpy open in the in-app tool view.
 
 ## Permissions
 - `android.permission.INTERNET`
