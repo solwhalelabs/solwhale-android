@@ -73,7 +73,7 @@ import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 import com.solwhalelabs.app.ui.tools.RoomSweepToolScreen
 import com.solwhalelabs.app.ui.tools.WiretapCheckToolScreen
 
-const val APP_VERSION_LABEL = "SolWhale v1.5.3"
+const val APP_VERSION_LABEL = "SolWhale v1.5.4"
 
 enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
@@ -393,7 +393,6 @@ fun SolWhaleApp(actions: AppActions) {
                         onOpenRecent = ::openRecent,
                         onRemoveRecent = { entry -> recent = actions.removeRecentCheck(entry) },
                         onClearRecent = { actions.clearRecentChecks(); recent = emptyList() },
-                        onOpenWifiRadar = { activeNativeTool = NativeToolKind.WIFI_RADAR },
                     )
                     AppTab.APPS -> AppsScreen(
                         scamShieldActive = hasShieldAccess && scamShieldActive,

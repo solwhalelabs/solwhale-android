@@ -56,7 +56,6 @@ import com.solwhalelabs.app.data.ApiOutcome
 import com.solwhalelabs.app.data.CheckItem
 import com.solwhalelabs.app.data.CheckType
 import com.solwhalelabs.app.data.RiskLevel
-import com.solwhalelabs.app.data.ScanModeAction
 import com.solwhalelabs.app.data.ScanModes
 import com.solwhalelabs.app.data.ScanResult
 import com.solwhalelabs.app.data.SolWhaleApi
@@ -76,7 +75,6 @@ internal fun ScanScreen(
     onOpenRecent: (com.solwhalelabs.app.data.RecentChecks.RecentCheck) -> Unit = {},
     onRemoveRecent: (com.solwhalelabs.app.data.RecentChecks.RecentCheck) -> Unit = {},
     onClearRecent: () -> Unit = {},
-    onOpenWifiRadar: () -> Unit = {},
 ) {
     var selectedCheck by rememberSaveable { mutableStateOf(CheckType.WEBSITE) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -258,6 +256,48 @@ internal fun ScanScreen(
             }
         }
 
+        // Compact scan mode selector pills (v1.5.4): no chevrons, no navigation
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            scanModePills.forEach { (check, label) ->
+                val active = selectedCheck == check
+                val shape = RoundedCornerShape(50)
+                Box(
+                    modifier = Modifier
+                        .weight(if (check == CheckType.WEBSITE) 1.4f else 1f)
+                        .heightIn(min = 40.dp)
+                        .clip(shape)
+                        .background(if (active) ToolsPalette.ElectricBlue.copy(alpha = 0.20f) else SolWhaleColors.GroupSurface)
+                        .border(
+                            1.dp,
+                            if (active) ToolsPalette.ElectricBlue.copy(alpha = 0.70f) else SolWhaleColors.GroupBorder,
+                            shape,
+                        )
+                        .clickable {
+                            if (selectedCheck != check) {
+                                selectedCheck = check
+                                errorMessage = null
+                                scanResult = null
+                            }
+                        }
+                        .semantics { contentDescription = "$label scan mode" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        color = if (active) Color(0xFF7CC0FF) else SolWhaleColors.TextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+
         if (selectedCheck == CheckType.WALLET) {
             Spacer(modifier = Modifier.height(12.dp))
             Row(
@@ -369,47 +409,23 @@ internal fun ScanScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-        SectionLabel("Scan modes")
-        GroupedContainer {
-            ScanModes.rows.forEachIndexed { index, mode ->
-                if (index > 0) GroupDivider()
-                val (icon, accent) = when (mode.id) {
-                    "website" -> SuiteIcon.LINK to SolWhaleColors.AccentBlue
-                    "ai_app" -> SuiteIcon.QR to SolWhaleColors.AccentViolet
-                    "store" -> SuiteIcon.DOC to SolWhaleColors.AccentAmber
-                    "wifi_router" -> SuiteIcon.WIFI to SolWhaleColors.AccentTeal
-                    "wallet" -> SuiteIcon.KEY to SolWhaleColors.AccentCoral
-                    else -> SuiteIcon.MAP to SolWhaleColors.AccentEmerald
-                }
-                val isActive = mode.action == ScanModeAction.SELECT && mode.check == selectedCheck
-                GroupedRow(
-                    icon = icon,
-                    accent = accent,
-                    title = mode.title,
-                    subtitle = mode.subtitle,
-                    pill = if (isActive) "Active" else null,
-                    onClick = {
-                        when (mode.action) {
-                            ScanModeAction.SELECT -> {
-                                if (mode.check != null && mode.check != selectedCheck) {
-                                    selectedCheck = mode.check
-                                    errorMessage = null
-                                    scanResult = null
-                                }
-                            }
-                            ScanModeAction.OPEN_WIFI_RADAR -> onOpenWifiRadar()
-                            ScanModeAction.OPEN_SHADOW_MAP -> onOpenUrl(ScanModes.shadowMapUrl(query))
-                        }
-                    },
-                )
-            }
+        Spacer(modifier = Modifier.height(4.dp))
+
+        if (recent.isEmpty() && scanResult == null) {
+            Spacer(modifier = Modifier.height(24.dp))
+            SectionLabel("Recent scans")
+            Text(
+                text = "Your recent scans will appear here.",
+                color = SolWhaleColors.TextMuted,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(start = 6.dp),
+            )
         }
 
         if (recent.isNotEmpty()) {
             Spacer(modifier = Modifier.height(24.dp))
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.weight(1f)) { SectionLabel("Recent checks") }
+                Box(modifier = Modifier.weight(1f)) { SectionLabel("Recent scans") }
                 Text(
                     text = "Clear",
                     color = SolWhaleColors.TextSecondary,
@@ -763,4 +779,11 @@ data class ScanLaunch(
     val autoRun: Boolean,
     val nonce: Int,
     val walletChain: String = "solana",
+)
+
+/** Scan tab mode selector pills, shown directly under the search bar (v1.5.4). */
+internal val scanModePills: List<Pair<CheckType, String>> = listOf(
+    CheckType.WEBSITE to "Website & Email",
+    CheckType.WALLET to "Wallet",
+    CheckType.AI_APP to "AI App",
 )

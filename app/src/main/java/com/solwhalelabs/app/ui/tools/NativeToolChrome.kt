@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,10 +58,11 @@ fun NativeToolTopBar(
                     .clip(CircleShape)
                     .background(SolWhaleColors.SurfaceLow)
                     .border(1.dp, SolWhaleColors.Hairline, CircleShape)
-                    .clickable(onClick = onClose),
+                    .clickable(onClick = onClose)
+                    .semantics { contentDescription = "Back" },
                 contentAlignment = Alignment.Center,
             ) {
-                LineIcon(Glyph.BACK, SolWhaleColors.TextPrimary, size = 18.dp)
+                LineIcon(Glyph.BACK, SolWhaleColors.TextPrimary, size = 20.dp, strokeWidth = 2.dp)
             }
             Spacer(modifier = Modifier.width(12.dp))
             Text(

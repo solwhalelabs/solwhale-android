@@ -67,9 +67,9 @@ class SolWhaleV131UnitTest {
     @Test
     fun scanScreenSource_hasPillBarAndNoRunCheckPill() {
         val src = java.io.File("src/main/java/com/solwhalelabs/app/ui/ScanScreen.kt").readText()
-        assertTrue(src.contains("\"Scan modes\""))
-        assertTrue(src.contains("\"Recent checks\""))
-        assertTrue(src.contains("\"Active\""))
+        assertTrue(!src.contains("\"Scan modes\""))
+        assertTrue(src.contains("\"Recent scans\""))
+        assertTrue(!src.contains("\"Active\""))
         assertTrue(!src.contains("\"Run check\""))
         assertTrue(!src.contains("\"Explore\""))
         assertTrue(!src.contains("horizontalScroll"))
