@@ -44,6 +44,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import com.solwhalelabs.app.auth.AuthApiClient
+import com.solwhalelabs.app.auth.EntitlementTier
+import com.solwhalelabs.app.auth.PasskeyClient
+import com.solwhalelabs.app.auth.PasskeyMessages
+import com.solwhalelabs.app.auth.PasskeyOutcome
 import com.solwhalelabs.app.auth.AuthCallbackResult
 import com.solwhalelabs.app.auth.AuthResult
 import com.solwhalelabs.app.auth.AuthSession
@@ -102,7 +106,7 @@ import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 import com.solwhalelabs.app.ui.tools.RoomSweepToolScreen
 import com.solwhalelabs.app.ui.tools.WiretapCheckToolScreen
 
-const val APP_VERSION_LABEL = "v1.7.0"
+const val APP_VERSION_LABEL = "v1.7.1"
 
 enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
@@ -189,11 +193,12 @@ private fun SolWhaleAppContent(
     var activeScanner by remember { mutableStateOf<ScannerLaunch?>(null) }
     var scannerNonce by remember { mutableIntStateOf(0) }
     val billingState by actions.billingState.collectAsState()
-    val hasShieldAccess = billingState.activeTier.hasShieldAccess
     var showPlans by remember { mutableStateOf(false) }
     var upgradeFeature by remember { mutableStateOf<String?>(null) }
     var scamShieldActive by remember { mutableStateOf(ScamShieldPrefs(context).isActive()) }
     var authSession by remember { mutableStateOf(actions.loadAuthSession()) }
+    val effectiveTier = EntitlementTier.effectiveTier(billingState.activeTier, authSession?.entitlementTier)
+    val hasShieldAccess = effectiveTier.hasShieldAccess
     var authCallbackError by remember { mutableStateOf<String?>(null) }
     val pendingCallback by actions.authCallbackFlow.collectAsState()
 
@@ -214,7 +219,8 @@ private fun SolWhaleAppContent(
                     email = "",
                     marketingOptIn = false,
                     xUsername = cb.xUsername,
-                    authProvider = "x",
+                    authProvider = cb.provider ?: if (cb.xUsername != null) "x" else "oauth",
+                    entitlementTier = EntitlementTier.normalise(cb.entitlementTier),
                     needsEmail = cb.needsEmail,
                 )
                 actions.saveAuthSession(provisional)
@@ -240,6 +246,7 @@ private fun SolWhaleAppContent(
                     xUsername = me.data.xUsername ?: current.xUsername,
                     authProvider = me.data.authProvider,
                     needsEmail = me.data.needsEmail,
+                    entitlementTier = me.data.entitlementTier,
                 )
                 actions.saveAuthSession(synced)
                 authSession = synced
@@ -258,7 +265,6 @@ private fun SolWhaleAppContent(
             onClearExternalError = { authCallbackError = null },
             onContinueWithGoogle = { actions.onOpenExternal(AuthApiClient.GOOGLE_AUTH_START_URL) },
             onContinueWithGitHub = { actions.onOpenExternal(AuthApiClient.GITHUB_AUTH_START_URL) },
-            onContinueWithX = { actions.onOpenExternal(AuthApiClient.X_AUTH_START_URL) },
             onSignedIn = { session ->
                 actions.saveAuthSession(session)
                 authSession = session
@@ -615,7 +621,7 @@ private fun SolWhaleAppContent(
                 .statusBarsPadding(),
         ) {
             if (activeTab == AppTab.HOME) {
-                HomeTopBar(planName = billingState.activeTier.displayName, onOpenPlans = { showPlans = true })
+                HomeTopBar(planName = effectiveTier.displayName, onOpenPlans = { showPlans = true })
             }
             Box(modifier = Modifier.weight(1f)) {
                 when (activeTab) {
@@ -679,7 +685,8 @@ private fun SolWhaleAppContent(
                             authSession = updated
                         },
                         onSignOut = ::signOut,
-                        currentPlanName = billingState.activeTier.displayName,
+                        currentPlanName = effectiveTier.displayName,
+                        authClientForPasskey = actions.authClient,
                         onOpenPlans = { showPlans = true },
                         onOpenWeb = ::openWeb,
                         onOpenExternal = actions.onOpenExternal,
@@ -767,6 +774,7 @@ private fun AccountScreen(
     restoring: Boolean,
     currentLanguage: AppLanguage = AppLanguage.EN,
     onOpenLanguagePicker: () -> Unit = {},
+    authClientForPasskey: AuthApiClient = authClient,
 ) {
     val strings = LocalAppStrings.current
     val paid = currentPlanName != "Core"
@@ -774,6 +782,37 @@ private fun AccountScreen(
     var prefUpdating by remember { mutableStateOf(false) }
     var accountError by remember { mutableStateOf<String?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    val passkeyContext = LocalContext.current
+    var passkeyBusy by remember { mutableStateOf(false) }
+    var passkeyStatus by remember { mutableStateOf<String?>(null) }
+    fun addPasskey() {
+        passkeyBusy = true
+        passkeyStatus = null
+        val messages = PasskeyMessages(
+            cancelled = strings.passkeyCancelled,
+            noneFound = strings.passkeyNoneFound,
+            unavailable = strings.passkeyUnavailable,
+        )
+        scope.launch {
+            when (val options = authClientForPasskey.passkeyRegisterOptions(authSession.token)) {
+                is AuthResult.Err -> {
+                    passkeyStatus = options.message
+                    if (options.isUnauthorized) onSignOut()
+                }
+                is AuthResult.Ok -> when (val outcome = PasskeyClient.register(passkeyContext, options.data, messages)) {
+                    is PasskeyOutcome.Failed -> if (!outcome.cancelled) passkeyStatus = outcome.message
+                    is PasskeyOutcome.Ok -> when (val saved = authClientForPasskey.passkeyRegisterVerify(authSession.token, outcome.credentialJson)) {
+                        is AuthResult.Ok -> passkeyStatus = strings.passkeySaved
+                        is AuthResult.Err -> {
+                            passkeyStatus = saved.message
+                            if (saved.isUnauthorized) onSignOut()
+                        }
+                    }
+                }
+            }
+            passkeyBusy = false
+        }
+    }
     var deletingAccount by remember { mutableStateOf(false) }
 
     if (showDeleteConfirm) {
@@ -921,7 +960,7 @@ private fun AccountScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (!authSession.xUsername.isNullOrBlank()) {
+                        if (authSession.authProvider == "x" && !authSession.xUsername.isNullOrBlank()) {
                             Spacer(modifier = Modifier.height(4.dp))
                             Row(
                                 modifier = Modifier
@@ -942,7 +981,11 @@ private fun AccountScreen(
                             }
                         } else {
                             Text(
-                                text = "Signed in with email",
+                                text = when (authSession.authProvider) {
+                                    "google" -> "Signed in with Google"
+                                    "github" -> "Signed in with GitHub"
+                                    else -> "Signed in with email"
+                                },
                                 color = SolWhaleColors.TextMuted,
                                 fontSize = 12.sp,
                             )
@@ -1055,6 +1098,18 @@ private fun AccountScreen(
                 }
             }
 
+            Spacer(modifier = Modifier.height(20.dp))
+            SectionLabel(strings.addPasskey)
+            GroupedContainer {
+                GroupedRow(
+                    icon = SuiteIcon.KEY,
+                    accent = ToolsPalette.Blue,
+                    tileColor = ToolsPalette.Blue,
+                    title = strings.addPasskey,
+                    subtitle = passkeyStatus ?: strings.addPasskeySubtitle,
+                    onClick = { if (!passkeyBusy) addPasskey() },
+                )
+            }
             Spacer(modifier = Modifier.height(20.dp))
             SectionLabel("Google Play billing")
             GroupedContainer {

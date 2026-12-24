@@ -17,6 +17,7 @@ data class AuthUser(
     val xUsername: String? = null,
     val authProvider: String = "email",
     val needsEmail: Boolean = false,
+    val entitlementTier: String = EntitlementTier.CORE,
 )
 
 sealed class AuthResult<out T> {
@@ -33,13 +34,15 @@ sealed class AuthCallbackResult {
         val token: String,
         val needsEmail: Boolean,
         val xUsername: String?,
+        val provider: String? = null,
+        val entitlementTier: String? = null,
     ) : AuthCallbackResult()
 
     data class Error(val message: String) : AuthCallbackResult()
     data object Ignored : AuthCallbackResult()
 }
 
-/** Pure JVM parser for solwhale://auth/callback deep links returned by X OAuth. */
+/** Pure JVM parser for solwhale://auth/callback deep links returned by Google or GitHub sign-in. */
 object AuthCallbackParser {
     const val SCHEME = "solwhale"
     const val HOST = "auth"
@@ -72,10 +75,13 @@ object AuthCallbackParser {
         }
         val needsEmail = params["needs_email"]?.trim()?.equals("true", ignoreCase = true) == true
         val xUsername = params["x_username"]?.trim()?.removePrefix("@")?.ifBlank { null }
+        val provider = params["provider"]?.trim()?.lowercase()?.ifBlank { null }
         return AuthCallbackResult.Success(
             token = token,
             needsEmail = needsEmail,
             xUsername = xUsername,
+            provider = provider,
+            entitlementTier = params["entitlement_tier"]?.trim()?.lowercase()?.ifBlank { null },
         )
     }
 
@@ -163,6 +169,7 @@ object AuthProtocol {
                 xUsername = xUsername,
                 authProvider = provider,
                 needsEmail = false,
+                entitlementTier = parseEntitlementTier(obj, user),
             )
         )
     }
@@ -191,6 +198,7 @@ object AuthProtocol {
                 xUsername = xUsername,
                 authProvider = provider,
                 needsEmail = needsEmail,
+                entitlementTier = parseEntitlementTier(obj, user),
             )
         )
     }
@@ -223,6 +231,30 @@ object AuthProtocol {
             isUnauthorized = status == 401,
         )
     }
+
+    /** Reads entitlement_tier from the top level or the nested user object; defaults to "core". */
+    fun parseEntitlementTier(obj: JSONObject?, user: JSONObject?): String =
+        EntitlementTier.normalise(optNullableString(obj, "entitlement_tier") ?: optNullableString(user, "entitlement_tier"))
+
+    /** Pulls the WebAuthn options JSON out of a passkey options response. */
+    fun extractPasskeyOptions(status: Int, body: String): AuthResult<String> {
+        if (status !in 200..299) return errorFor(status, body)
+        val obj = parseObj(body) ?: return AuthResult.Err("Unexpected response from SolWhale.", status)
+        if (obj.has("ok") && !obj.optBoolean("ok", false)) return errorFor(status, body)
+        val candidates = listOfNotNull(
+            obj.optJSONObject("publicKey"),
+            obj.optJSONObject("options")?.optJSONObject("publicKey"),
+            obj.optJSONObject("options"),
+            obj,
+        )
+        val chosen = candidates.firstOrNull { it.has("challenge") }
+            ?: return AuthResult.Err("Passkeys are not available right now. Continue with email instead.", status)
+        return AuthResult.Ok(chosen.toString())
+    }
+
+    /** Returns the credential JSON from Credential Manager if it is valid JSON, otherwise null. */
+    fun passkeyVerifyBody(credentialJson: String): String? =
+        runCatching { JSONObject(credentialJson).toString() }.getOrNull()
 
     private fun optNullableString(obj: JSONObject?, key: String): String? {
         if (obj == null || !obj.has(key) || obj.isNull(key)) return null
@@ -368,9 +400,61 @@ class AuthApiClient(
         AuthProtocol.parseDeleteAccount(status, body)
     }
 
+    suspend fun passkeyLoginOptions(): AuthResult<String> = withContext(Dispatchers.IO) {
+        val (status, body) = transport.request(
+            method = "POST",
+            url = "$baseUrl/auth/passkey/login/options",
+            jsonBody = "{}",
+        )
+        AuthProtocol.extractPasskeyOptions(status, body)
+    }
+
+    suspend fun passkeyLoginVerify(credentialJson: String): AuthResult<AuthSession> = withContext(Dispatchers.IO) {
+        val payload = AuthProtocol.passkeyVerifyBody(credentialJson)
+            ?: return@withContext AuthResult.Err("Could not read the passkey response. Try again.", 400)
+        val (status, body) = transport.request(
+            method = "POST",
+            url = "$baseUrl/auth/passkey/login/verify",
+            jsonBody = payload,
+        )
+        AuthProtocol.parseVerifyCode(status, body)
+    }
+
+    suspend fun passkeyRegisterOptions(token: String): AuthResult<String> = withContext(Dispatchers.IO) {
+        val clean = token.trim()
+        if (clean.isEmpty()) return@withContext AuthResult.Err("Not signed in.", 401, isUnauthorized = true)
+        val (status, body) = transport.request(
+            method = "POST",
+            url = "$baseUrl/auth/passkey/register/options",
+            jsonBody = "{}",
+            bearerToken = clean,
+        )
+        AuthProtocol.extractPasskeyOptions(status, body)
+    }
+
+    suspend fun passkeyRegisterVerify(token: String, credentialJson: String): AuthResult<Boolean> = withContext(Dispatchers.IO) {
+        val clean = token.trim()
+        if (clean.isEmpty()) return@withContext AuthResult.Err("Not signed in.", 401, isUnauthorized = true)
+        val payload = AuthProtocol.passkeyVerifyBody(credentialJson)
+            ?: return@withContext AuthResult.Err("Could not read the passkey response. Try again.", 400)
+        val (status, body) = transport.request(
+            method = "POST",
+            url = "$baseUrl/auth/passkey/register/verify",
+            jsonBody = payload,
+            bearerToken = clean,
+        )
+        if (status !in 200..299) return@withContext AuthProtocol.parseRequestCode(status, body).let {
+            if (it is AuthResult.Err) it else AuthResult.Err("Could not save the passkey. Try again.", status)
+        }
+        val obj = runCatching { JSONObject(body) }.getOrNull()
+        if (obj != null && obj.has("ok") && !obj.optBoolean("ok", false)) {
+            return@withContext AuthResult.Err("Could not save the passkey. Try again.", status)
+        }
+        AuthResult.Ok(true)
+    }
+
     companion object {
         const val AUTH_BASE_URL = "https://auth.solwhalelabs.com"
-        const val X_AUTH_START_URL = "$AUTH_BASE_URL/auth/x/start"
         const val GOOGLE_AUTH_START_URL = "$AUTH_BASE_URL/auth/google/start"
         const val GITHUB_AUTH_START_URL = "$AUTH_BASE_URL/auth/github/start"
     }

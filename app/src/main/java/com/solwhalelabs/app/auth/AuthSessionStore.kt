@@ -9,6 +9,7 @@ data class AuthSession(
     val xUsername: String? = null,
     val authProvider: String = "email",
     val needsEmail: Boolean = false,
+    val entitlementTier: String = EntitlementTier.CORE,
 )
 
 /** Minimal key-value backing store so AuthSessionStore can be unit-tested on the JVM. */
@@ -35,6 +36,7 @@ private class PrefsAuthKvStore(context: Context) : AuthKvStore {
             .putString(AuthSessionStore.KEY_X_USERNAME, session.xUsername ?: "")
             .putString(AuthSessionStore.KEY_AUTH_PROVIDER, session.authProvider)
             .putBoolean(AuthSessionStore.KEY_NEEDS_EMAIL, session.needsEmail)
+            .putString(AuthSessionStore.KEY_ENTITLEMENT_TIER, session.entitlementTier)
             .apply()
     }
 
@@ -50,6 +52,7 @@ private class PrefsAuthKvStore(context: Context) : AuthKvStore {
             .remove(AuthSessionStore.KEY_X_USERNAME)
             .remove(AuthSessionStore.KEY_AUTH_PROVIDER)
             .remove(AuthSessionStore.KEY_NEEDS_EMAIL)
+            .remove(AuthSessionStore.KEY_ENTITLEMENT_TIER)
             .apply()
     }
 
@@ -58,7 +61,7 @@ private class PrefsAuthKvStore(context: Context) : AuthKvStore {
     }
 }
 
-/** Local on-device session storage for SolWhale email & X sign-in. */
+/** Local on-device session storage for SolWhale email, Google & GitHub sign-in. */
 class AuthSessionStore(private val store: AuthKvStore) {
     constructor(context: Context) : this(PrefsAuthKvStore(context))
 
@@ -80,6 +83,7 @@ class AuthSessionStore(private val store: AuthKvStore) {
             xUsername = xUser,
             authProvider = provider,
             needsEmail = needsEmail || email.isEmpty(),
+            entitlementTier = EntitlementTier.normalise(store.getString(KEY_ENTITLEMENT_TIER)),
         )
     }
 
@@ -98,6 +102,7 @@ class AuthSessionStore(private val store: AuthKvStore) {
                 xUsername = cleanX,
                 authProvider = provider,
                 needsEmail = needsEmail,
+                entitlementTier = EntitlementTier.normalise(session.entitlementTier),
             )
         )
     }
@@ -119,5 +124,6 @@ class AuthSessionStore(private val store: AuthKvStore) {
         internal const val KEY_X_USERNAME = "auth_x_username"
         internal const val KEY_AUTH_PROVIDER = "auth_provider"
         internal const val KEY_NEEDS_EMAIL = "auth_needs_email"
+        internal const val KEY_ENTITLEMENT_TIER = "auth_entitlement_tier"
     }
 }

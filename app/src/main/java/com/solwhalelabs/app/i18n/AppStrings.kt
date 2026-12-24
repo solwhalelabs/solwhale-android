@@ -53,6 +53,14 @@ data class AppStrings(
     // Language picker
     val languagePickerTitle: String,
     val languagePickerClose: String,
+    // Passkeys
+    val passkeySignIn: String,
+    val addPasskey: String,
+    val addPasskeySubtitle: String,
+    val passkeySaved: String,
+    val passkeyCancelled: String,
+    val passkeyNoneFound: String,
+    val passkeyUnavailable: String,
 )
 
 val LocalAppStrings = staticCompositionLocalOf<AppStrings> { stringsFor(AppLanguage.EN) }
@@ -101,6 +109,13 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         plansSubtitle = "Upgrade via Google Play",
         languagePickerTitle = "Choose language",
         languagePickerClose = "Done",
+        passkeySignIn = "Continue with passkey",
+        addPasskey = "Add a passkey",
+        addPasskeySubtitle = "Sign in faster with your fingerprint, face, or screen lock",
+        passkeySaved = "Passkey saved on this device",
+        passkeyCancelled = "Passkey sign-in was cancelled.",
+        passkeyNoneFound = "No passkey was found on this device. Add one from Account after signing in.",
+        passkeyUnavailable = "Passkeys are not available on this device. Continue with Google, GitHub, or email.",
     )
     AppLanguage.ES -> AppStrings(
         language = AppLanguage.ES,
@@ -145,6 +160,13 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         plansSubtitle = "Mejora mediante Google Play",
         languagePickerTitle = "Elegir idioma",
         languagePickerClose = "Listo",
+        passkeySignIn = "Continuar con llave de acceso",
+        addPasskey = "Añadir una llave de acceso",
+        addPasskeySubtitle = "Entra más rápido con tu huella, rostro o bloqueo de pantalla",
+        passkeySaved = "Llave de acceso guardada en este dispositivo",
+        passkeyCancelled = "Se canceló el acceso con llave de acceso.",
+        passkeyNoneFound = "No se encontró ninguna llave de acceso en este dispositivo. Añade una desde Cuenta después de iniciar sesión.",
+        passkeyUnavailable = "Las llaves de acceso no están disponibles en este dispositivo. Continúa con Google, GitHub o correo.",
     )
     AppLanguage.FR -> AppStrings(
         language = AppLanguage.FR,
@@ -189,6 +211,13 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         plansSubtitle = "Mise à niveau via Google Play",
         languagePickerTitle = "Choisir la langue",
         languagePickerClose = "Terminé",
+        passkeySignIn = "Continuer avec une clé d’accès",
+        addPasskey = "Ajouter une clé d’accès",
+        addPasskeySubtitle = "Connectez-vous plus vite avec votre empreinte, votre visage ou le verrouillage de l’écran",
+        passkeySaved = "Clé d’accès enregistrée sur cet appareil",
+        passkeyCancelled = "La connexion par clé d’accès a été annulée.",
+        passkeyNoneFound = "Aucune clé d’accès trouvée sur cet appareil. Ajoutez-en une depuis Compte après connexion.",
+        passkeyUnavailable = "Les clés d’accès ne sont pas disponibles sur cet appareil. Continuez avec Google, GitHub ou e-mail.",
     )
     AppLanguage.DE -> AppStrings(
         language = AppLanguage.DE,
@@ -233,6 +262,13 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         plansSubtitle = "Upgrade über Google Play",
         languagePickerTitle = "Sprache wählen",
         languagePickerClose = "Fertig",
+        passkeySignIn = "Mit Passkey fortfahren",
+        addPasskey = "Passkey hinzufügen",
+        addPasskeySubtitle = "Schneller anmelden mit Fingerabdruck, Gesicht oder Bildschirmsperre",
+        passkeySaved = "Passkey auf diesem Gerät gespeichert",
+        passkeyCancelled = "Die Passkey-Anmeldung wurde abgebrochen.",
+        passkeyNoneFound = "Auf diesem Gerät wurde kein Passkey gefunden. Füge nach der Anmeldung einen unter Konto hinzu.",
+        passkeyUnavailable = "Passkeys sind auf diesem Gerät nicht verfügbar. Fahre mit Google, GitHub oder E-Mail fort.",
     )
     AppLanguage.PT -> AppStrings(
         language = AppLanguage.PT,
@@ -277,6 +313,13 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         plansSubtitle = "Atualize pelo Google Play",
         languagePickerTitle = "Escolher idioma",
         languagePickerClose = "Concluir",
+        passkeySignIn = "Continuar com chave de acesso",
+        addPasskey = "Adicionar uma chave de acesso",
+        addPasskeySubtitle = "Entre mais rápido com sua impressão digital, rosto ou bloqueio de tela",
+        passkeySaved = "Chave de acesso salva neste dispositivo",
+        passkeyCancelled = "O acesso com chave de acesso foi cancelado.",
+        passkeyNoneFound = "Nenhuma chave de acesso encontrada neste dispositivo. Adicione uma em Conta depois de entrar.",
+        passkeyUnavailable = "Chaves de acesso não estão disponíveis neste dispositivo. Continue com Google, GitHub ou e-mail.",
     )
     AppLanguage.IT -> AppStrings(
         language = AppLanguage.IT,
@@ -321,6 +364,13 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         plansSubtitle = "Passa a un piano superiore su Google Play",
         languagePickerTitle = "Scegli lingua",
         languagePickerClose = "Fine",
+        passkeySignIn = "Continua con passkey",
+        addPasskey = "Aggiungi una passkey",
+        addPasskeySubtitle = "Accedi più velocemente con impronta, volto o blocco schermo",
+        passkeySaved = "Passkey salvata su questo dispositivo",
+        passkeyCancelled = "L’accesso con passkey è stato annullato.",
+        passkeyNoneFound = "Nessuna passkey trovata su questo dispositivo. Aggiungine una da Account dopo l’accesso.",
+        passkeyUnavailable = "Le passkey non sono disponibili su questo dispositivo. Continua con Google, GitHub o e-mail.",
     )
     AppLanguage.EL -> AppStrings(
         language = AppLanguage.EL,
@@ -365,6 +415,13 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         plansSubtitle = "Αναβάθμιση μέσω Google Play",
         languagePickerTitle = "Επιλογή γλώσσας",
         languagePickerClose = "Τέλος",
+        passkeySignIn = "Συνέχεια με κλειδί πρόσβασης",
+        addPasskey = "Προσθήκη κλειδιού πρόσβασης",
+        addPasskeySubtitle = "Συνδεθείτε πιο γρήγορα με δακτυλικό αποτύπωμα, πρόσωπο ή κλείδωμα οθόνης",
+        passkeySaved = "Το κλειδί πρόσβασης αποθηκεύτηκε σε αυτή τη συσκευή",
+        passkeyCancelled = "Η σύνδεση με κλειδί πρόσβασης ακυρώθηκε.",
+        passkeyNoneFound = "Δεν βρέθηκε κλειδί πρόσβασης σε αυτή τη συσκευή. Προσθέστε ένα από τον Λογαριασμό μετά τη σύνδεση.",
+        passkeyUnavailable = "Τα κλειδιά πρόσβασης δεν είναι διαθέσιμα σε αυτή τη συσκευή. Συνεχίστε με Google, GitHub ή email.",
     )
     AppLanguage.RU -> AppStrings(
         language = AppLanguage.RU,
@@ -409,6 +466,13 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         plansSubtitle = "Улучшить через Google Play",
         languagePickerTitle = "Выберите язык",
         languagePickerClose = "Готово",
+        passkeySignIn = "Продолжить с ключом доступа",
+        addPasskey = "Добавить ключ доступа",
+        addPasskeySubtitle = "Входите быстрее с помощью отпечатка, лица или блокировки экрана",
+        passkeySaved = "Ключ доступа сохранён на этом устройстве",
+        passkeyCancelled = "Вход с ключом доступа отменён.",
+        passkeyNoneFound = "На этом устройстве не найден ключ доступа. Добавьте его в разделе Аккаунт после входа.",
+        passkeyUnavailable = "Ключи доступа недоступны на этом устройстве. Продолжите через Google, GitHub или почту.",
     )
     AppLanguage.UK -> AppStrings(
         language = AppLanguage.UK,
@@ -453,6 +517,13 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         plansSubtitle = "Оновлення через Google Play",
         languagePickerTitle = "Оберіть мову",
         languagePickerClose = "Готово",
+        passkeySignIn = "Продовжити з ключем доступу",
+        addPasskey = "Додати ключ доступу",
+        addPasskeySubtitle = "Входьте швидше за допомогою відбитка, обличчя або блокування екрана",
+        passkeySaved = "Ключ доступу збережено на цьому пристрої",
+        passkeyCancelled = "Вхід із ключем доступу скасовано.",
+        passkeyNoneFound = "На цьому пристрої не знайдено ключ доступу. Додайте його в розділі Акаунт після входу.",
+        passkeyUnavailable = "Ключі доступу недоступні на цьому пристрої. Продовжте через Google, GitHub або пошту.",
     )
     AppLanguage.TR -> AppStrings(
         language = AppLanguage.TR,
@@ -497,6 +568,13 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         plansSubtitle = "Google Play üzerinden yükselt",
         languagePickerTitle = "Dil seçin",
         languagePickerClose = "Tamam",
+        passkeySignIn = "Geçiş anahtarıyla devam et",
+        addPasskey = "Geçiş anahtarı ekle",
+        addPasskeySubtitle = "Parmak izi, yüz veya ekran kilidiyle daha hızlı giriş yapın",
+        passkeySaved = "Geçiş anahtarı bu cihaza kaydedildi",
+        passkeyCancelled = "Geçiş anahtarıyla giriş iptal edildi.",
+        passkeyNoneFound = "Bu cihazda geçiş anahtarı bulunamadı. Giriş yaptıktan sonra Hesap bölümünden ekleyin.",
+        passkeyUnavailable = "Geçiş anahtarları bu cihazda kullanılamıyor. Google, GitHub veya e-posta ile devam edin.",
     )
     AppLanguage.AR -> AppStrings(
         language = AppLanguage.AR,
@@ -541,6 +619,13 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         plansSubtitle = "الترقية عبر Google Play",
         languagePickerTitle = "اختر اللغة",
         languagePickerClose = "تم",
+        passkeySignIn = "المتابعة بمفتاح مرور",
+        addPasskey = "إضافة مفتاح مرور",
+        addPasskeySubtitle = "سجّل الدخول بسرعة ببصمتك أو وجهك أو قفل الشاشة",
+        passkeySaved = "تم حفظ مفتاح المرور على هذا الجهاز",
+        passkeyCancelled = "تم إلغاء تسجيل الدخول بمفتاح المرور.",
+        passkeyNoneFound = "لم يتم العثور على مفتاح مرور على هذا الجهاز. أضف واحداً من الحساب بعد تسجيل الدخول.",
+        passkeyUnavailable = "مفاتيح المرور غير متاحة على هذا الجهاز. تابع باستخدام Google أو GitHub أو البريد الإلكتروني.",
     )
     AppLanguage.JA -> AppStrings(
         language = AppLanguage.JA,
@@ -585,6 +670,13 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         plansSubtitle = "Google Playでアップグレード",
         languagePickerTitle = "言語を選択",
         languagePickerClose = "完了",
+        passkeySignIn = "パスキーで続行",
+        addPasskey = "パスキーを追加",
+        addPasskeySubtitle = "指紋・顔・画面ロックですばやくサインイン",
+        passkeySaved = "この端末にパスキーを保存しました",
+        passkeyCancelled = "パスキーでのサインインがキャンセルされました。",
+        passkeyNoneFound = "この端末にパスキーが見つかりません。サインイン後にアカウントから追加してください。",
+        passkeyUnavailable = "この端末ではパスキーを利用できません。Google、GitHub、またはメールで続行してください。",
     )
     AppLanguage.KO -> AppStrings(
         language = AppLanguage.KO,
@@ -629,6 +721,13 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         plansSubtitle = "Google Play에서 업그레이드",
         languagePickerTitle = "언어 선택",
         languagePickerClose = "완료",
+        passkeySignIn = "패스키로 계속",
+        addPasskey = "패스키 추가",
+        addPasskeySubtitle = "지문, 얼굴 또는 화면 잠금으로 더 빠르게 로그인",
+        passkeySaved = "이 기기에 패스키가 저장되었습니다",
+        passkeyCancelled = "패스키 로그인이 취소되었습니다.",
+        passkeyNoneFound = "이 기기에서 패스키를 찾을 수 없습니다. 로그인 후 계정에서 추가하세요.",
+        passkeyUnavailable = "이 기기에서는 패스키를 사용할 수 없습니다. Google, GitHub 또는 이메일로 계속하세요.",
     )
     AppLanguage.ZH -> AppStrings(
         language = AppLanguage.ZH,
@@ -673,5 +772,12 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         plansSubtitle = "通过 Google Play 升级",
         languagePickerTitle = "选择语言",
         languagePickerClose = "完成",
+        passkeySignIn = "使用通行密钥继续",
+        addPasskey = "添加通行密钥",
+        addPasskeySubtitle = "使用指纹、面容或锁屏更快登录",
+        passkeySaved = "通行密钥已保存在此设备上",
+        passkeyCancelled = "通行密钥登录已取消。",
+        passkeyNoneFound = "此设备上未找到通行密钥。登录后可在账户中添加。",
+        passkeyUnavailable = "此设备不支持通行密钥。请使用 Google、GitHub 或邮箱继续。",
     )
 }

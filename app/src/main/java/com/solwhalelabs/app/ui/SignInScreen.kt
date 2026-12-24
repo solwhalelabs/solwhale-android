@@ -60,6 +60,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.solwhalelabs.app.auth.PasskeyClient
+import com.solwhalelabs.app.auth.PasskeyMessages
+import com.solwhalelabs.app.auth.PasskeyOutcome
 import com.solwhalelabs.app.R
 import com.solwhalelabs.app.auth.AuthApiClient
 import com.solwhalelabs.app.auth.AuthResult
@@ -83,7 +89,6 @@ fun SignInScreen(
     onClearExternalError: () -> Unit = {},
     onContinueWithGoogle: () -> Unit,
     onContinueWithGitHub: () -> Unit,
-    onContinueWithX: () -> Unit,
     onSignedIn: (AuthSession) -> Unit,
     onOpenExternal: (String) -> Unit,
     onOpenLanguagePicker: () -> Unit = {},
@@ -99,6 +104,8 @@ fun SignInScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var infoMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var passkeyLoading by remember { mutableStateOf(false) }
 
     val shownError = errorMessage ?: externalError
 
@@ -136,6 +143,31 @@ fun SignInScreen(
                     errorMessage = result.message
                 }
             }
+        }
+    }
+
+    fun signInWithPasskey() {
+        if (loading || passkeyLoading) return
+        clearErrors()
+        infoMessage = null
+        passkeyLoading = true
+        val messages = PasskeyMessages(
+            cancelled = strings.passkeyCancelled,
+            noneFound = strings.passkeyNoneFound,
+            unavailable = strings.passkeyUnavailable,
+        )
+        scope.launch {
+            when (val options = authClient.passkeyLoginOptions()) {
+                is AuthResult.Err -> errorMessage = options.message
+                is AuthResult.Ok -> when (val outcome = PasskeyClient.signIn(context, options.data, messages)) {
+                    is PasskeyOutcome.Failed -> if (!outcome.cancelled) errorMessage = outcome.message
+                    is PasskeyOutcome.Ok -> when (val verified = authClient.passkeyLoginVerify(outcome.credentialJson)) {
+                        is AuthResult.Ok -> onSignedIn(verified.data)
+                        is AuthResult.Err -> errorMessage = verified.message
+                    }
+                }
+            }
+            passkeyLoading = false
         }
     }
 
@@ -197,14 +229,15 @@ fun SignInScreen(
                     )
                 }
                 SocialCircleButton(
-                    description = "Continue with X",
-                    enabled = !loading,
-                    onClick = {
-                        clearErrors()
-                        onContinueWithX()
-                    },
+                    description = strings.passkeySignIn,
+                    enabled = !loading && !passkeyLoading,
+                    onClick = { signInWithPasskey() },
                 ) {
-                    SuiteGlyph(SuiteIcon.X_MARK, Color.White, size = 20.dp)
+                    if (passkeyLoading) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+                    } else {
+                        PasskeyIcon(tint = Color.White)
+                    }
                 }
             }
 
@@ -361,7 +394,7 @@ fun SignInScreen(
     }
 }
 
-/** 1-step post-X email + GDPR marketing opt-in screen when X OAuth does not return an email. */
+/** 1-step email + GDPR marketing opt-in screen when social sign-in does not return an email. */
 @Composable
 fun CompleteEmailScreen(
     session: AuthSession,
@@ -415,11 +448,7 @@ fun CompleteEmailScreen(
     AuthScreenShell(onOpenExternal = onOpenExternal) {
         AuthHeading(
             title = "Add your email",
-            subtitle = if (!session.xUsername.isNullOrBlank()) {
-                "Signed in as @" + session.xUsername + ". Add your email to finish setup."
-            } else {
-                "Add your email to finish setting up SolWhale."
-            },
+            subtitle = "Add your email to finish setting up SolWhale.",
         )
         Spacer(modifier = Modifier.height(26.dp))
 
@@ -773,5 +802,30 @@ private fun AuthBanner(message: String, isError: Boolean) {
             lineHeight = 18.sp,
             textAlign = TextAlign.Start,
         )
+    }
+}
+
+/** Simple passkey mark: a key beside a person, drawn as clean vector strokes. */
+@Composable
+private fun PasskeyIcon(tint: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width
+        val sw = w * 0.085f
+        // Person: head + shoulders
+        drawCircle(color = tint, radius = w * 0.13f, center = Offset(w * 0.70f, w * 0.30f), style = Stroke(width = sw))
+        drawArc(
+            color = tint,
+            startAngle = 200f,
+            sweepAngle = 140f,
+            useCenter = false,
+            topLeft = Offset(w * 0.50f, w * 0.50f),
+            size = androidx.compose.ui.geometry.Size(w * 0.40f, w * 0.36f),
+            style = Stroke(width = sw, cap = StrokeCap.Round),
+        )
+        // Key: round bow + shaft + teeth
+        drawCircle(color = tint, radius = w * 0.15f, center = Offset(w * 0.24f, w * 0.34f), style = Stroke(width = sw))
+        drawLine(tint, Offset(w * 0.24f, w * 0.49f), Offset(w * 0.24f, w * 0.86f), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.24f, w * 0.70f), Offset(w * 0.38f, w * 0.70f), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.24f, w * 0.84f), Offset(w * 0.36f, w * 0.84f), strokeWidth = sw, cap = StrokeCap.Round)
     }
 }

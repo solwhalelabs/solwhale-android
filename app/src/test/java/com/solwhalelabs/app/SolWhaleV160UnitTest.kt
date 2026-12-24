@@ -57,7 +57,7 @@ class SolWhaleV160UnitTest {
         assertFalse(home.contains("What do you want"))
         assertFalse(home.contains("protect today"))
         val app = src("SolWhaleApp.kt")
-        assertTrue(app.contains("HomeTopBar(planName = billingState.activeTier.displayName, onOpenPlans = { showPlans = true })"))
+        assertTrue(app.contains("HomeTopBar(planName = effectiveTier.displayName, onOpenPlans = { showPlans = true })"))
     }
 
     @Test

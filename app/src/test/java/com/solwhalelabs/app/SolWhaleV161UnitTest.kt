@@ -246,10 +246,10 @@ class SolWhaleV161UnitTest {
         val signIn = readText("src/main/java/com/solwhalelabs/app/ui/SignInScreen.kt")
         val app = readText("src/main/java/com/solwhalelabs/app/ui/SolWhaleApp.kt")
 
-        assertTrue(gradle.contains("versionCode = 16"))
-        assertTrue(gradle.contains("""versionName = "1.7.0""""))
+        assertTrue(gradle.contains("versionCode = 17"))
+        assertTrue(gradle.contains("""versionName = "1.7.1""""))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
-        assertTrue(app.contains("""APP_VERSION_LABEL = "v1.7.0""""))
+        assertTrue(app.contains("""APP_VERSION_LABEL = "v1.7.1""""))
 
         // Deep link & permissions guardrails
         assertTrue(manifest.contains("""android:launchMode="singleTop""""))
@@ -261,7 +261,9 @@ class SolWhaleV161UnitTest {
 
         // Sign-in screen requirements
         assertEquals("Send me security alerts and updates", SIGN_IN_MARKETING_LABEL)
-        assertTrue(signIn.contains("Continue with X"))
+        assertFalse(signIn.contains("Continue with X"))
+        assertFalse(signIn.contains("onContinueWithX"))
+        assertFalse(signIn.contains("SuiteIcon.X_MARK"))
         assertTrue(signIn.contains("Continue with email"))
         assertTrue(signIn.contains("""title = "Welcome","""))
         assertTrue(signIn.contains("Continue with an account or your email"))
@@ -293,7 +295,6 @@ class SolWhaleV161UnitTest {
     fun socialAuthStartUrls_andGenericCallbackErrors() {
         assertEquals("https://auth.solwhalelabs.com/auth/google/start", AuthApiClient.GOOGLE_AUTH_START_URL)
         assertEquals("https://auth.solwhalelabs.com/auth/github/start", AuthApiClient.GITHUB_AUTH_START_URL)
-        assertEquals("https://auth.solwhalelabs.com/auth/x/start", AuthApiClient.X_AUTH_START_URL)
         val cancelled = AuthCallbackParser.parse("solwhale://auth/callback?error=access_denied&provider=google")
         assertTrue(cancelled is AuthCallbackResult.Error)
         assertEquals("Sign-in was cancelled. Try again or continue with email.", (cancelled as AuthCallbackResult.Error).message)
