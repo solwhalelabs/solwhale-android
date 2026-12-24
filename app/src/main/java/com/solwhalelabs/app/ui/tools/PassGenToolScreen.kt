@@ -56,7 +56,10 @@ fun PassGenToolScreen(
     onWipeClipboard: (String) -> Unit,
     onSetScreenshotBlock: (Boolean) -> Unit,
     onClose: () -> Unit,
+    initialTab: Int = 0,
+    onShare: (String, String) -> Unit = { _, _ -> },
 ) {
+    var hubTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
     val pwGen = remember { PasswordGenerator() }
     val tokGen = remember { TokenGenerator() }
     val safeWords = remember(words) {
@@ -162,6 +165,17 @@ fun PassGenToolScreen(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            ToolSegmentRow(
+                labels = listOf("Generator", "Leak Check"),
+                selectedIndex = hubTab,
+                onSelect = { hubTab = it },
+            )
+            if (hubTab == 1) {
+                PasswordLeakContent(
+                    onSetScreenshotBlock = onSetScreenshotBlock,
+                    onShare = onShare,
+                )
+            } else {
             Text(
                 text = "100% offline generator. Passwords are never saved to disk or sent over the network.",
                 color = SolWhaleColors.TextMuted,
@@ -401,6 +415,7 @@ fun PassGenToolScreen(
                 Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
                     PassGenToggleRow("Block screenshots on this screen", screenshotBlock) { screenshotBlock = it }
                 }
+            }
             }
             Spacer(modifier = Modifier.height(12.dp))
         }

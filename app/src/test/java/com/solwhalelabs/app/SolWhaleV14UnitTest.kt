@@ -13,7 +13,9 @@ import com.solwhalelabs.app.tools.wiretap.ExposureLevel
 import com.solwhalelabs.app.tools.wiretap.WiretapCheckEngine
 import com.solwhalelabs.app.tools.wiretap.WiretapInput
 import com.solwhalelabs.app.tools.wiretap.WiretapStatus
+import com.solwhalelabs.app.ui.protectionRows
 import com.solwhalelabs.app.ui.securitySuiteRows
+import com.solwhalelabs.app.ui.utilityRows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -201,13 +203,15 @@ class SolWhaleV14UnitTest {
 
     @Test
     fun suite_startsWithRoomSweepAndWiretapCheck() {
-        assertEquals(11, securitySuiteRows.size)
-        assertEquals("Room Sweep", securitySuiteRows[0].title)
-        assertEquals("Spot hidden Wi-Fi cameras & sensors", securitySuiteRows[0].subtitle)
-        assertEquals("Phone Wiretap Check", securitySuiteRows[1].title)
-        assertEquals("Scan for traffic taps & spyware hooks", securitySuiteRows[1].subtitle)
-        assertEquals("On-device", securitySuiteRows[0].pill)
-        assertEquals("On-device", securitySuiteRows[1].pill)
+        assertEquals(6, securitySuiteRows.size)
+        assertEquals(4, protectionRows.size)
+        assertEquals(2, utilityRows.size)
+        assertEquals("Room Sweep", protectionRows[0].title)
+        assertEquals("Spot hidden cameras & Wi-Fi devices", protectionRows[0].subtitle)
+        assertEquals("Phone Wiretap Check", protectionRows[1].title)
+        assertEquals("Scan for taps, spyware & risky settings", protectionRows[1].subtitle)
+        assertEquals("Scam Shield", protectionRows[2].title)
+        assertTrue(protectionRows[2].showsLiveStatus)
         assertEquals(23, ToolDirectory.entries.size)
         assertEquals(ToolTarget.NativeTool(NativeToolKind.ROOM_SWEEP), ToolDirectory.byId("room-sweep")?.target)
         assertEquals(ToolTarget.NativeTool(NativeToolKind.WIRETAP_CHECK), ToolDirectory.byId("wiretap-check")?.target)
@@ -257,7 +261,7 @@ class SolWhaleV14UnitTest {
             "\\bsignals\\b", "\\busually\\b",
         )
         val corpus = StringBuilder()
-        securitySuiteRows.forEach { corpus.appendLine(it.title); corpus.appendLine(it.subtitle); corpus.appendLine(it.pill) }
+        securitySuiteRows.forEach { corpus.appendLine(it.title); corpus.appendLine(it.subtitle) }
         ToolDirectory.entries.forEach { corpus.appendLine(it.title); corpus.appendLine(it.subtitle) }
 
         // String literals from main sources, excluding the Android setting key kept in code only.

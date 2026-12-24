@@ -67,8 +67,11 @@ import kotlin.math.min
 private fun oneDecimal(v: Float): String = String.format(Locale.UK, "%.1f", v)
 
 @Composable
-fun RoomSweepToolScreen(onClose: () -> Unit) {
-    var mode by remember { mutableIntStateOf(0) }
+fun RoomSweepToolScreen(
+    initialTab: Int = 0,
+    onClose: () -> Unit,
+) {
+    var mode by remember { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
     Column(modifier = Modifier.fillMaxSize().background(SolWhaleColors.Canvas)) {
         NativeToolTopBar(title = "Room Sweep", onClose = onClose)
         Column(
@@ -79,19 +82,20 @@ fun RoomSweepToolScreen(onClose: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             ToolSegmentRow(
-                labels = listOf("Wi-Fi Camera Sweep", "Magnetic Sweep"),
+                labels = listOf("Magnetic Sweep", "Wi-Fi & Router"),
                 selectedIndex = mode,
                 onSelect = { mode = it },
             )
-            if (mode == 0) CameraSweepPanel() else MagneticSweepPanel()
+            if (mode == 0) MagneticSweepPanel() else CameraAndRouterPanel()
             Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }
 
 @Composable
-private fun CameraSweepPanel() {
+private fun CameraAndRouterPanel() {
     val context = LocalContext.current
+    val initialSnapshot = remember { RoomSweepEngine.inspectNetwork(context) }
     val scope = rememberCoroutineScope()
     var scanning by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0f) }
@@ -179,14 +183,7 @@ private fun CameraSweepPanel() {
             }
         }
     }
-    SectionLabel("Sweep tips")
-    GroupedContainer {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("• Check smoke detectors, clocks, chargers and air vents for small lenses.", color = SolWhaleColors.TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
-            Text("• Look for tiny pinholes or blinking lights, especially facing the bed or shower.", color = SolWhaleColors.TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
-            Text("• Use the Magnetic Sweep to check mirrors, clocks, outlets and detectors.", color = SolWhaleColors.TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
-        }
-    }
+    RouterHardeningChecklistCard(gatewayIp = initialSnapshot.gatewayIp)
 }
 
 @Composable

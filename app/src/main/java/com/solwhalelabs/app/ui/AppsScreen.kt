@@ -18,30 +18,66 @@ import com.solwhalelabs.app.data.ToolEntry
 data class SuiteRow(
     val toolId: String,
     val title: String,
-    val pill: String,
-    val tone: StatusTone,
     val subtitle: String,
     val icon: SuiteIcon,
     val accent: Color,
+    val showsLiveStatus: Boolean = false,
 )
 
-val securitySuiteRows = listOf(
-    SuiteRow("room-sweep", "Room Sweep", "On-device", StatusTone.GREEN, "Spot hidden Wi-Fi cameras & sensors", SuiteIcon.ROOM, SolWhaleColors.AccentSky),
-    SuiteRow("wiretap-check", "Phone Wiretap Check", "On-device", StatusTone.GREEN, "Scan for traffic taps & spyware hooks", SuiteIcon.TAP, SolWhaleColors.AccentCoral),
-    SuiteRow("scam-scanner", "Scam Scanner", "Offline", StatusTone.SLATE, "Analyse texts, links, and WhatsApps", SuiteIcon.SCAM, SolWhaleColors.AccentCoral),
-    SuiteRow("wifi-radar", "Wi-Fi Radar", "On-device", StatusTone.GREEN, "Scan devices on your Wi-Fi", SuiteIcon.WIFI, SolWhaleColors.AccentTeal),
-    SuiteRow("passgen", "PassGen", "Offline", StatusTone.SLATE, "Generate strong offline passwords", SuiteIcon.KEY, SolWhaleColors.AccentAmber),
-    SuiteRow("qr-detonator", "QR & Link Check", "Offline", StatusTone.SLATE, "Inspect links before you open", SuiteIcon.QR, SolWhaleColors.AccentViolet),
-    SuiteRow("exif-stripper", "Photo Cleaner", "Offline", StatusTone.SLATE, "Strip hidden GPS & camera data", SuiteIcon.PHOTO, SolWhaleColors.AccentBlue),
-    SuiteRow("shadow-map", "Shadow Map", "Ready", StatusTone.GREEN, "Map exposed domains & mail", SuiteIcon.MAP, SolWhaleColors.AccentEmerald),
-    SuiteRow("password-leak-check", "Password Leak Check", "On-device", StatusTone.GREEN, "Check if a password was leaked", SuiteIcon.LEAK, SolWhaleColors.AccentRose),
-    SuiteRow("fake-email-check", "Fake Email Check", "Ready", StatusTone.GREEN, "Spot spoofed senders & fake invoices", SuiteIcon.MAIL, SolWhaleColors.AccentSky),
-    SuiteRow("device-health-check", "Device Health Check", "On-device", StatusTone.GREEN, "Flag risky phone security settings", SuiteIcon.PHONE, SolWhaleColors.AccentLime),
+val protectionRows = listOf(
+    SuiteRow(
+        toolId = "room-sweep",
+        title = "Room Sweep",
+        subtitle = "Spot hidden cameras & Wi-Fi devices",
+        icon = SuiteIcon.ROOM,
+        accent = SolWhaleColors.AccentSky,
+    ),
+    SuiteRow(
+        toolId = "wiretap-check",
+        title = "Phone Wiretap Check",
+        subtitle = "Scan for taps, spyware & risky settings",
+        icon = SuiteIcon.TAP,
+        accent = SolWhaleColors.AccentCoral,
+    ),
+    SuiteRow(
+        toolId = "scam-scanner",
+        title = "Scam Shield",
+        subtitle = "Check messages, QR codes & emails",
+        icon = SuiteIcon.SCAM,
+        accent = SolWhaleColors.AccentCoral,
+        showsLiveStatus = true,
+    ),
+    SuiteRow(
+        toolId = "shadow-map",
+        title = "Shadow Map",
+        subtitle = "Map exposed domains & mail",
+        icon = SuiteIcon.MAP,
+        accent = SolWhaleColors.AccentEmerald,
+    ),
 )
+
+val utilityRows = listOf(
+    SuiteRow(
+        toolId = "passgen",
+        title = "PassGen",
+        subtitle = "Passwords, passphrases & leak check",
+        icon = SuiteIcon.KEY,
+        accent = SolWhaleColors.AccentAmber,
+    ),
+    SuiteRow(
+        toolId = "exif-stripper",
+        title = "Photo Cleaner",
+        subtitle = "Strip hidden GPS & camera data",
+        icon = SuiteIcon.PHOTO,
+        accent = SolWhaleColors.AccentBlue,
+    ),
+)
+
+val securitySuiteRows = protectionRows + utilityRows
 
 @Composable
 fun AppsScreen(
-    isInstalled: (String) -> Boolean,
+    scamShieldActive: Boolean,
     onOpenApp: (ToolEntry) -> Unit,
     onOpenShadowMap: () -> Unit,
     onOpenX: () -> Unit,
@@ -59,17 +95,21 @@ fun AppsScreen(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(modifier = Modifier.height(8.dp))
-            SectionLabel("Your security suite")
+            SectionLabel("Protection")
             GroupedContainer {
-                securitySuiteRows.forEachIndexed { index, row ->
+                protectionRows.forEachIndexed { index, row ->
                     if (index > 0) GroupDivider()
+                    val pill = if (row.showsLiveStatus) {
+                        if (scamShieldActive) "On" else "Off"
+                    } else null
+                    val tone = if (scamShieldActive) StatusTone.GREEN else StatusTone.SLATE
                     GroupedRow(
                         icon = row.icon,
                         accent = row.accent,
                         title = row.title,
                         subtitle = row.subtitle,
-                        pill = row.pill,
-                        pillTone = row.tone,
+                        pill = pill,
+                        pillTone = tone,
                         onClick = {
                             if (row.toolId == "shadow-map") {
                                 onOpenShadowMap()
@@ -80,18 +120,31 @@ fun AppsScreen(
                     )
                 }
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
-            SectionLabel("Companion & Community")
+            Spacer(modifier = Modifier.height(20.dp))
+            SectionLabel("Utilities")
+            GroupedContainer {
+                utilityRows.forEachIndexed { index, row ->
+                    if (index > 0) GroupDivider()
+                    GroupedRow(
+                        icon = row.icon,
+                        accent = row.accent,
+                        title = row.title,
+                        subtitle = row.subtitle,
+                        onClick = { ToolDirectory.byId(row.toolId)?.let(onOpenApp) },
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            SectionLabel("More from SolWhale")
             GroupedContainer {
                 GroupedRow(
                     icon = SuiteIcon.SHIELD_EYE,
-                    accent = Color(0xFF0B0C0F),
-                    glyphColor = Color(0xFF062E2A),
-                    tileColor = Color(0xFF2DD4BF),
-                    tileBorder = Color(0xFF14B8A6),
+                    accent = Color(0xFF14B8A6),
+                    tileColor = Color(0xFF0A4D56),
+                    tileBorder = Color(0xFF14B8A6).copy(alpha = 0.35f),
+                    glyphColor = Color(0xFFE6FFFA),
                     title = "NullSpy",
-                    subtitle = if (isInstalled("com.solwhalelabs.phonescanner")) "Zero-internet spyware scanner" else "Zero-internet spyware scanner",
+                    subtitle = "Zero-internet spyware scanner",
                     onClick = { ToolDirectory.byId("nullspy")?.let(onOpenApp) },
                 )
                 GroupDivider()
@@ -104,7 +157,7 @@ fun AppsScreen(
                     onClick = onOpenX,
                 )
             }
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(28.dp))
         }
     }
 }

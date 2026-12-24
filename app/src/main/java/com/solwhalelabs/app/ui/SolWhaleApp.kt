@@ -33,7 +33,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import com.solwhalelabs.app.tools.scam.ScamShieldPrefs
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,7 +68,7 @@ import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 import com.solwhalelabs.app.ui.tools.RoomSweepToolScreen
 import com.solwhalelabs.app.ui.tools.WiretapCheckToolScreen
 
-const val APP_VERSION_LABEL = "SolWhale v1.4.0"
+const val APP_VERSION_LABEL = "SolWhale v1.4.1"
 
 enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
@@ -96,9 +99,16 @@ class AppActions(
 
 @Composable
 fun SolWhaleApp(actions: AppActions) {
+    val context = LocalContext.current
     var activeTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
     var webTarget by remember { mutableStateOf<WebTarget?>(null) }
     var activeNativeTool by remember { mutableStateOf<NativeToolKind?>(null) }
+    var showPlans by remember { mutableStateOf(false) }
+    var scamShieldActive by remember { mutableStateOf(ScamShieldPrefs(context).isActive()) }
+
+    LaunchedEffect(activeTab, activeNativeTool) {
+        scamShieldActive = ScamShieldPrefs(context).isActive()
+    }
     var scanLaunch by remember { mutableStateOf<ScanLaunch?>(null) }
     var launchNonce by remember { mutableIntStateOf(0) }
     var recent by remember { mutableStateOf(actions.loadRecent()) }
@@ -152,6 +162,23 @@ fun SolWhaleApp(actions: AppActions) {
         }
     }
 
+    if (showPlans) {
+        BackHandler { showPlans = false }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(SolWhaleColors.Canvas)
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+        ) {
+            PlansScreen(
+                onOpenCheckout = { actions.onOpenCustomTab(it) },
+                onClose = { showPlans = false },
+            )
+        }
+        return
+    }
+
     val nativeTool = activeNativeTool
     if (nativeTool != null) {
         BackHandler { activeNativeTool = null }
@@ -169,39 +196,58 @@ fun SolWhaleApp(actions: AppActions) {
                     onWipeClipboard = actions.onWipeClipboard,
                     onSetScreenshotBlock = actions.onSetScreenshotBlock,
                     onClose = { activeNativeTool = null },
-                )
-                NativeToolKind.WIFI_RADAR -> WifiRadarToolScreen(
+                    initialTab = 0,
                     onShare = actions.onShare,
+                )
+                NativeToolKind.PASSWORD_LEAK -> PassGenToolScreen(
+                    words = actions.passgenWords,
+                    onCopySensitive = actions.onCopySensitive,
+                    onWipeClipboard = actions.onWipeClipboard,
+                    onSetScreenshotBlock = actions.onSetScreenshotBlock,
+                    onClose = { activeNativeTool = null },
+                    initialTab = 1,
+                    onShare = actions.onShare,
+                )
+                NativeToolKind.ROOM_SWEEP -> RoomSweepToolScreen(
+                    initialTab = 0,
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.WIFI_RADAR -> RoomSweepToolScreen(
+                    initialTab = 1,
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.SCAM_SCANNER -> ScamScannerToolScreen(
-                    onShare = actions.onShare,
-                    onClose = { activeNativeTool = null },
-                )
-                NativeToolKind.QR_DETONATOR -> QrDetonatorToolScreen(
                     onOpenExternal = actions.onOpenExternal,
                     onShare = actions.onShare,
-                    onClose = { activeNativeTool = null },
+                    onClose = {
+                        scamShieldActive = ScamShieldPrefs(context).isActive()
+                        activeNativeTool = null
+                    },
+                    initialTab = 0,
+                )
+                NativeToolKind.QR_DETONATOR -> ScamScannerToolScreen(
+                    onOpenExternal = actions.onOpenExternal,
+                    onShare = actions.onShare,
+                    onClose = {
+                        scamShieldActive = ScamShieldPrefs(context).isActive()
+                        activeNativeTool = null
+                    },
+                    initialTab = 1,
+                )
+                NativeToolKind.FAKE_EMAIL -> ScamScannerToolScreen(
+                    onOpenExternal = actions.onOpenExternal,
+                    onShare = actions.onShare,
+                    onClose = {
+                        scamShieldActive = ScamShieldPrefs(context).isActive()
+                        activeNativeTool = null
+                    },
+                    initialTab = 2,
                 )
                 NativeToolKind.EXIF_STRIPPER -> ExifStripperToolScreen(
                     onShareImage = actions.onShareImage,
                     onClose = { activeNativeTool = null },
                 )
-                NativeToolKind.PASSWORD_LEAK -> PasswordLeakToolScreen(
-                    onSetScreenshotBlock = actions.onSetScreenshotBlock,
-                    onShare = actions.onShare,
-                    onClose = { activeNativeTool = null },
-                )
-                NativeToolKind.FAKE_EMAIL -> FakeEmailToolScreen(
-                    onShare = actions.onShare,
-                    onClose = { activeNativeTool = null },
-                )
-                NativeToolKind.DEVICE_HEALTH -> DeviceHealthToolScreen(
-                    onClose = { activeNativeTool = null },
-                )
-                NativeToolKind.ROOM_SWEEP -> RoomSweepToolScreen(
-                    onClose = { activeNativeTool = null },
-                )
+                NativeToolKind.DEVICE_HEALTH,
                 NativeToolKind.WIRETAP_CHECK -> WiretapCheckToolScreen(
                     onClose = { activeNativeTool = null },
                 )
@@ -271,7 +317,7 @@ fun SolWhaleApp(actions: AppActions) {
                         onOpenUrl = { url ->
                             if (staysInApp(url)) openWeb("SolWhale", url) else actions.onOpenExternal(url)
                         },
-                        onNavigatePlans = { openWeb("Plans & Lockdowns", Catalog.SERVICES_URL) },
+                        onNavigatePlans = { showPlans = true },
                         launch = scanLaunch,
                         onLaunchHandled = { scanLaunch = null },
                         onCheckCompleted = { check, target ->
@@ -295,12 +341,13 @@ fun SolWhaleApp(actions: AppActions) {
                         onOpenWifiRadar = { activeNativeTool = NativeToolKind.WIFI_RADAR },
                     )
                     AppTab.APPS -> AppsScreen(
-                        isInstalled = actions.isAppInstalled,
+                        scamShieldActive = scamShieldActive,
                         onOpenApp = ::openTool,
                         onOpenShadowMap = { actions.onOpenCustomTab(ToolDirectory.SITE + "/shadow-map/") },
                         onOpenX = { actions.onOpenExternal(ShareText.X_URL) },
                     )
                     AppTab.ACCOUNT -> AccountScreen(
+                        onOpenPlans = { showPlans = true },
                         onOpenWeb = ::openWeb,
                         onOpenExternal = actions.onOpenExternal,
                         onOpenEmail = actions.onOpenEmail,
@@ -367,6 +414,7 @@ private fun BottomNavBar(
 
 @Composable
 private fun AccountScreen(
+    onOpenPlans: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
     onOpenExternal: (String) -> Unit,
     onOpenEmail: (String) -> Unit,
@@ -384,6 +432,18 @@ private fun AccountScreen(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(modifier = Modifier.height(8.dp))
+            SectionLabel("Plan & Upgrade")
+            GroupedContainer {
+                GroupedRow(
+                    icon = SuiteIcon.SHIELD_EYE,
+                    accent = SolWhaleColors.AccentAmber,
+                    title = "Current plan: Core",
+                    subtitle = "Shield, Command, Apex & one-time lockdowns",
+                    trailing = "View plans",
+                    onClick = onOpenPlans,
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
             SectionLabel("Your account")
             GroupedContainer {
                 GroupedRow(
@@ -410,7 +470,7 @@ private fun AccountScreen(
                     accent = SolWhaleColors.AccentAmber,
                     title = "Plans & Lockdowns",
                     subtitle = "Monitoring plans and lockdowns",
-                    onClick = { onOpenWeb("Plans & Lockdowns", Catalog.SERVICES_URL) },
+                    onClick = onOpenPlans,
                 )
                 GroupDivider()
                 GroupedRow(

@@ -1,6 +1,25 @@
 package com.solwhalelabs.app.ui.tools
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.solwhalelabs.app.tools.wifiradar.WifiChecklistLogic
+import com.solwhalelabs.app.tools.wifiradar.WifiChecklistPrefs
+import com.solwhalelabs.app.ui.Glyph
+import com.solwhalelabs.app.ui.GroupDivider
+import com.solwhalelabs.app.ui.GroupedContainer
+import com.solwhalelabs.app.ui.LineIcon
+import com.solwhalelabs.app.ui.SectionLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -259,6 +278,24 @@ fun WifiRadarToolScreen(
                                 onValueChange = { portTargetIp = it; portError = null },
                                 singleLine = true,
                                 placeholder = { Text("192.168.1.1", color = SolWhaleColors.Placeholder) },
+                                trailingIcon = if (portTargetIp.isNotEmpty()) {
+                                    {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .clip(CircleShape)
+                                                .clickable {
+                                                    portTargetIp = ""
+                                                    portError = null
+                                                    portResult = null
+                                                }
+                                                .semantics { contentDescription = "Clear target IP" },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            LineIcon(Glyph.CLOSE, SolWhaleColors.TextMuted, size = 14.dp)
+                                        }
+                                    }
+                                } else null,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedTextColor = SolWhaleColors.TextPrimary,
@@ -363,26 +400,7 @@ fun WifiRadarToolScreen(
                         headline = dnsEval.headline,
                         detail = dnsEval.detail,
                     )
-                    Text(
-                        text = "ROUTER HARDENING CHECKLIST",
-                        color = SolWhaleColors.Placeholder,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.8.sp,
-                    )
-                    WifiDefenceEvaluator.HARDENING_CHECKLIST.forEach { item ->
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            color = SolWhaleColors.SurfaceLow,
-                            border = BorderStroke(1.dp, SolWhaleColors.Hairline),
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(item.title, color = SolWhaleColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text(item.detail, color = SolWhaleColors.TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
-                            }
-                        }
-                    }
+                    RouterHardeningChecklistCard(gatewayIp = snap?.gatewayIp)
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -472,6 +490,139 @@ private fun AssessmentCard(
             }
             Text(headline, color = SolWhaleColors.TextSecondary, fontSize = 13.sp)
             Text(detail, color = SolWhaleColors.TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+        }
+    }
+}
+
+
+@Composable
+internal fun RouterHardeningChecklistCard(gatewayIp: String?) {
+    val context = LocalContext.current
+    val prefs = remember { WifiChecklistPrefs(context) }
+    var doneIds by remember { mutableStateOf(prefs.completedIds()) }
+    var dnsCopiedNotice by remember { mutableStateOf(false) }
+
+    val items = WifiDefenceEvaluator.HARDENING_CHECKLIST
+    val gatewayUrl = WifiChecklistLogic.gatewayUrl(gatewayIp)
+
+    fun openRouterGateway() {
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(gatewayUrl))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+
+    fun copyAndOpenDns() {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText("Encrypted DNS", WifiChecklistLogic.DOT_HOSTNAME))
+        dnsCopiedNotice = true
+        val ok = runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.isSuccess
+        if (!ok) {
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.weight(1f)) {
+            SectionLabel("Router hardening · " + WifiChecklistLogic.progressLabel(doneIds.size, items.size))
+        }
+        if (doneIds.isNotEmpty()) {
+            Text(
+                text = "Clear",
+                color = SolWhaleColors.TextSecondary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable { doneIds = prefs.clear() }
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+    }
+
+    if (dnsCopiedNotice) {
+        Text(
+            text = "Copied " + WifiChecklistLogic.DOT_HOSTNAME + " — paste into your DNS hostname setting.",
+            color = SolWhaleColors.PillGreenFg,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
+
+    GroupedContainer {
+        items.forEachIndexed { idx, item ->
+            if (idx > 0) GroupDivider(inset = 18.dp)
+            val checked = item.id in doneIds
+            val isDns = WifiChecklistLogic.isDnsItem(item.id)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { doneIds = prefs.toggle(item.id) }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = checked,
+                        onCheckedChange = { doneIds = prefs.toggle(item.id) },
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = SolWhaleColors.SoftLight,
+                            checkmarkColor = SolWhaleColors.Canvas,
+                            uncheckedColor = SolWhaleColors.TextMuted,
+                        ),
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = item.title,
+                            color = if (checked) SolWhaleColors.TextMuted else SolWhaleColors.TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = item.detail,
+                            color = SolWhaleColors.TextMuted,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(SolWhaleColors.IconTile)
+                            .border(1.dp, SolWhaleColors.HairlineStrong, RoundedCornerShape(50))
+                            .clickable { if (isDns) copyAndOpenDns() else openRouterGateway() }
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (isDns) "Copy & open DNS" else "Open router",
+                            color = SolWhaleColors.TextPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+            }
         }
     }
 }

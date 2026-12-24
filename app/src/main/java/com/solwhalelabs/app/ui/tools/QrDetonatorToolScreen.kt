@@ -3,7 +3,9 @@ package com.solwhalelabs.app.ui.tools
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,11 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,15 +31,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.solwhalelabs.app.tools.qr.PayloadType
 import com.solwhalelabs.app.tools.qr.QrInspectionResult
 import com.solwhalelabs.app.tools.qr.QrLinkDetonatorEngine
 import com.solwhalelabs.app.tools.qr.RedirectTraceResult
+import com.solwhalelabs.app.ui.Glyph
+import com.solwhalelabs.app.ui.GroupedContainer
+import com.solwhalelabs.app.ui.LineIcon
 import com.solwhalelabs.app.ui.SolWhaleColors
+import com.solwhalelabs.app.ui.StatusPill
+import com.solwhalelabs.app.ui.StatusTone
 import kotlinx.coroutines.launch
 
 @Composable
@@ -45,42 +59,12 @@ fun QrDetonatorToolScreen(
     onShare: (String, String) -> Unit,
     onClose: () -> Unit,
 ) {
-    val clipboard = LocalClipboardManager.current
-    val scope = rememberCoroutineScope()
-
-    var input by remember { mutableStateOf("") }
-    var inspection by remember { mutableStateOf<QrInspectionResult?>(null) }
-    var tracing by remember { mutableStateOf(false) }
-    var traceResult by remember { mutableStateOf<RedirectTraceResult?>(null) }
-
-    fun runInspect(text: String) {
-        inspection = QrLinkDetonatorEngine.inspect(text)
-        traceResult = null
-    }
-
-    fun buildShareText(res: QrInspectionResult): String = buildString {
-        appendLine("SolWhale QR & Link Detonator")
-        appendLine("Type: ${res.payloadType.label}")
-        res.host?.let { appendLine("Host: $it") }
-        traceResult?.finalHost?.let { appendLine("Final redirect host: $it") }
-        res.warnings.take(4).forEach { appendLine("- $it") }
-        appendLine("https://solwhalelabs.com/")
-        append("@solwhalelabs")
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(SolWhaleColors.Canvas),
     ) {
-        NativeToolTopBar(
-            title = "QR & Link Detonator",
-            onClose = onClose,
-            onShare = inspection?.let { res ->
-                { onShare("QR & Link Detonator", buildShareText(res)) }
-            },
-        )
-
+        NativeToolTopBar(title = "QR & Link Check", onClose = onClose)
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -88,249 +72,310 @@ fun QrDetonatorToolScreen(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(
-                text = "Paste any QR payload or link to inspect its scheme, host, punycode, redirect parameters and destination before opening.",
-                color = SolWhaleColors.TextMuted,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-            )
-
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                minLines = 3,
-                maxLines = 6,
-                placeholder = {
-                    Text(
-                        "Paste QR text, shortened link, or URL...",
-                        color = SolWhaleColors.Placeholder,
-                        fontSize = 13.sp,
-                    )
-                },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = SolWhaleColors.TextPrimary,
-                    unfocusedTextColor = SolWhaleColors.TextPrimary,
-                    focusedBorderColor = SolWhaleColors.FocusBorder,
-                    unfocusedBorderColor = SolWhaleColors.HairlineStrong,
-                    focusedContainerColor = SolWhaleColors.SurfaceLow,
-                    unfocusedContainerColor = SolWhaleColors.SurfaceLow,
-                ),
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                ToolPillButton(
-                    label = "Inspect",
-                    primary = true,
-                    enabled = input.isNotBlank(),
-                    modifier = Modifier.weight(1f),
-                    onClick = { runInspect(input) },
-                )
-                ToolPillButton(
-                    label = "Paste",
-                    primary = false,
-                    onClick = {
-                        val pasted = clipboard.getText()?.text.orEmpty()
-                        if (pasted.isNotBlank()) {
-                            input = pasted
-                            runInspect(pasted)
-                        }
-                    },
-                )
-                ToolPillButton(
-                    label = "Clear",
-                    primary = false,
-                    onClick = {
-                        input = ""
-                        inspection = null
-                        traceResult = null
-                    },
-                )
-            }
-
-            inspection?.let { res ->
-                val (badgeBg, badgeFg) = when {
-                    res.payloadType == PayloadType.DANGEROUS_SCHEME ->
-                        SolWhaleColors.BadgeCriticalBg to SolWhaleColors.BadgeCriticalFg
-                    res.warnings.isNotEmpty() ->
-                        SolWhaleColors.BadgeHighBg to SolWhaleColors.BadgeHighFg
-                    else ->
-                        SolWhaleColors.BadgeClearBg to SolWhaleColors.BadgeClearFg
-                }
-
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = SolWhaleColors.SurfaceLow,
-                    border = BorderStroke(1.dp, SolWhaleColors.Hairline),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("Payload Type", color = SolWhaleColors.TextMuted, fontSize = 12.sp)
-                            ToolBadge(res.payloadType.label, badgeBg, badgeFg)
-                        }
-
-                        res.scheme?.let { DetailRow("Scheme", it) }
-                        res.host?.let { DetailRow("Host", it, mono = true) }
-                        res.port?.let { DetailRow("Port", it.toString(), mono = true) }
-                        res.path?.let { DetailRow("Path", it, mono = true) }
-                        res.wifiPayload?.let { wifi ->
-                            DetailRow("SSID", wifi.ssid.ifBlank { "(hidden)" })
-                            DetailRow("Encryption", wifi.security)
-                            DetailRow("Password", if (wifi.hasPassword) "Present (masked)" else "None")
-                        }
-
-                        if (res.warnings.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            res.warnings.forEach { w ->
-                                Text(
-                                    text = "• $w",
-                                    color = SolWhaleColors.BadgeHighFg,
-                                    fontSize = 12.sp,
-                                    lineHeight = 17.sp,
-                                )
-                            }
-                        }
-
-                        if (res.queryParams.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "QUERY PARAMETERS (${res.queryParams.size})",
-                                color = SolWhaleColors.Placeholder,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            res.queryParams.forEach { qp ->
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(SolWhaleColors.Canvas)
-                                        .border(1.dp, SolWhaleColors.Hairline, RoundedCornerShape(10.dp))
-                                        .padding(10.dp),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Text(qp.key, color = SolWhaleColors.TextPrimary, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
-                                        if (qp.isRedirect) {
-                                            ToolBadge("Redirect", SolWhaleColors.BadgeHighBg, SolWhaleColors.BadgeHighFg)
-                                        } else if (qp.isTracking) {
-                                            ToolBadge("Tracking", SolWhaleColors.BadgeMediumBg, SolWhaleColors.BadgeMediumFg)
-                                        }
-                                    }
-                                    if (qp.value.isNotEmpty()) {
-                                        Text(qp.value, color = SolWhaleColors.TextMuted, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
-                                    }
-                                }
-                            }
-                        }
-
-                        if (res.canTraceRedirects) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            ToolPillButton(
-                                label = if (tracing) "Tracing HTTPS redirects..." else "Preview HTTPS redirects (HEAD only)",
-                                primary = false,
-                                enabled = !tracing,
-                                modifier = Modifier.fillMaxWidth(),
-                                onClick = {
-                                    val urlToTrace = if (res.raw.startsWith("https://", true)) res.raw else "https://${res.raw}"
-                                    tracing = true
-                                    scope.launch {
-                                        traceResult = QrLinkDetonatorEngine.traceRedirects(urlToTrace)
-                                        tracing = false
-                                    }
-                                },
-                            )
-                        }
-
-                        traceResult?.let { tr ->
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(SolWhaleColors.Canvas)
-                                    .border(1.dp, SolWhaleColors.Hairline, RoundedCornerShape(12.dp))
-                                    .padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(
-                                    text = "REDIRECT TRACE (${tr.hops.size} hop${if (tr.hops.size == 1) "" else "s"})",
-                                    color = SolWhaleColors.Placeholder,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                tr.hops.forEachIndexed { idx, hop ->
-                                    Text(
-                                        text = "${idx + 1}. [${hop.statusCode}] ${hop.host}",
-                                        color = SolWhaleColors.TextSecondary,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 12.sp,
-                                    )
-                                }
-                                tr.finalHost?.let { fh ->
-                                    Text(
-                                        text = "Final destination host: $fh",
-                                        color = SolWhaleColors.TextPrimary,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                                tr.error?.let { err ->
-                                    Text(err, color = SolWhaleColors.BadgeHighFg, fontSize = 12.sp)
-                                }
-                            }
-                        }
-
-                        if (res.canOpenInBrowser) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            ToolPillButton(
-                                label = "Open in browser",
-                                primary = false,
-                                modifier = Modifier.fillMaxWidth(),
-                                onClick = {
-                                    val target = if (res.raw.startsWith("http://", true) || res.raw.startsWith("https://", true)) {
-                                        res.raw
-                                    } else {
-                                        "https://${res.raw}"
-                                    }
-                                    onOpenExternal(target)
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(12.dp))
+            QrDetonatorContent(onOpenExternal = onOpenExternal, onShare = onShare)
         }
     }
 }
 
 @Composable
-private fun DetailRow(label: String, value: String, mono: Boolean = false) {
+fun QrDetonatorContent(
+    onOpenExternal: (String) -> Unit,
+    onShare: (String, String) -> Unit,
+) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+
+    var input by remember { mutableStateOf("") }
+    var scanNotice by remember { mutableStateOf<String?>(null) }
+    var inspection by remember { mutableStateOf<QrInspectionResult?>(null) }
+    var tracing by remember { mutableStateOf(false) }
+    var traceResult by remember { mutableStateOf<RedirectTraceResult?>(null) }
+
+    fun runInspect(text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        scanNotice = null
+        inspection = QrLinkDetonatorEngine.inspect(trimmed)
+        traceResult = null
+    }
+
+    fun startCameraScan() {
+        scanNotice = null
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom()
+            .build()
+        val scanner = GmsBarcodeScanning.getClient(context, options)
+        scanner.startScan()
+            .addOnSuccessListener { barcode ->
+                val raw = barcode.rawValue?.trim().orEmpty()
+                if (raw.isNotEmpty()) {
+                    input = raw
+                    runInspect(raw)
+                } else {
+                    scanNotice = "No readable payload was inside that QR code."
+                }
+            }
+            .addOnCanceledListener {
+                scanNotice = null
+            }
+            .addOnFailureListener {
+                scanNotice = "Camera QR scanner is unavailable on this device. Paste the link below instead."
+            }
+    }
+
+    // Prominent primary camera QR scan card (zero CAMERA permission via Play Services Code Scanner)
+    GroupedContainer {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = "Camera QR Scanner",
+                        color = SolWhaleColors.TextPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Inspect QR codes before opening — no copy-paste needed.",
+                        color = SolWhaleColors.TextMuted,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                CompactAction(label = "Scan QR Code", onClick = { startCameraScan() })
+            }
+            scanNotice?.let { msg ->
+                Text(
+                    text = msg,
+                    color = SolWhaleColors.BadgeHighFg,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                )
+            }
+        }
+    }
+
+    // Compact secondary fallback for links from texts/emails
+    Text(
+        text = "Or paste a link",
+        color = SolWhaleColors.TextMuted,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(start = 4.dp),
+    )
+
+    OutlinedTextField(
+        value = input,
+        onValueChange = { input = it },
+        singleLine = true,
+        placeholder = {
+            Text(
+                "https://... or QR payload",
+                color = SolWhaleColors.Placeholder,
+                fontSize = 13.sp,
+            )
+        },
+        trailingIcon = if (input.isNotEmpty()) {
+            {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            input = ""
+                            inspection = null
+                            traceResult = null
+                        }
+                        .semantics { contentDescription = "Clear link input" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LineIcon(Glyph.CLOSE, SolWhaleColors.TextMuted, size = 14.dp)
+                }
+            }
+        } else null,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = DarkFieldColors(),
+    )
+
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = SolWhaleColors.TextMuted, fontSize = 12.sp)
-        Text(
-            text = value,
-            color = SolWhaleColors.TextPrimary,
-            fontSize = 12.sp,
-            fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default,
-            fontWeight = FontWeight.Medium,
+        ToolPillButton(
+            label = "Paste",
+            onClick = {
+                val clip = clipboard.getText()?.text.orEmpty()
+                if (clip.isNotBlank()) {
+                    input = clip
+                    runInspect(clip)
+                }
+            },
         )
+        CompactAction(
+            label = "Inspect",
+            enabled = input.isNotBlank(),
+            onClick = { runInspect(input) },
+        )
+    }
+
+    inspection?.let { res ->
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = SolWhaleColors.GroupSurface,
+            border = BorderStroke(1.dp, SolWhaleColors.GroupBorder),
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = res.payloadType.label,
+                        color = SolWhaleColors.TextPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatusPill(
+                        label = when {
+                            (res.payloadType == PayloadType.DANGEROUS_SCHEME) -> "Blocked"
+                            res.warnings.isNotEmpty() -> "Caution"
+                            else -> "Inspected"
+                        },
+                        tone = if (!(res.payloadType == PayloadType.DANGEROUS_SCHEME) && res.warnings.isEmpty()) StatusTone.GREEN else StatusTone.SLATE,
+                    )
+                }
+
+                res.scheme?.let {
+                    Text("Scheme: $it", color = SolWhaleColors.TextSecondary, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                }
+                res.host?.let {
+                    Text("Host: $it", color = SolWhaleColors.TextPrimary, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                }
+                res.path?.takeIf { it.isNotBlank() && it != "/" }?.let {
+                    Text("Path: $it", color = SolWhaleColors.TextMuted, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                }
+
+                if (res.warnings.isNotEmpty()) {
+                    res.warnings.forEach { warn ->
+                        Text(
+                            text = "• $warn",
+                            color = SolWhaleColors.BadgeHighFg,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "No obvious link manipulation markers detected. Still confirm the domain before signing in or paying.",
+                        color = SolWhaleColors.TextMuted,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                    )
+                }
+
+                if (res.canTraceRedirects) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ToolPillButton(
+                            label = if (tracing) "Tracing..." else "Preview redirects",
+                            onClick = {
+                                if (!tracing) {
+                                    tracing = true
+                                    scope.launch {
+                                        val urlToTrace = if (res.raw.startsWith("https://", true)) res.raw else "https://${res.raw}"
+                                        traceResult = QrLinkDetonatorEngine.traceRedirects(urlToTrace)
+                                        tracing = false
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        ToolPillButton(
+                            label = "Open link",
+                            onClick = {
+                                val target = if (res.raw.startsWith("http://", true) || res.raw.startsWith("https://", true)) {
+                                    res.raw
+                                } else {
+                                    "https://${res.raw}"
+                                }
+                                onOpenExternal(target)
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                traceResult?.let { tr ->
+                    Text(
+                        text = tr.finalHost?.let { "Final destination host: $it (${tr.hops.size} hop${if (tr.hops.size == 1) "" else "s"})" }
+                            ?: (tr.error ?: "Could not preview redirects."),
+                        color = SolWhaleColors.TextSecondary,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Share result",
+                        color = SolWhaleColors.TextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable {
+                                val summary = buildString {
+                                    appendLine("SolWhale QR & Link Check")
+                                    appendLine("Type: ${res.payloadType.label}")
+                                    res.host?.let { appendLine("Host: $it") }
+                                    res.warnings.take(4).forEach { appendLine("- $it") }
+                                    appendLine("https://solwhalelabs.com/")
+                                    append("@solwhalelabs")
+                                }
+                                onShare("QR & Link Check", summary)
+                            }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                    Text(
+                        text = "Clear",
+                        color = SolWhaleColors.TextMuted,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable {
+                                inspection = null
+                                traceResult = null
+                            }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
+        }
     }
 }

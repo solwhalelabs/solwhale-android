@@ -216,6 +216,22 @@ internal fun ScanScreen(
                     )
                 }
             }
+            if (query.isNotEmpty() && selectedCheck != CheckType.WIFI_ROUTER) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            query = ""
+                            errorMessage = null
+                        }
+                        .semantics { contentDescription = "Clear scan input" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LineIcon(Glyph.CLOSE, SolWhaleColors.TextMuted, size = 14.dp)
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+            }
             Box(
                 modifier = Modifier
                     .size(36.dp)
@@ -322,18 +338,34 @@ internal fun ScanScreen(
             )
             Spacer(modifier = Modifier.height(12.dp))
             Row(
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .border(1.dp, SolWhaleColors.HairlineStrong, RoundedCornerShape(999.dp))
-                    .clickable { onShareResult(res) }
-                    .padding(horizontal = 18.dp)
-                    .align(Alignment.CenterHorizontally),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                LineIcon(Glyph.SHARE, SolWhaleColors.TextPrimary, size = 18.dp)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Share result", color = SolWhaleColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .border(1.dp, SolWhaleColors.HairlineStrong, RoundedCornerShape(999.dp))
+                        .clickable { onShareResult(res) }
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LineIcon(Glyph.SHARE, SolWhaleColors.TextPrimary, size = 16.dp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Share result", color = SolWhaleColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .border(1.dp, SolWhaleColors.Hairline, RoundedCornerShape(999.dp))
+                        .clickable { scanResult = null }
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("Clear", color = SolWhaleColors.TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
             }
         }
 

@@ -377,6 +377,19 @@ private fun SearchPill(
                     .semantics { contentDescription = "Search a tool or website" },
             )
         }
+        if (active) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .clickable { onQueryChange("") }
+                    .semantics { contentDescription = "Clear search" },
+                contentAlignment = Alignment.Center,
+            ) {
+                LineIcon(Glyph.CLOSE, SolWhaleColors.TextMuted, size = 14.dp)
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+        }
         Box(
             modifier = Modifier
                 .size(36.dp)

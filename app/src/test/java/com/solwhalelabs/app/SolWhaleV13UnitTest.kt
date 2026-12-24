@@ -132,11 +132,7 @@ class SolWhaleV13UnitTest {
     @Test
     fun toolsTab_suiteRowsMatchSpecAndDirectory() {
         assertEquals(
-            listOf(
-                "Room Sweep", "Phone Wiretap Check",
-                "Scam Scanner", "Wi-Fi Radar", "PassGen", "QR & Link Check", "Photo Cleaner", "Shadow Map",
-                "Password Leak Check", "Fake Email Check", "Device Health Check",
-            ),
+            listOf("Room Sweep", "Phone Wiretap Check", "Scam Shield", "Shadow Map", "PassGen", "Photo Cleaner"),
             securitySuiteRows.map { it.title },
         )
         securitySuiteRows.forEach { row ->
@@ -145,8 +141,8 @@ class SolWhaleV13UnitTest {
             assertTrue("subtitle word count for ${row.title}: $words", words in 3..maxWords)
             assertTrue(ToolDirectory.byId(row.toolId) != null)
         }
-        assertEquals("On-device", securitySuiteRows.first { it.toolId == "password-leak-check" }.pill)
-        assertEquals(StatusTone.GREEN, securitySuiteRows.first { it.toolId == "shadow-map" }.tone)
+        assertTrue(securitySuiteRows.first { it.toolId == "scam-scanner" }.showsLiveStatus)
+        assertEquals(1, securitySuiteRows.count { it.showsLiveStatus })
         assertEquals(ToolTarget.NativeTool(NativeToolKind.PASSWORD_LEAK), ToolDirectory.byId("password-leak-check")?.target)
         assertEquals(ToolTarget.NativeTool(NativeToolKind.FAKE_EMAIL), ToolDirectory.byId("fake-email-check")?.target)
         assertEquals(ToolTarget.NativeTool(NativeToolKind.DEVICE_HEALTH), ToolDirectory.byId("device-health-check")?.target)
@@ -159,7 +155,7 @@ class SolWhaleV13UnitTest {
     fun v13CopyContainsZeroBannedWords() {
         val today = LocalDate.of(2026, 12, 24)
         val corpus = buildString {
-            securitySuiteRows.forEach { appendLine(it.title); appendLine(it.subtitle); appendLine(it.pill) }
+            securitySuiteRows.forEach { appendLine(it.title); appendLine(it.subtitle) }
             ToolDirectory.entries.forEach { appendLine(it.title); appendLine(it.subtitle) }
             listOf(0L, 1L, 42L).forEach { c ->
                 val r = PasswordLeakEngine.buildResult(c)

@@ -150,8 +150,8 @@ fun GroupedRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .heightIn(min = 68.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .heightIn(min = 70.dp)
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconTile(icon, accent, tileColor, tileBorder, glyphColor)
