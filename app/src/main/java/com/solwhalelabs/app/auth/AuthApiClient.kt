@@ -58,17 +58,17 @@ object AuthCallbackParser {
         if (error.isNotEmpty()) {
             val friendly = when (error.lowercase()) {
                 "access_denied", "cancelled", "canceled", "user_cancelled" ->
-                    "X sign-in was cancelled. Try again or continue with email."
+                    "Sign-in was cancelled. Try again or continue with email."
                 "not_configured", "unavailable" ->
-                    "X sign-in is temporarily unavailable. Continue with email instead."
+                    "This sign-in option is temporarily unavailable. Continue with email instead."
                 else ->
-                    "Could not complete X sign-in. Try again or continue with email."
+                    "Could not complete sign-in. Try again or continue with email."
             }
             return AuthCallbackResult.Error(friendly)
         }
         val token = params["token"]?.trim().orEmpty()
         if (token.isEmpty()) {
-            return AuthCallbackResult.Error("Could not complete X sign-in. Try again or continue with email.")
+            return AuthCallbackResult.Error("Could not complete sign-in. Try again or continue with email.")
         }
         val needsEmail = params["needs_email"]?.trim()?.equals("true", ignoreCase = true) == true
         val xUsername = params["x_username"]?.trim()?.removePrefix("@")?.ifBlank { null }
@@ -371,5 +371,7 @@ class AuthApiClient(
     companion object {
         const val AUTH_BASE_URL = "https://auth.solwhalelabs.com"
         const val X_AUTH_START_URL = "$AUTH_BASE_URL/auth/x/start"
+        const val GOOGLE_AUTH_START_URL = "$AUTH_BASE_URL/auth/google/start"
+        const val GITHUB_AUTH_START_URL = "$AUTH_BASE_URL/auth/github/start"
     }
 }

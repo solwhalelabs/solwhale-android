@@ -1,5 +1,6 @@
 package com.solwhalelabs.app.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -40,8 +42,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -49,8 +56,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solwhalelabs.app.R
@@ -65,11 +70,17 @@ private enum class SignInStep { EMAIL, CODE }
 
 const val SIGN_IN_MARKETING_LABEL = "Send me security alerts and updates"
 
+private val AuthFieldFill = Color(0xFF141519)
+private val AuthFieldBorder = Color(0xFF262832)
+private val AuthHairline = Color(0xFF22242E)
+
 @Composable
 fun SignInScreen(
     authClient: AuthApiClient,
     externalError: String? = null,
     onClearExternalError: () -> Unit = {},
+    onContinueWithGoogle: () -> Unit,
+    onContinueWithGitHub: () -> Unit,
     onContinueWithX: () -> Unit,
     onSignedIn: (AuthSession) -> Unit,
     onOpenExternal: (String) -> Unit,
@@ -144,73 +155,72 @@ fun SignInScreen(
         }
     }
 
-    AuthScreenShell(onOpenExternal = onOpenExternal, showWordmark = step == SignInStep.EMAIL) {
+    AuthScreenShell(onOpenExternal = onOpenExternal) {
         if (step == SignInStep.EMAIL) {
-            Text(
-                text = "Sign in",
-                color = SolWhaleColors.TextPrimary,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.4).sp,
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Continue with X or enter your email for a 6-digit code.",
-                color = SolWhaleColors.TextMuted,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-            )
-            Spacer(modifier = Modifier.height(20.dp))
+            AuthHeading(title = "Welcome", subtitle = "Continue with an account or your email")
 
-            val xPill = RoundedCornerShape(999.dp)
+            Spacer(modifier = Modifier.height(26.dp))
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 50.dp)
-                    .clip(xPill)
-                    .background(ToolsPalette.TileBase)
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), xPill)
-                    .clickable(enabled = !loading) {
-                        clearErrors()
-                        onContinueWithX()
-                    }
-                    .semantics { contentDescription = "Continue with X" },
-                horizontalArrangement = Arrangement.Center,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SuiteGlyph(SuiteIcon.X_MARK, Color.White, size = 16.dp)
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = "Continue with X",
-                    color = SolWhaleColors.TextPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                SocialCircleButton(
+                    description = "Continue with Google",
+                    enabled = !loading,
+                    onClick = {
+                        clearErrors()
+                        onContinueWithGoogle()
+                    },
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_google_g),
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                SocialCircleButton(
+                    description = "Continue with GitHub",
+                    enabled = !loading,
+                    onClick = {
+                        clearErrors()
+                        onContinueWithGitHub()
+                    },
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_github_mark),
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                SocialCircleButton(
+                    description = "Continue with X",
+                    enabled = !loading,
+                    onClick = {
+                        clearErrors()
+                        onContinueWithX()
+                    },
+                ) {
+                    SuiteGlyph(SuiteIcon.X_MARK, Color.White, size = 20.dp)
+                }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(26.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                HorizontalDivider(
-                    modifier = Modifier.weight(1f),
-                    thickness = 1.dp,
-                    color = Color.White.copy(alpha = 0.08f),
-                )
+                HorizontalDivider(modifier = Modifier.weight(1f), thickness = 1.dp, color = AuthHairline)
                 Text(
-                    text = "or",
+                    text = "OR",
                     color = SolWhaleColors.Placeholder,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(horizontal = 12.dp),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 1.6.sp,
+                    modifier = Modifier.padding(horizontal = 14.dp),
                 )
-                HorizontalDivider(
-                    modifier = Modifier.weight(1f),
-                    thickness = 1.dp,
-                    color = Color.White.copy(alpha = 0.08f),
-                )
+                HorizontalDivider(modifier = Modifier.weight(1f), thickness = 1.dp, color = AuthHairline)
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
             EmailField(
                 value = emailInput,
@@ -221,7 +231,7 @@ fun SignInScreen(
                 onDone = { sendCode(false) },
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             MarketingOptInRow(
                 checked = marketingOptIn,
                 onCheckedChange = { marketingOptIn = it },
@@ -232,30 +242,18 @@ fun SignInScreen(
                 AuthBanner(shownError, isError = true)
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(18.dp))
             val emailReady = AuthValidator.normaliseEmail(emailInput) != null && !loading
-            PrimaryAuthPill(
-                label = "Continue with email",
+            PrimaryAuthButton(
+                label = "Continue",
+                contentDescription = "Continue with email",
                 enabled = emailReady,
                 loading = loading,
                 onClick = { sendCode(false) },
             )
         } else {
-            Text(
-                text = "Check your inbox",
-                color = SolWhaleColors.TextPrimary,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.4).sp,
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "We sent a 6-digit code to $normalizedEmail",
-                color = SolWhaleColors.TextMuted,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-            )
-            Spacer(modifier = Modifier.height(22.dp))
+            AuthHeading(title = "Check your inbox", subtitle = "We sent a 6-digit code to $normalizedEmail")
+            Spacer(modifier = Modifier.height(28.dp))
 
             BasicTextField(
                 value = codeInput,
@@ -286,14 +284,10 @@ fun SignInScreen(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(54.dp)
+                                    .height(56.dp)
                                     .clip(boxShape)
-                                    .background(SolWhaleColors.InputSurface)
-                                    .border(
-                                        1.dp,
-                                        if (focused) ToolsPalette.PrimaryBlue else Color.White.copy(alpha = 0.12f),
-                                        boxShape,
-                                    ),
+                                    .background(AuthFieldFill)
+                                    .border(1.dp, if (focused) ToolsPalette.PrimaryBlue else AuthFieldBorder, boxShape),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -317,16 +311,17 @@ fun SignInScreen(
                 AuthBanner(infoMessage!!, isError = false)
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(22.dp))
             val codeReady = AuthValidator.isValidCode(codeInput) && !loading
-            PrimaryAuthPill(
+            PrimaryAuthButton(
                 label = "Verify & continue",
+                contentDescription = "Verify and continue",
                 enabled = codeReady,
                 loading = loading,
                 onClick = { submitCode() },
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(18.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -414,25 +409,15 @@ fun CompleteEmailScreen(
     }
 
     AuthScreenShell(onOpenExternal = onOpenExternal) {
-        Text(
-            text = "Add your email",
-            color = SolWhaleColors.TextPrimary,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.4).sp,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = if (!session.xUsername.isNullOrBlank()) {
+        AuthHeading(
+            title = "Add your email",
+            subtitle = if (!session.xUsername.isNullOrBlank()) {
                 "Signed in as @" + session.xUsername + ". Add your email to finish setup."
             } else {
                 "Add your email to finish setting up SolWhale."
             },
-            color = SolWhaleColors.TextMuted,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
         )
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(26.dp))
 
         EmailField(
             value = emailInput,
@@ -443,7 +428,7 @@ fun CompleteEmailScreen(
             onDone = { submit() },
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         MarketingOptInRow(
             checked = marketingOptIn,
             onCheckedChange = { marketingOptIn = it },
@@ -456,14 +441,15 @@ fun CompleteEmailScreen(
 
         Spacer(modifier = Modifier.height(18.dp))
         val emailReady = AuthValidator.normaliseEmail(emailInput) != null && !loading
-        PrimaryAuthPill(
+        PrimaryAuthButton(
             label = "Continue",
+            contentDescription = "Continue",
             enabled = emailReady,
             loading = loading,
             onClick = { submit() },
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Text(
                 text = "Sign out",
@@ -479,88 +465,171 @@ fun CompleteEmailScreen(
     }
 }
 
+/** Faint blue-violet top glow plus a very subtle top grid that fades into the canvas. */
+private fun Modifier.authAmbientBackground(): Modifier = this
+    .drawBehind {
+        val radius = 420.dp.toPx()
+        drawRect(
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0f to Color(0xFF2F7BFF).copy(alpha = 0.20f),
+                    0.55f to Color(0xFF7C5CFF).copy(alpha = 0.07f),
+                    1f to Color.Transparent,
+                ),
+                center = Offset(size.width / 2f, 0f),
+                radius = radius,
+            ),
+        )
+    }
+    .drawBehind {
+        val gridArea = size.height * 0.35f
+        if (gridArea <= 0f) return@drawBehind
+        val step = 28.dp.toPx()
+        val stroke = 1.dp.toPx()
+        val gridBrush = Brush.verticalGradient(
+            colors = listOf(Color.White.copy(alpha = 0.045f), Color.White.copy(alpha = 0f)),
+            startY = 0f,
+            endY = gridArea,
+        )
+        var x = 0f
+        while (x <= size.width) {
+            drawLine(gridBrush, Offset(x, 0f), Offset(x, gridArea), strokeWidth = stroke)
+            x += step
+        }
+        var y = 0f
+        while (y <= gridArea) {
+            drawLine(gridBrush, Offset(0f, y), Offset(size.width, y), strokeWidth = stroke)
+            y += step
+        }
+    }
+
 @Composable
 private fun AuthScreenShell(
     onOpenExternal: (String) -> Unit,
-    showWordmark: Boolean = true,
-    cardContent: @Composable () -> Unit,
+    content: @Composable () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(SolWhaleColors.Canvas)
-            .ambientTopGlow()
+            .authAmbientBackground()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 28.dp),
+            .imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
     ) {
-        // Real SolWhale whale logo, cleanly rounded.
-        Image(
-            painter = painterResource(R.drawable.solwhale_logo),
-            contentDescription = "SolWhale logo",
-            modifier = Modifier
-                .size(60.dp)
-                .clip(RoundedCornerShape(16.dp)),
-        )
-        if (showWordmark) {
-        Spacer(modifier = Modifier.height(14.dp))
-        Text(
-            text = "SolWhale",
-            color = SolWhaleColors.TextPrimary,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.3).sp,
-        )
-        }
-        Spacer(modifier = Modifier.height(24.dp))
-
-        val cardShape = RoundedCornerShape(24.dp)
         Column(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .clip(cardShape)
-                .background(SolWhaleColors.GroupSurface)
-                .border(1.dp, Color.White.copy(alpha = 0.08f), cardShape)
-                .padding(22.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            cardContent()
+            // Compact inline brand mark: [28dp rounded whale logo] SolWhale
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(R.drawable.solwhale_logo),
+                    contentDescription = "SolWhale logo",
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                )
+                Spacer(modifier = Modifier.width(9.dp))
+                Text(
+                    text = "SolWhale",
+                    color = SolWhaleColors.TextPrimary,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.3).sp,
+                )
+            }
+            Spacer(modifier = Modifier.height(34.dp))
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                content()
+            }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
         Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 18.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "By continuing you agree to our ",
-                color = SolWhaleColors.TextMuted,
-                fontSize = 12.sp,
-            )
-            Text(
                 text = "Terms",
-                color = ToolsPalette.Blue,
-                fontSize = 12.sp,
-                textDecoration = TextDecoration.Underline,
-                modifier = Modifier.clickable { onOpenExternal(Catalog.TERMS_URL) },
-            )
-            Text(
-                text = " and ",
                 color = SolWhaleColors.TextMuted,
                 fontSize = 12.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable { onOpenExternal(Catalog.TERMS_URL) }
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+            )
+            Text(
+                text = "·",
+                color = SolWhaleColors.Placeholder,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
             Text(
                 text = "Privacy",
-                color = ToolsPalette.Blue,
+                color = SolWhaleColors.TextMuted,
                 fontSize = 12.sp,
-                textDecoration = TextDecoration.Underline,
-                modifier = Modifier.clickable { onOpenExternal(Catalog.PRIVACY_URL) },
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable { onOpenExternal(Catalog.PRIVACY_URL) }
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
             )
         }
     }
+}
+
+@Composable
+private fun SocialCircleButton(
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(56.dp)
+            .clip(CircleShape)
+            .background(AuthFieldFill)
+            .border(1.dp, AuthFieldBorder, CircleShape)
+            .clickable(enabled = enabled) { onClick() }
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        icon()
+    }
+}
+
+@Composable
+private fun AuthHeading(title: String, subtitle: String) {
+    Text(
+        text = title,
+        color = SolWhaleColors.TextPrimary,
+        fontSize = 28.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.5).sp,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(modifier = Modifier.height(8.dp))
+    Text(
+        text = subtitle,
+        color = SolWhaleColors.TextMuted,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
@@ -569,21 +638,23 @@ private fun EmailField(
     onValueChange: (String) -> Unit,
     onDone: () -> Unit,
 ) {
+    var focused by remember { mutableStateOf(false) }
     Text(
         text = "Email address",
         color = SolWhaleColors.TextSecondary,
         fontSize = 13.sp,
         fontWeight = FontWeight.Medium,
+        modifier = Modifier.fillMaxWidth(),
     )
     Spacer(modifier = Modifier.height(8.dp))
-    val inputShape = RoundedCornerShape(14.dp)
+    val inputShape = RoundedCornerShape(12.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(52.dp)
             .clip(inputShape)
-            .background(SolWhaleColors.InputSurface)
-            .border(1.dp, Color.White.copy(alpha = 0.12f), inputShape)
+            .background(AuthFieldFill)
+            .border(1.dp, if (focused) ToolsPalette.PrimaryBlue else AuthFieldBorder, inputShape)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -608,6 +679,7 @@ private fun EmailField(
             keyboardActions = KeyboardActions(onDone = { onDone() }),
             modifier = Modifier
                 .fillMaxWidth()
+                .onFocusChanged { focused = it.isFocused }
                 .semantics { contentDescription = "Email address" },
         )
     }
@@ -647,20 +719,22 @@ private fun MarketingOptInRow(
 }
 
 @Composable
-private fun PrimaryAuthPill(
+private fun PrimaryAuthButton(
     label: String,
+    contentDescription: String,
     enabled: Boolean,
     loading: Boolean,
     onClick: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(14.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 50.dp)
-            .clip(RoundedCornerShape(999.dp))
+            .heightIn(min = 52.dp)
+            .clip(shape)
             .background(if (enabled) ToolsPalette.PrimaryBlue else ToolsPalette.PrimaryBlue.copy(alpha = 0.45f))
             .clickable(enabled = !loading) { onClick() }
-            .semantics { contentDescription = label },
+            .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
         if (loading) {

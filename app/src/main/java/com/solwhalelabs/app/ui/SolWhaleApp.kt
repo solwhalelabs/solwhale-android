@@ -208,6 +208,8 @@ fun SolWhaleApp(actions: AppActions) {
             authClient = actions.authClient,
             externalError = authCallbackError,
             onClearExternalError = { authCallbackError = null },
+            onContinueWithGoogle = { actions.onOpenExternal(AuthApiClient.GOOGLE_AUTH_START_URL) },
+            onContinueWithGitHub = { actions.onOpenExternal(AuthApiClient.GITHUB_AUTH_START_URL) },
             onContinueWithX = { actions.onOpenExternal(AuthApiClient.X_AUTH_START_URL) },
             onSignedIn = { session ->
                 actions.saveAuthSession(session)

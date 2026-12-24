@@ -263,9 +263,15 @@ class SolWhaleV161UnitTest {
         assertEquals("Send me security alerts and updates", SIGN_IN_MARKETING_LABEL)
         assertTrue(signIn.contains("Continue with X"))
         assertTrue(signIn.contains("Continue with email"))
-        assertTrue(signIn.contains("""text = "Sign in","""))
+        assertTrue(signIn.contains("""title = "Welcome","""))
+        assertTrue(signIn.contains("Continue with an account or your email"))
+        assertTrue(signIn.contains("Continue with Google"))
+        assertTrue(signIn.contains("Continue with GitHub"))
+        assertTrue(signIn.contains("R.drawable.ic_google_g"))
+        assertTrue(signIn.contains("R.drawable.ic_github_mark"))
         assertFalse(signIn.contains("Sign in to SolWhale"))
-        assertTrue(signIn.contains("showWordmark = step == SignInStep.EMAIL"))
+        assertFalse(signIn.contains("showWordmark"))
+        assertTrue(signIn.contains("authAmbientBackground()"))
         assertTrue(signIn.contains("Check your inbox"))
         assertTrue(signIn.contains("Verify & continue"))
         assertTrue(signIn.contains("Resend code"))
@@ -281,6 +287,18 @@ class SolWhaleV161UnitTest {
         assertTrue(app.contains("Delete account?"))
         assertTrue(app.contains("Security alerts & updates"))
         assertFalse(app.contains("© 2026"))
+    }
+
+    @Test
+    fun socialAuthStartUrls_andGenericCallbackErrors() {
+        assertEquals("https://auth.solwhalelabs.com/auth/google/start", AuthApiClient.GOOGLE_AUTH_START_URL)
+        assertEquals("https://auth.solwhalelabs.com/auth/github/start", AuthApiClient.GITHUB_AUTH_START_URL)
+        assertEquals("https://auth.solwhalelabs.com/auth/x/start", AuthApiClient.X_AUTH_START_URL)
+        val cancelled = AuthCallbackParser.parse("solwhale://auth/callback?error=access_denied&provider=google")
+        assertTrue(cancelled is AuthCallbackResult.Error)
+        assertEquals("Sign-in was cancelled. Try again or continue with email.", (cancelled as AuthCallbackResult.Error).message)
+        val ok = AuthCallbackParser.parse("solwhale://auth/callback?token=ghtok&needs_email=false")
+        assertTrue(ok is AuthCallbackResult.Success)
     }
 
     @Test
