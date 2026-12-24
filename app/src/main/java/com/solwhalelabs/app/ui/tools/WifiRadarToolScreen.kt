@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,7 +67,9 @@ import com.solwhalelabs.app.tools.wifiradar.PortCheckResult
 import com.solwhalelabs.app.tools.wifiradar.RiskSeverity
 import com.solwhalelabs.app.tools.wifiradar.WifiDefenceEvaluator
 import com.solwhalelabs.app.ui.SolWhaleColors
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun WifiRadarToolScreen(
@@ -128,6 +131,7 @@ fun WifiRadarToolScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -498,129 +502,102 @@ private fun AssessmentCard(
 @Composable
 internal fun RouterHardeningChecklistCard(gatewayIp: String?) {
     val context = LocalContext.current
-    val prefs = remember { WifiChecklistPrefs(context) }
-    var doneIds by remember { mutableStateOf(prefs.completedIds()) }
-    var dnsCopiedNotice by remember { mutableStateOf(false) }
-
-    val items = WifiDefenceEvaluator.HARDENING_CHECKLIST
-    val gatewayUrl = WifiChecklistLogic.gatewayUrl(gatewayIp)
-
-    fun openRouterGateway() {
-        runCatching {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(gatewayUrl))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }
+    var scanning by remember { mutableStateOf(false) }
+    var report by remember {
+        mutableStateOf(
+            com.solwhalelabs.app.tools.wifiradar.WifiRouterCheckEngine.evaluate(
+                com.solwhalelabs.app.tools.wifiradar.WifiRouterCheckEngine.captureLiveSnapshot(context),
+            ),
+        )
     }
+    val scope = rememberCoroutineScope()
 
-    fun copyAndOpenDns() {
-        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        cm?.setPrimaryClip(ClipData.newPlainText("Encrypted DNS", WifiChecklistLogic.DOT_HOSTNAME))
-        dnsCopiedNotice = true
-        val ok = runCatching {
-            context.startActivity(
-                Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }.isSuccess
-        if (!ok) {
-            runCatching {
-                context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    fun runLiveNetworkScan() {
+        if (scanning) return
+        scope.launch {
+            scanning = true
+            try {
+                val snap = withContext(Dispatchers.IO) {
+                    com.solwhalelabs.app.tools.wifiradar.WifiRouterCheckEngine.captureLiveSnapshot(context)
+                }
+                report = com.solwhalelabs.app.tools.wifiradar.WifiRouterCheckEngine.evaluate(snap)
+            } finally {
+                scanning = false
             }
         }
     }
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(modifier = Modifier.weight(1f)) {
-            SectionLabel("Router hardening · " + WifiChecklistLogic.progressLabel(doneIds.size, items.size))
-        }
-        if (doneIds.isNotEmpty()) {
-            Text(
-                text = "Clear",
-                color = SolWhaleColors.TextSecondary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .clickable { doneIds = prefs.clear() }
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+    val overallTone = when (report.overallTone) {
+        com.solwhalelabs.app.tools.wifiradar.RouterCheckTone.OK -> LiveCheckTone.OK
+        com.solwhalelabs.app.tools.wifiradar.RouterCheckTone.CHECK -> LiveCheckTone.CHECK
+        com.solwhalelabs.app.tools.wifiradar.RouterCheckTone.RISK -> LiveCheckTone.RISK
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Live summary header + single crisp "Scan network" pill
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(SolWhaleColors.GroupSurface)
+                .border(1.dp, SolWhaleColors.GroupBorder, RoundedCornerShape(16.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(report.headline, color = SolWhaleColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(report.summary, color = SolWhaleColors.TextSecondary, fontSize = 12.sp)
+                }
+                LiveStatusPill(
+                    label = when (report.overallTone) {
+                        com.solwhalelabs.app.tools.wifiradar.RouterCheckTone.OK -> "OK"
+                        com.solwhalelabs.app.tools.wifiradar.RouterCheckTone.CHECK -> "Check"
+                        com.solwhalelabs.app.tools.wifiradar.RouterCheckTone.RISK -> "Risk"
+                    },
+                    tone = overallTone,
+                )
+            }
+            ToolPillButton(
+                label = if (scanning) "Scanning network…" else "Scan network",
+                primary = true,
+                enabled = !scanning,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = ::runLiveNetworkScan,
             )
         }
-    }
 
-    if (dnsCopiedNotice) {
-        Text(
-            text = "Copied " + WifiChecklistLogic.DOT_HOSTNAME + " — paste into your DNS hostname setting.",
-            color = SolWhaleColors.PillGreenFg,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-    }
-
-    GroupedContainer {
-        items.forEachIndexed { idx, item ->
-            if (idx > 0) GroupDivider(inset = 18.dp)
-            val checked = item.id in doneIds
-            val isDns = WifiChecklistLogic.isDnsItem(item.id)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { doneIds = prefs.toggle(item.id) }
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(
-                        checked = checked,
-                        onCheckedChange = { doneIds = prefs.toggle(item.id) },
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = SolWhaleColors.SoftLight,
-                            checkmarkColor = SolWhaleColors.Canvas,
-                            uncheckedColor = SolWhaleColors.TextMuted,
-                        ),
-                    )
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = item.title,
-                            color = if (checked) SolWhaleColors.TextMuted else SolWhaleColors.TextPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = item.detail,
-                            color = SolWhaleColors.TextMuted,
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                        )
-                    }
+        // Grouped NordVPN-style live result rows (ZERO manual checkboxes)
+        GroupedContainer {
+            report.items.forEachIndexed { idx, item ->
+                if (idx > 0) GroupDivider(inset = 16.dp)
+                val rowTone = when (item.tone) {
+                    com.solwhalelabs.app.tools.wifiradar.RouterCheckTone.OK -> LiveCheckTone.OK
+                    com.solwhalelabs.app.tools.wifiradar.RouterCheckTone.CHECK -> LiveCheckTone.CHECK
+                    com.solwhalelabs.app.tools.wifiradar.RouterCheckTone.RISK -> LiveCheckTone.RISK
+                }
+                val pillText = when (item.tone) {
+                    com.solwhalelabs.app.tools.wifiradar.RouterCheckTone.OK -> "OK"
+                    com.solwhalelabs.app.tools.wifiradar.RouterCheckTone.CHECK -> "Check"
+                    com.solwhalelabs.app.tools.wifiradar.RouterCheckTone.RISK -> "Risk"
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(SolWhaleColors.IconTile)
-                            .border(1.dp, SolWhaleColors.HairlineStrong, RoundedCornerShape(50))
-                            .clickable { if (isDns) copyAndOpenDns() else openRouterGateway() }
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = if (isDns) "Copy & open DNS" else "Open router",
-                            color = SolWhaleColors.TextPrimary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(item.title, color = SolWhaleColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(item.value, color = Color(0xFF6EA8FF), fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                        Text(item.detail, color = SolWhaleColors.TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
                     }
+                    LiveStatusPill(pillText, rowTone)
                 }
             }
         }

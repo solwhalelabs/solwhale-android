@@ -39,7 +39,7 @@ class SolWhaleV152UnitTest {
                 "Hacker's-Eye Dossier" to "Command",
                 "Canary Trap Link" to "Command",
                 "Disguise Mode" to "Command",
-                "Burner Email Aliases" to "Shield",
+                "Email Tag & Domain Aliases" to "Shield",
                 "Wallet Drainer Simulator" to "Command",
                 "Secret Dead-Drop" to "Command",
                 "Username Ghost Hunter" to "Shield",

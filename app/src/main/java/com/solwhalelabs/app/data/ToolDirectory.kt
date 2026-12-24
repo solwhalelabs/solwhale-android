@@ -12,6 +12,7 @@ enum class NativeToolKind(val id: String, val title: String) {
     DEVICE_HEALTH("device-health-check", "Device Health Check"),
     ROOM_SWEEP("room-sweep", "Room Sweep"),
     WIRETAP_CHECK("wiretap-check", "Phone Wiretap Check"),
+    QUICK_CHECK("quick-check", "Quick Check"),
     PLANS("plans", "Plans & Upgrade"),
     SHADOW_MAP("shadow-map", "Shadow Map"),
     LEAK_WATCH("leak-watch", "Leak Watch"),

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,12 +67,13 @@ fun BurnerAliasScreen(
             .fillMaxSize()
             .background(SolWhaleColors.Canvas),
     ) {
-        NativeToolTopBar(title = "Burner Email Aliases", onClose = onClose)
+        NativeToolTopBar(title = "Email Tag & Domain Aliases", onClose = onClose)
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -91,7 +93,7 @@ fun BurnerAliasScreen(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = "Generate a unique tagged address for each website and keep an encrypted log on this device. If spam arrives, you immediately know which service shared it.",
+                    text = "Creates Gmail/Outlook +tag addresses or custom-domain catch-all tags and tracks them encrypted on this device so you can spot which site leaked your email. Does not host disposable relay inboxes.",
                     color = SolWhaleColors.TextSecondary,
                     fontSize = 13.sp,
                     lineHeight = 19.sp,
@@ -116,47 +118,35 @@ fun BurnerAliasScreen(
                 }
 
                 OutlinedTextField(
+                    shape = RoundedCornerShape(14.dp),
                     value = baseInput,
                     onValueChange = { baseInput = it; errorMsg = null },
                     label = { Text(if (mode == AliasMode.PLUS_TAG) "Your email address" else "Your catch-all domain") },
                     placeholder = { Text(if (mode == AliasMode.PLUS_TAG) "name@example.com" else "mail.yourdomain.com") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ToolsPalette.PrimaryBlue,
-                        unfocusedBorderColor = Color(0xFF262A35),
-                        focusedTextColor = SolWhaleColors.TextPrimary,
-                        unfocusedTextColor = SolWhaleColors.TextPrimary,
-                    ),
+                    colors = DarkFieldColors(),
                 )
 
                 OutlinedTextField(
+                    shape = RoundedCornerShape(14.dp),
                     value = serviceName,
                     onValueChange = { serviceName = it; errorMsg = null },
                     label = { Text("Website or service name") },
                     placeholder = { Text("e.g. Airline, Shop, Newsletter") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ToolsPalette.PrimaryBlue,
-                        unfocusedBorderColor = Color(0xFF262A35),
-                        focusedTextColor = SolWhaleColors.TextPrimary,
-                        unfocusedTextColor = SolWhaleColors.TextPrimary,
-                    ),
+                    colors = DarkFieldColors(),
                 )
 
                 OutlinedTextField(
+                    shape = RoundedCornerShape(14.dp),
                     value = note,
                     onValueChange = { note = it },
                     label = { Text("Note (optional)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ToolsPalette.PrimaryBlue,
-                        unfocusedBorderColor = Color(0xFF262A35),
-                        focusedTextColor = SolWhaleColors.TextPrimary,
-                        unfocusedTextColor = SolWhaleColors.TextPrimary,
-                    ),
+                    colors = DarkFieldColors(),
                 )
 
                 if (errorMsg != null) Text(errorMsg!!, color = ToolsPalette.RiskCoral, fontSize = 12.sp)
@@ -197,7 +187,7 @@ fun BurnerAliasScreen(
                     },
                     modifier = Modifier.fillMaxWidth().height(46.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ToolsPalette.PrimaryBlue),
+                    colors = ButtonDefaults.buttonColors(containerColor = SolWhaleColors.ButtonPrimaryBg, contentColor = SolWhaleColors.ButtonPrimaryFg),
                 ) {
                     Text("Generate & copy alias", fontWeight = FontWeight.SemiBold)
                 }

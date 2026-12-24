@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -165,13 +167,27 @@ fun PassGenToolScreen(
         }
     }
 
+    val context = LocalContext.current
+    val vaultStore = remember(context) { PasswordVaultStore(context) }
+    var showSavePrompt by remember { mutableStateOf(false) }
+    var saveSiteInput by remember { mutableStateOf("") }
+    var saveUserInput by remember { mutableStateOf("") }
+    var savedBanner by remember { mutableStateOf<String?>(null) }
+
     val (value, bits) = generatedPair
     val crackTime = EntropyMath.crackTime(bits)
+    val strengthFraction = (bits / 100.0).coerceIn(0.15, 1.0).toFloat()
+    val (strengthLabel, strengthTone, strengthColor) = when {
+        bits >= 80.0 -> Triple("Very Strong", LiveCheckTone.OK, Color(0xFF3DD6C0))
+        bits >= 55.0 -> Triple("Strong", LiveCheckTone.OK, Color(0xFF6EA8FF))
+        else -> Triple("Medium", LiveCheckTone.CHECK, Color(0xFFF0B35A))
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(SolWhaleColors.Canvas),
+            .background(SolWhaleColors.Canvas)
+            .imePadding(),
     ) {
         NativeToolTopBar(title = "SolWhale PassGen", onClose = onClose)
 
@@ -202,12 +218,7 @@ fun PassGenToolScreen(
                     onShare = onShare,
                 )
             } else {
-            Text(
-                text = "100% offline generator. Passwords are never saved to disk or sent over the network.",
-                color = SolWhaleColors.TextMuted,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-            )
+            ToolSubtitle("Offline password generator with 1-tap encrypted vault save.")
 
             ToolSegmentRow(
                 labels = listOf("Password", "Passphrase", "Token"),
@@ -215,48 +226,50 @@ fun PassGenToolScreen(
                 onSelect = { mode = it },
             )
 
-            // Output card
+            // NordPass / 1Password-style Hero Card
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = SolWhaleColors.SurfaceLow,
-                border = BorderStroke(1.dp, SolWhaleColors.Hairline),
+                shape = RoundedCornerShape(18.dp),
+                color = SolWhaleColors.GroupSurface,
+                border = BorderStroke(1.dp, SolWhaleColors.GroupBorder),
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Text(
-                        text = value,
-                        color = SolWhaleColors.TextPrimary,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = if (value.length > 36) 14.sp else 17.sp,
-                        lineHeight = 24.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = EntropyMath.formatBits(bits),
-                            color = SolWhaleColors.TextSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = "Offline crack: $crackTime",
+                            text = EntropyMath.formatBits(bits) + " · " + crackTime,
                             color = SolWhaleColors.TextMuted,
                             fontSize = 12.sp,
                         )
+                        LiveStatusPill(strengthLabel, strengthTone)
                     }
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = value,
+                        color = SolWhaleColors.TextPrimary,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = if (value.length > 32) 16.sp else 21.sp,
+                        lineHeight = 28.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    LinearProgressIndicator(
+                        progress = { strengthFraction },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(999.dp)),
+                        color = strengthColor,
+                        trackColor = Color(0xFF232733),
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         ToolPillButton(
                             label = if (wipeCountdown > 0) "Copied (${wipeCountdown}s)" else "Copy",
-                            primary = true,
+                            primary = false,
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 onCopySensitive(value)
@@ -268,8 +281,88 @@ fun PassGenToolScreen(
                             label = "Regenerate",
                             primary = false,
                             modifier = Modifier.weight(1f),
-                            onClick = ::regenerate,
+                            onClick = {
+                                regenerate()
+                                savedBanner = null
+                            },
                         )
+                    }
+                    ToolPillButton(
+                        label = if (showSavePrompt) "Hide Vault fields" else "Save to Vault",
+                        primary = !showSavePrompt,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            showSavePrompt = !showSavePrompt
+                            savedBanner = null
+                        },
+                    )
+                    if (showSavePrompt) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF101218))
+                                .border(1.dp, Color(0xFF242731), RoundedCornerShape(14.dp))
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            SolWhaleFilledInput(
+                                value = saveSiteInput,
+                                onValueChange = { saveSiteInput = it },
+                                label = "Site or label (optional)",
+                                placeholder = "Site or app name",
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Text,
+                                imeAction = androidx.compose.ui.text.input.ImeAction.Next,
+                            )
+                            SolWhaleFilledInput(
+                                value = saveUserInput,
+                                onValueChange = { saveUserInput = it },
+                                label = "Username or email (optional)",
+                                placeholder = "Email or username",
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Email,
+                                imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+                            )
+                            ToolPillButton(
+                                label = "Save password to encrypted Vault",
+                                primary = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    val entryLabel = saveSiteInput.trim().ifBlank { "Generated password" }
+                                    vaultStore.upsert(
+                                        VaultPasswordEntry(
+                                            id = java.util.UUID.randomUUID().toString(),
+                                            label = entryLabel,
+                                            username = saveUserInput.trim(),
+                                            password = value,
+                                        ),
+                                    )
+                                    savedBanner = "Saved “$entryLabel” to encrypted Vault."
+                                    saveSiteInput = ""
+                                    saveUserInput = ""
+                                    showSavePrompt = false
+                                },
+                            )
+                        }
+                    }
+                    if (savedBanner != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF102A22))
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(savedBanner!!, color = Color(0xFF3DD6C0), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            Text(
+                                "Open Vault",
+                                color = Color(0xFFF5F7FA),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.clickable { hubTab = 2 },
+                            )
+                        }
                     }
                     if (wipeCountdown > 0 && lastCopied != null) {
                         Spacer(modifier = Modifier.height(10.dp))
@@ -587,7 +680,7 @@ private fun PassGenVaultPanel(
                     },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
+                    colors = ButtonDefaults.buttonColors(containerColor = SolWhaleColors.ButtonPrimaryBg, contentColor = SolWhaleColors.ButtonPrimaryFg),
                 ) {
                     Text(if (editingId == null) "Save" else "Update", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 }
@@ -698,7 +791,7 @@ private fun PassGenVaultPanel(
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
+                        colors = ButtonDefaults.buttonColors(containerColor = SolWhaleColors.ButtonPrimaryBg, contentColor = SolWhaleColors.ButtonPrimaryFg),
                     ) {
                         Text(if (hasDuressPin) "Update Duress PIN" else "Save Duress PIN", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }

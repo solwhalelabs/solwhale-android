@@ -1,6 +1,7 @@
 package com.solwhalelabs.app.vault
 
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import java.security.KeyStore
 import java.util.Base64
@@ -66,8 +67,8 @@ object VaultCrypto : AesGcmCipher {
 
     override fun encrypt(plaintext: String): String = try {
         codec.encrypt(plaintext)
-    } catch (_: Exception) {
-        // Recover cleanly if a device OS update invalidated the Keystore entry
+    } catch (_: KeyPermanentlyInvalidatedException) {
+        // Only recreate if Android permanently invalidated the Keystore key; never destroy on transient errors
         destroyKey()
         codec.encrypt(plaintext)
     }

@@ -157,8 +157,14 @@ object ExifStripperEngine {
         uri: Uri,
         beforeSummary: ExifMetadataSummary,
     ): CleanPhotoResult = withContext(Dispatchers.IO) {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        val maxSide = maxOf(bounds.outWidth, bounds.outHeight)
+        while (maxSide / sample > 4096) sample *= 2
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
         val rawBitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream)
+            BitmapFactory.decodeStream(stream, null, decodeOpts)
         } ?: error("Could not decode image pixels.")
 
         val degrees = rotationDegreesForOrientation(beforeSummary.orientation)

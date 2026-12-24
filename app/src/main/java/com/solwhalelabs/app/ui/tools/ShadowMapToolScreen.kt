@@ -2,25 +2,29 @@ package com.solwhalelabs.app.ui.tools
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,133 +35,237 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solwhalelabs.app.tools.shadowmap.ShadowMapEngine
 import com.solwhalelabs.app.tools.shadowmap.ShadowMapReport
 import com.solwhalelabs.app.ui.SolWhaleColors
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private val ShadowQuickDomains = listOf("example.com", "cloudflare.com", "github.com")
+private val ShadowStages = listOf("DNS & Subdomains", "Email Spoofing", "TLS & Web Exposure", "Summary")
 
 @Composable
 fun ShadowMapToolScreen(
     onClose: () -> Unit,
-    onShare: (String, String) -> Unit = { _, _ -> },
+    onShare: (String, String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var domainInput by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
+    var activeStage by remember { mutableIntStateOf(-1) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var report by remember { mutableStateOf<ShadowMapReport?>(null) }
+    var recentDomains by remember { mutableStateOf(ShadowQuickDomains) }
+
+    fun runMap(targetRaw: String = domainInput) {
+        val norm = ShadowMapEngine.normaliseDomain(targetRaw)
+        if (norm == null) {
+            errorMsg = "Enter a valid domain such as example.com"
+            return
+        }
+        domainInput = norm
+        scope.launch {
+            loading = true
+            errorMsg = null
+            report = null
+            activeStage = 0
+            try {
+                val stageJob = launch {
+                    delay(350)
+                    if (loading) activeStage = 1
+                    delay(400)
+                    if (loading) activeStage = 2
+                }
+                val result = ShadowMapEngine.scan(norm).getOrThrow()
+                stageJob.cancel()
+                activeStage = 3
+                report = result
+                recentDomains = (listOf(norm) + recentDomains.filterNot { it == norm }).take(5)
+            } catch (_: Exception) {
+                errorMsg = "Could not map that domain right now. Check your connection and try again."
+                activeStage = -1
+            } finally {
+                loading = false
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(SolWhaleColors.Canvas),
+            .background(SolWhaleColors.Canvas)
+            .navigationBarsPadding()
+            .imePadding(),
     ) {
         NativeToolTopBar(
             title = "Shadow Map",
             onClose = onClose,
-            onShare = report?.let {
-                {
-                    val r = it
-                    val txt = buildString {
-                        appendLine("SolWhale Shadow Map — ${r.domain}")
-                        appendLine("A: ${r.aRecords.joinToString().ifEmpty { "none" }}")
-                        appendLine("MX: ${r.mxRecords.joinToString().ifEmpty { "none" }}")
-                        appendLine("SPF: ${r.mailPosture.hasSpf} | DMARC: ${r.mailPosture.hasDmarc} (${r.mailPosture.dmarcPolicy ?: "none"}) | DKIM: ${r.mailPosture.hasDkimSelector}")
-                        appendLine("Subdomains observed: ${r.subdomains.size}")
-                        r.highlights.forEach { h -> appendLine("• $h") }
-                    }
-                    onShare("Shadow Map — ${r.domain}", txt)
-                }
-            },
+            onShare = report?.let { r -> { onShare("Shadow Map", buildShareSummary(r)) } },
         )
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(
-                "Check a domain’s records, email security, discovered subdomains, and whether its secure website is reachable, directly from your phone.",
-                color = SolWhaleColors.TextSecondary,
-                fontSize = 13.sp,
-            )
-            OutlinedTextField(
+            ToolSubtitle("Map a domain’s DNS records, email spoofing posture, subdomains, and TLS exposure.")
+
+            // Grok-style sleek centered command bar
+            SolWhaleCommandBar(
                 value = domainInput,
                 onValueChange = { domainInput = it; errorMsg = null },
-                label = { Text("Domain") },
-                placeholder = { Text("example.com") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF10B981),
-                    unfocusedBorderColor = Color(0xFF262A35),
-                    focusedTextColor = SolWhaleColors.TextPrimary,
-                    unfocusedTextColor = SolWhaleColors.TextPrimary,
-                ),
+                placeholder = "Enter a domain to map",
+                actionLabel = "Map",
+                loading = loading,
+                keyboardType = KeyboardType.Uri,
+                onSubmit = { runMap() },
             )
-            Button(
-                onClick = {
-                    scope.launch {
-                        loading = true
-                        errorMsg = null
-                        ShadowMapEngine.scan(domainInput).onSuccess {
-                            report = it
-                        }.onFailure {
-                            errorMsg = it.message ?: "Scan failed"
-                        }
-                        loading = false
-                    }
-                },
-                enabled = !loading && domainInput.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+
+            // Quick-check / recent domain chips
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (loading) {
-                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.height(20.dp))
-                } else {
-                    Text("Map attack surface", color = Color(0xFF06130E), fontWeight = FontWeight.SemiBold)
+                recentDomains.forEach { chip ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xFF16181F))
+                            .border(1.dp, Color(0xFF242731), RoundedCornerShape(999.dp))
+                            .clickable(enabled = !loading) { runMap(chip) }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                    ) {
+                        Text(chip, color = Color(0xFFC8CEDB), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
                 }
             }
 
             if (errorMsg != null) {
-                Text(errorMsg!!, color = Color(0xFFFF5C7A), fontSize = 13.sp)
+                Text(errorMsg!!, color = Color(0xFFFF5C7A), fontSize = 12.sp)
             }
 
-            report?.let { r ->
-                ShadowCard("Summary") {
-                    r.highlights.forEach { line ->
-                        Text("• $line", color = SolWhaleColors.TextPrimary, fontSize = 13.sp)
+            // Live 4-stage progress stepper
+            if (loading || activeStage >= 0) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(SolWhaleColors.GroupSurface)
+                        .border(1.dp, SolWhaleColors.GroupBorder, RoundedCornerShape(16.dp))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ShadowStages.forEachIndexed { idx, label ->
+                        val done = !loading && report != null || idx < activeStage
+                        val current = loading && idx == activeStage
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                label,
+                                color = if (done || current) SolWhaleColors.TextPrimary else SolWhaleColors.TextMuted,
+                                fontSize = 13.sp,
+                                fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                            when {
+                                current -> CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Color(0xFF6EA8FF),
+                                )
+                                done -> LiveStatusPill("Done", LiveCheckTone.OK)
+                                else -> LiveStatusPill("Queued", LiveCheckTone.IDLE)
+                            }
+                        }
                     }
                 }
-                ShadowCard("Secure website (HTTPS)") {
-                    val status = if (r.tlsProbe.reachable) "Reachable (HTTP ${r.tlsProbe.statusCode})" else "Unreachable"
-                    ShadowKv("Status", status, if (r.tlsProbe.reachable) Color(0xFF10B981) else Color(0xFFFF5C7A))
-                    ShadowKv("Secure connection setting", if (r.tlsProbe.hasHsts) "On" else "Not set", if (r.tlsProbe.hasHsts) Color(0xFF10B981) else Color(0xFFF59E0B))
-                    r.tlsProbe.finalUrl?.let { ShadowKv("Final URL", it) }
+            }
+
+            val r = report
+            if (r != null) {
+                val mailTone = when {
+                    r.mailPosture.hasSpf && r.mailPosture.hasDmarc -> LiveCheckTone.OK
+                    r.mailPosture.hasSpf || r.mailPosture.hasDmarc -> LiveCheckTone.CHECK
+                    else -> LiveCheckTone.RISK
                 }
-                ShadowCard("Email protection") {
-                    ShadowKv("SPF", if (r.mailPosture.hasSpf) "Published" else "Missing", if (r.mailPosture.hasSpf) Color(0xFF10B981) else Color(0xFFFF5C7A))
-                    ShadowKv("DMARC", if (r.mailPosture.hasDmarc) "Published (p=${r.mailPosture.dmarcPolicy ?: "?"})" else "Missing", if (r.mailPosture.hasDmarc) Color(0xFF10B981) else Color(0xFFFF5C7A))
-                    ShadowKv("Email signing key", if (r.mailPosture.hasDkimSelector) "Found" else "Not found")
+                val mailLabel = when (mailTone) {
+                    LiveCheckTone.OK -> "Low"
+                    LiveCheckTone.CHECK -> "Medium"
+                    else -> "High"
                 }
-                ShadowCard("DNS records") {
-                    ShadowList("A", r.aRecords)
-                    ShadowList("AAAA", r.aaaaRecords)
-                    ShadowList("MX", r.mxRecords)
-                    ShadowList("NS", r.nsRecords)
-                    ShadowList("CAA", r.caaRecords)
-                    ShadowList("TXT", r.txtRecords.take(6))
+                val tlsTone = when {
+                    r.tlsProbe.reachable && r.tlsProbe.hasHsts -> LiveCheckTone.OK
+                    r.tlsProbe.reachable -> LiveCheckTone.CHECK
+                    else -> LiveCheckTone.RISK
                 }
-                ShadowCard("Discovered subdomains (${r.subdomains.size})") {
-                    if (r.subdomains.isEmpty()) {
-                        Text("No subdomains found.", color = SolWhaleColors.TextMuted, fontSize = 12.sp)
-                    } else {
-                        r.subdomains.take(30).forEach { host ->
-                            Text(host, color = SolWhaleColors.TextPrimary, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                val tlsLabel = when (tlsTone) {
+                    LiveCheckTone.OK -> "Low"
+                    LiveCheckTone.CHECK -> "Medium"
+                    else -> "High"
+                }
+
+                // Summary card
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(SolWhaleColors.GroupSurface)
+                        .border(1.dp, SolWhaleColors.GroupBorder, RoundedCornerShape(16.dp)),
+                ) {
+                    ShadowResultRow(
+                        title = "Email spoofing exposure",
+                        detail = "SPF: ${if (r.mailPosture.hasSpf) "Present" else "Missing"} · DMARC: ${r.mailPosture.dmarcPolicy ?: if (r.mailPosture.hasDmarc) "Present" else "Missing"}",
+                        pillLabel = mailLabel,
+                        tone = mailTone,
+                    )
+                    HorizontalDivider(thickness = 1.dp, color = SolWhaleColors.RowDivider)
+                    ShadowResultRow(
+                        title = "TLS & web exposure",
+                        detail = if (r.tlsProbe.reachable) {
+                            "HTTPS reachable (HTTP ${r.tlsProbe.statusCode ?: 200}) · HSTS ${if (r.tlsProbe.hasHsts) "enabled" else "not set"}"
+                        } else {
+                            "HTTPS endpoint unreachable"
+                        },
+                        pillLabel = tlsLabel,
+                        tone = tlsTone,
+                    )
+                    HorizontalDivider(thickness = 1.dp, color = SolWhaleColors.RowDivider)
+                    ShadowResultRow(
+                        title = "Discovered subdomains",
+                        detail = "${r.subdomains.size} certificate-transparency hosts · ${r.aRecords.size} IPv4 · ${r.mxRecords.size} mail hosts",
+                        pillLabel = if (r.subdomains.size > 20) "Medium" else "Low",
+                        tone = if (r.subdomains.size > 20) LiveCheckTone.CHECK else LiveCheckTone.OK,
+                    )
+                }
+
+                if (r.highlights.isNotEmpty()) {
+                    ShadowCard(title = "Summary highlights") {
+                        r.highlights.forEach { h ->
+                            Text("• $h", color = SolWhaleColors.TextPrimary, fontSize = 13.sp, lineHeight = 18.sp)
+                        }
+                    }
+                }
+
+                ShadowCard(title = "DNS records") {
+                    RecordLine("A", r.aRecords)
+                    RecordLine("AAAA", r.aaaaRecords)
+                    RecordLine("MX", r.mxRecords)
+                    RecordLine("NS", r.nsRecords)
+                    RecordLine("CAA", r.caaRecords)
+                }
+
+                if (r.subdomains.isNotEmpty()) {
+                    ShadowCard(title = "Subdomains (${r.subdomains.size})") {
+                        r.subdomains.take(25).forEach { sub ->
+                            Text(sub, color = Color(0xFF6EA8FF), fontSize = 12.sp, fontFamily = FontFamily.Monospace)
                         }
                     }
                 }
@@ -168,35 +276,47 @@ fun ShadowMapToolScreen(
 }
 
 @Composable
+private fun ShadowResultRow(title: String, detail: String, pillLabel: String, tone: LiveCheckTone) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = SolWhaleColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(detail, color = SolWhaleColors.TextSecondary, fontSize = 12.sp, lineHeight = 16.sp)
+        }
+        LiveStatusPill(pillLabel, tone)
+    }
+}
+
+@Composable
 private fun ShadowCard(title: String, content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF141519))
-            .border(1.dp, Color(0xFF232630), RoundedCornerShape(16.dp))
-            .padding(14.dp),
+            .background(SolWhaleColors.GroupSurface)
+            .border(1.dp, SolWhaleColors.GroupBorder, RoundedCornerShape(16.dp))
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(title, color = SolWhaleColors.TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(title, color = SolWhaleColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         content()
     }
 }
 
 @Composable
-private fun ShadowKv(k: String, v: String, valueColor: Color = SolWhaleColors.TextPrimary) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(k, color = SolWhaleColors.TextMuted, fontSize = 12.sp)
-        Text(v, color = valueColor, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-    }
+private fun RecordLine(type: String, values: List<String>) {
+    val text = if (values.isEmpty()) "None" else values.take(4).joinToString(", ")
+    Text("$type: $text", color = SolWhaleColors.TextSecondary, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
 }
 
-@Composable
-private fun ShadowList(label: String, items: List<String>) {
-    Text("$label (${items.size})", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-    if (items.isEmpty()) {
-        Text("—", color = SolWhaleColors.TextMuted, fontSize = 12.sp)
-    } else {
-        items.forEach { Text(it, color = SolWhaleColors.TextPrimary, fontSize = 12.sp, fontFamily = FontFamily.Monospace) }
-    }
+private fun buildShareSummary(r: ShadowMapReport): String = buildString {
+    appendLine("SolWhale Shadow Map — ${r.domain}")
+    appendLine("SPF: ${if (r.mailPosture.hasSpf) "Yes" else "No"} | DMARC: ${r.mailPosture.dmarcPolicy ?: if (r.mailPosture.hasDmarc) "Yes" else "No"}")
+    appendLine("HTTPS: ${if (r.tlsProbe.reachable) "Reachable (${r.tlsProbe.statusCode})" else "Unreachable"} | HSTS: ${r.tlsProbe.hasHsts}")
+    appendLine("Subdomains discovered: ${r.subdomains.size}")
 }

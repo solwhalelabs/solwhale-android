@@ -62,15 +62,14 @@ object MicCameraTripwireAnalyzer {
         val entries = mutableListOf<TripwireAppEntry>()
 
         for (app in candidates) {
-            val allPerms = app.grantedPermissions + app.requestedPermissions
-            val hasMic = PERM_RECORD_AUDIO in allPerms
-            val hasCamera = PERM_CAMERA in allPerms
-            if (!hasMic && !hasCamera) continue
-
             val micGranted = PERM_RECORD_AUDIO in app.grantedPermissions
             val camGranted = PERM_CAMERA in app.grantedPermissions
-            val isGranted = micGranted || camGranted
-            val hasBgOrOverlay = allPerms.any { it in BACKGROUND_OR_OVERLAY_PERMS }
+            val hasMic = micGranted
+            val hasCamera = camGranted
+            if (!hasMic && !hasCamera) continue
+
+            val isGranted = true
+            val hasBgOrOverlay = app.grantedPermissions.any { it in BACKGROUND_OR_OVERLAY_PERMS }
 
             val level = when {
                 hasBgOrOverlay && (hasMic || hasCamera) -> SensorAccessLevel.ELEVATED_COMBO

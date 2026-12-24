@@ -103,7 +103,7 @@ class SolWhaleApi(
                 connectTimeout = 12_000
                 readTimeout = 18_000
                 setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", "SolWhale-Android/1.0.0")
+                setRequestProperty("User-Agent", "SolWhale-Android/2.1.0")
             }
             readResponse(conn)
         } catch (_: Exception) {
@@ -123,7 +123,7 @@ class SolWhaleApi(
                 readTimeout = 18_000
                 setRequestProperty("Accept", "application/json")
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                setRequestProperty("User-Agent", "SolWhale-Android/1.0.0")
+                setRequestProperty("User-Agent", "SolWhale-Android/2.1.0")
             }
             OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
                 writer.write(jsonBody)

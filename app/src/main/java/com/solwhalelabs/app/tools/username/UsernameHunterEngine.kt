@@ -59,24 +59,42 @@ object UsernameHunterEngine {
     fun buildTargets(handle: String): List<Pair<String, String>> =
         platforms.map { it.name to it.urlTemplate.replace("{handle}", handle) }
 
-    fun classifyHttpResponse(
-        platform: String,
-        statusCode: Int,
-        bodySnippet: String? = null,
-    ): HandleStatus {
-        val lower = bodySnippet?.lowercase(Locale.ROOT).orEmpty()
-        return when (statusCode) {
-            404, 410 -> HandleStatus.NOT_FOUND
-            200 -> {
-                val softNotFound = when (platform) {
-                    "Hacker News" -> lower.contains("no such user")
-                    "Reddit" -> lower.contains("sorry, nobody on reddit goes by that name") || lower.contains("user not found")
-                    "Instagram" -> lower.contains("page isn't available") || lower.contains("sorry, this page")
-                    "TikTok" -> lower.contains("couldn't find this account")
-                    "Medium" -> lower.contains("404") && lower.contains("out of nothing")
-                    else -> false
+    fun classifyHttpResponse(platform: String, httpCode: Int, bodySnippet: String): HandleStatus {
+        val low = bodySnippet.lowercase(Locale.ROOT)
+        val spaPlatforms = setOf("X", "TikTok", "Instagram", "Twitch")
+        return when {
+            httpCode == 404 || httpCode == 410 -> HandleStatus.NOT_FOUND
+            httpCode == 403 || httpCode == 429 || httpCode >= 500 -> HandleStatus.UNCONFIRMED
+            httpCode in 200..299 -> {
+                val notFoundMarkers = listOf(
+                    "page not found",
+                    "not found",
+                    "doesn’t exist",
+                    "couldn’t find",
+                    "isn’t available",
+                    "doesn't exist",
+                    "does not exist",
+                    "couldn't find this account",
+                    "sorry, this page isn't available",
+                    "this account doesn't exist",
+                    "nobody on reddit goes by that name",
+                    "user not found",
+                    "no such user",
+                    "\"error\":404",
+                )
+                if (notFoundMarkers.any { low.contains(it) }) {
+                    HandleStatus.NOT_FOUND
+                } else if (platform in spaPlatforms) {
+                    // Opaque JS-SPA shells return HTTP 200 even for nonexistent handles;
+                    // require an explicit profile meta/title marker or report UNCONFIRMED honestly.
+                    val hasPositiveMarker = low.contains("og:title") &&
+                        !low.contains("log in") &&
+                        !low.contains("login") &&
+                        !low.contains("sign up")
+                    if (hasPositiveMarker) HandleStatus.FOUND else HandleStatus.UNCONFIRMED
+                } else {
+                    HandleStatus.FOUND
                 }
-                if (softNotFound) HandleStatus.NOT_FOUND else HandleStatus.FOUND
             }
             else -> HandleStatus.UNCONFIRMED
         }
@@ -105,7 +123,7 @@ object UsernameHunterEngine {
                 val code = conn.responseCode
                 val snippet = if (code == 200) {
                     runCatching {
-                        val buf = CharArray(4096)
+                        val buf = CharArray(32768)
                         val n = conn.inputStream.bufferedReader().use { it.read(buf) }
                         if (n > 0) String(buf, 0, n) else ""
                     }.getOrDefault("")

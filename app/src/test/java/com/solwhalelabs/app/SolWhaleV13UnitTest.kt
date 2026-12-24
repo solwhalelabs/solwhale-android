@@ -132,7 +132,7 @@ class SolWhaleV13UnitTest {
     @Test
     fun toolsTab_suiteRowsMatchSpecAndDirectory() {
         assertEquals(
-            listOf("Room Sweep", "Phone Wiretap Check", "Scam Shield", "Shadow Map", "Leak Watch", "Data-Broker Takedown", "Panic Wipe", "Stalker Tracker Sweep", "Evil-Twin Wi-Fi Trap", "Mic & Camera Tripwire", "USB Juice-Jacking Guard", "Fake-Vault Intruder Log", "Ghost Radar", "Spoof-a-CEO Simulator", "Live Leak X-Ray", "PassGen Vault", "2FA Authenticator", "App Permission Spy", "Link Unshortener", "Photo Cleaner", "Hacker's-Eye Dossier", "Canary Trap Link", "Disguise Mode", "Burner Email Aliases", "Wallet Drainer Simulator", "Secret Dead-Drop", "Username Ghost Hunter", "Photo GPS X-Ray"),
+            listOf("Room Sweep", "Phone Wiretap Check", "Scam Shield", "Shadow Map", "Leak Watch", "Data-Broker Takedown", "Panic Wipe", "Stalker Tracker Sweep", "Evil-Twin Wi-Fi Trap", "Mic & Camera Tripwire", "USB Juice-Jacking Guard", "Fake-Vault Intruder Log", "Ghost Radar", "Spoof-a-CEO Simulator", "Live Leak X-Ray", "PassGen Vault", "2FA Authenticator", "App Permission Spy", "Link Unshortener", "Photo Cleaner", "Hacker's-Eye Dossier", "Canary Trap Link", "Disguise Mode", "Email Tag & Domain Aliases", "Wallet Drainer Simulator", "Secret Dead-Drop", "Username Ghost Hunter", "Photo GPS X-Ray"),
             securitySuiteRows.map { it.title },
         )
         securitySuiteRows.forEach { row ->

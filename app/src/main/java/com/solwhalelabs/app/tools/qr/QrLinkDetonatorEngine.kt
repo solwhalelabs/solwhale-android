@@ -343,7 +343,7 @@ object QrLinkDetonatorEngine {
         val h = host.lowercase().trim().trim('[', ']')
         if (h.isEmpty()) return true
         if (h == "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".lan")) return true
-        if (h == "::1" || h.startsWith("fe80:") || h.startsWith("fc") || h.startsWith("fd")) return true
+        if (h == "::1" || h.startsWith("fe80:") || (h.contains(':') && (h.startsWith("fc") || h.startsWith("fd")))) return true
         if (IPV4_REGEX.matches(h)) {
             val parts = h.split('.').mapNotNull { it.toIntOrNull() }
             if (parts.size != 4 || parts.any { it !in 0..255 }) return true

@@ -57,7 +57,7 @@ fun AppPermissionSpyScreen(onClose: () -> Unit) {
                 onClick = { alerts = PermissionSpyAnalyzer.scanDevice(context) },
                 modifier = Modifier.fillMaxWidth().height(46.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
+                colors = ButtonDefaults.buttonColors(containerColor = SolWhaleColors.ButtonPrimaryBg, contentColor = SolWhaleColors.ButtonPrimaryFg),
             ) {
                 Text("Rescan installed apps", fontWeight = FontWeight.SemiBold)
             }

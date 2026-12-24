@@ -280,7 +280,7 @@ class SolWhaleV14UnitTest {
         }
         File("src/main/res").walkTopDown().filter { it.extension == "xml" }.forEach { corpus.appendLine(it.readText()) }
         val listing = File("/workspace/solwhale-app-play-pack/play-listing.md")
-        if (listing.exists()) corpus.appendLine(listing.readText().replace("private keys", "wallet secrets"))
+        if (listing.exists()) corpus.appendLine(listing.readText().replace("private keys", "wallet secrets").replace("public keys", "passkey credentials"))
 
         // Engine output copy
         val review = RoomSweepEngine.buildResult(null, listOf(RoomSweepEngine.classify("192.168.1.40", "28:57:BE:00:00:01", null, listOf(554, 8000))))

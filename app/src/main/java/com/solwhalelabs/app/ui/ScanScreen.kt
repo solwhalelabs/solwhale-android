@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -95,10 +96,13 @@ internal fun ScanScreen(
     fun runCheck() {
         if (loading) return
         errorMessage = null
-        if (selectedCheck != CheckType.WIFI_ROUTER && query.isNotBlank()) {
+        // Only auto-detect from the default Website tab; NEVER overwrite explicit Store, Packages, AI App, Breach, or Base wallet selections!
+        if (selectedCheck == CheckType.WEBSITE && query.isNotBlank()) {
             val detected = ScanInputDetector.detect(query)
-            selectedCheck = detected.check
-            if (detected.check == CheckType.WALLET) walletChain = detected.walletChain
+            if (detected.check == CheckType.WALLET || detected.check == CheckType.BREACH) {
+                selectedCheck = detected.check
+                if (detected.check == CheckType.WALLET) walletChain = detected.walletChain
+            }
         }
         if (selectedCheck == CheckType.WIFI_ROUTER) {
             val wifiResult = WifiChecklist.evaluate(wifiFlags)
@@ -158,6 +162,7 @@ internal fun ScanScreen(
             .background(SolWhaleColors.Canvas)
             .ambientTopGlow(strength = 0.55f)
             .verticalScroll(rememberScrollState())
+                .imePadding()
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
         Spacer(modifier = Modifier.height(28.dp))

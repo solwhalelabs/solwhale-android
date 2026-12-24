@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,6 +55,7 @@ fun LinkUnshortenerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -63,18 +65,15 @@ fun LinkUnshortenerScreen(
                 fontSize = 13.sp,
             )
             OutlinedTextField(
+                shape = RoundedCornerShape(14.dp),
                 value = urlInput,
                 onValueChange = { urlInput = it; errorMsg = null },
                 label = { Text("Shortened link") },
                 placeholder = { Text("https://t.co/...") },
                 singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri, imeAction = androidx.compose.ui.text.input.ImeAction.Go),
                 modifier = Modifier.fillMaxWidth(),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF3B82F6),
-                    unfocusedBorderColor = Color(0xFF262A35),
-                    focusedTextColor = SolWhaleColors.TextPrimary,
-                    unfocusedTextColor = SolWhaleColors.TextPrimary,
-                ),
+                colors = DarkFieldColors(),
             )
             Button(
                 onClick = {
@@ -89,7 +88,7 @@ fun LinkUnshortenerScreen(
                 enabled = !loading && urlInput.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().height(46.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
+                colors = ButtonDefaults.buttonColors(containerColor = SolWhaleColors.ButtonPrimaryBg, contentColor = SolWhaleColors.ButtonPrimaryFg),
             ) {
                 if (loading) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.height(20.dp))
                 else Text("Expand link", fontWeight = FontWeight.SemiBold)

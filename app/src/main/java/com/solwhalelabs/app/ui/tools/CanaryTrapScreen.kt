@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,6 +73,7 @@ fun CanaryTrapScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -125,32 +127,24 @@ fun CanaryTrapScreen(
                 }
 
                 OutlinedTextField(
+                    shape = RoundedCornerShape(14.dp),
                     value = label,
                     onValueChange = { label = it; errorMsg = null },
                     label = { Text("Canary label") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ToolsPalette.PrimaryBlue,
-                        unfocusedBorderColor = Color(0xFF262A35),
-                        focusedTextColor = SolWhaleColors.TextPrimary,
-                        unfocusedTextColor = SolWhaleColors.TextPrimary,
-                    ),
+                    colors = DarkFieldColors(),
                 )
 
                 OutlinedTextField(
+                    shape = RoundedCornerShape(14.dp),
                     value = customAlertUrl,
                     onValueChange = { customAlertUrl = it; errorMsg = null },
-                    label = { Text("Your HTTPS alert webhook URL (optional)") },
-                    placeholder = { Text("https://hooks.example.com/canary") },
+                    label = { Text("Your HTTPS alert webhook URL") },
+                    placeholder = { Text("https://your-webhook-endpoint/canary") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ToolsPalette.PrimaryBlue,
-                        unfocusedBorderColor = Color(0xFF262A35),
-                        focusedTextColor = SolWhaleColors.TextPrimary,
-                        unfocusedTextColor = SolWhaleColors.TextPrimary,
-                    ),
+                    colors = DarkFieldColors(),
                 )
 
                 if (errorMsg != null) {
@@ -190,7 +184,7 @@ fun CanaryTrapScreen(
                     },
                     modifier = Modifier.fillMaxWidth().height(46.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ToolsPalette.PrimaryBlue),
+                    colors = ButtonDefaults.buttonColors(containerColor = SolWhaleColors.ButtonPrimaryBg, contentColor = SolWhaleColors.ButtonPrimaryFg),
                 ) {
                     Text("Create canary trap", fontWeight = FontWeight.SemiBold)
                 }

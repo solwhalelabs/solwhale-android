@@ -1,6 +1,8 @@
 package com.solwhalelabs.app.ui.tools
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -130,8 +132,10 @@ private fun CameraAndRouterPanel(
         result = null
         scope.launch {
             runCatching {
+                val mainHandler = Handler(Looper.getMainLooper())
                 RoomSweepEngine.sweep(context, snapshot) { scanned, total ->
-                    progress = if (total > 0) scanned.toFloat() / total else 0f
+                    val frac = if (total > 0) scanned.toFloat() / total else 0f
+                    mainHandler.post { progress = frac }
                 }
             }.onSuccess { result = it }
                 .onFailure { error = "The sweep could not finish. Check the Wi-Fi connection and try again." }

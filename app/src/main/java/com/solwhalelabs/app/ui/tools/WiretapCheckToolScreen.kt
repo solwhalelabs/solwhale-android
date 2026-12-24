@@ -136,7 +136,7 @@ private fun openWiretapSettings(context: Context, target: WiretapSettings) {
 }
 
 @Composable
-fun WiretapCheckToolScreen(onClose: () -> Unit) {
+fun WiretapCheckToolScreen(onClose: () -> Unit, onCompleted: (exposureCount: Int) -> Unit = {}) {
     val context = LocalContext.current
     var scanning by remember { mutableStateOf(false) }
     var step by remember { mutableIntStateOf(0) }
@@ -157,6 +157,7 @@ fun WiretapCheckToolScreen(onClose: () -> Unit) {
             step = i
         }
         report = result
+        result?.let { r -> onCompleted(r.rows.count { it.status == WiretapStatus.WARNING }) }
         scanning = false
     }
 

@@ -50,10 +50,10 @@ class SolWhaleV200UnitTest {
 
     @Test
     fun versionManifestPermissionsAndDirectoryConfiguredForV200() {
-        assertEquals("2.0.0", APP_VERSION_LABEL)
+        assertEquals("2.1.0", APP_VERSION_LABEL)
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 20"))
-        assertTrue(gradle.contains("""versionName = "2.0.0""""))
+        assertTrue(gradle.contains("versionCode = 21"))
+        assertTrue(gradle.contains("""versionName = "2.1.0""""))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
 
         val manifest = File("src/main/AndroidManifest.xml").readText()

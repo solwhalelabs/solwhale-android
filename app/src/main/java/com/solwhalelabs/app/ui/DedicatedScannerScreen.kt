@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -69,6 +70,9 @@ data class ScannerLaunch(
 internal fun dedicatedScannerTitle(check: CheckType): String = when (check) {
     CheckType.WALLET -> "Wallet Scanner"
     CheckType.AI_APP -> "AI App Scanner"
+    CheckType.STORE -> "Online Store Scanner"
+    CheckType.PACKAGES -> "Packages Scanner"
+    CheckType.BREACH -> "Email Breach Scanner"
     else -> "Website & Email Scanner"
 }
 
@@ -104,12 +108,18 @@ internal val dedicatedScannerRows: List<DedicatedScannerRow> = listOf(
 private fun examplesFor(check: CheckType): List<String> = when (check) {
     CheckType.WALLET -> emptyList()
     CheckType.AI_APP -> listOf("my-app.lovable.app", "my-site.vercel.app", "my-app.replit.app")
+    CheckType.STORE -> listOf("shop.example.com", "store.brand.co")
+    CheckType.PACKAGES -> listOf("npm:lodash", "pypi:requests")
+    CheckType.BREACH -> listOf("name@example.com")
     else -> listOf("example.com", "https://shop.example.com", "name@example.com")
 }
 
 private fun placeholderFor(check: CheckType): String = when (check) {
     CheckType.WALLET -> "Paste Solana or 0x wallet address"
     CheckType.AI_APP -> "Enter AI app URL..."
+    CheckType.STORE -> "Enter online store URL..."
+    CheckType.PACKAGES -> "Enter package name (npm/PyPI)..."
+    CheckType.BREACH -> "Enter email address..."
     else -> "Enter domain, URL, or email..."
 }
 
@@ -142,6 +152,9 @@ internal fun DedicatedScannerScreen(
             val outcome = when (check) {
                 CheckType.WALLET -> api.scanWallet(query, walletChain)
                 CheckType.AI_APP -> api.scanAiApp(query)
+                CheckType.STORE -> api.scanStore(query)
+                CheckType.PACKAGES -> api.scanPackages(query)
+                CheckType.BREACH -> api.scanBreach(query)
                 else -> if (InputGuard.isValidEmail(query)) api.scanBreach(query) else api.scanWebsite(query)
             }
             loading = false
@@ -173,6 +186,7 @@ internal fun DedicatedScannerScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -290,15 +304,15 @@ internal fun DedicatedScannerScreen(
                     .fillMaxWidth()
                     .heightIn(min = 50.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(if (ready) ToolsPalette.PrimaryBlue else ToolsPalette.PrimaryBlue.copy(alpha = 0.35f))
+                    .background(if (ready) SolWhaleColors.ButtonPrimaryBg else SolWhaleColors.ButtonPrimaryBg.copy(alpha = 0.35f))
                     .clickable(enabled = ready) { runScan() }
                     .semantics { contentDescription = "Run scan" },
                 contentAlignment = Alignment.Center,
             ) {
                 if (loading) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = ToolsPalette.White)
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = SolWhaleColors.ButtonPrimaryFg)
                 } else {
-                    Text("Scan", color = ToolsPalette.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Scan", color = SolWhaleColors.ButtonPrimaryFg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 

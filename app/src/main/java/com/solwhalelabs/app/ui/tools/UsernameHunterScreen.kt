@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -65,6 +66,7 @@ fun UsernameHunterScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -85,18 +87,14 @@ fun UsernameHunterScreen(
                     lineHeight = 19.sp,
                 )
                 OutlinedTextField(
+                    shape = RoundedCornerShape(14.dp),
                     value = handle,
                     onValueChange = { handle = it; errorMsg = null },
                     label = { Text("Username or @handle") },
                     placeholder = { Text("e.g. solwhale") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ToolsPalette.PrimaryBlue,
-                        unfocusedBorderColor = Color(0xFF262A35),
-                        focusedTextColor = SolWhaleColors.TextPrimary,
-                        unfocusedTextColor = SolWhaleColors.TextPrimary,
-                    ),
+                    colors = DarkFieldColors(),
                 )
                 if (errorMsg != null) Text(errorMsg!!, color = ToolsPalette.RiskCoral, fontSize = 12.sp)
                 Button(
@@ -116,7 +114,7 @@ fun UsernameHunterScreen(
                     enabled = !loading,
                     modifier = Modifier.fillMaxWidth().height(46.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ToolsPalette.PrimaryBlue),
+                    colors = ButtonDefaults.buttonColors(containerColor = SolWhaleColors.ButtonPrimaryBg, contentColor = SolWhaleColors.ButtonPrimaryFg),
                 ) {
                     if (loading) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)

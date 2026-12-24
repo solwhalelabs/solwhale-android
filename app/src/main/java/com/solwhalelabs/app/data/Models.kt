@@ -16,7 +16,7 @@ enum class CheckType(
         subtitle = "Checks account hijacking exposure, fake invoices, domain spoofing, leaked files, and DDoS hardening.",
         placeholder = "yourdomain.com",
         buttonLabel = "Run Check",
-        defaultPlanId = "website-watchdog-19",
+        defaultPlanId = "shield",
     ),
     AI_APP(
         id = "ai_app",
@@ -25,7 +25,7 @@ enum class CheckType(
         subtitle = "Checks Lovable, Bolt, v0, and Replit apps for exposed databases, leaked API keys, and open admin routes.",
         placeholder = "your-app.lovable.app",
         buttonLabel = "Run Check",
-        defaultPlanId = "ai-app-lockdown-149",
+        defaultPlanId = "command",
     ),
     STORE(
         id = "store",
@@ -34,7 +34,7 @@ enum class CheckType(
         subtitle = "Checks WordPress, WooCommerce, and Shopify stores for checkout card skimmers and takeover risks.",
         placeholder = "yourstore.com",
         buttonLabel = "Run Check",
-        defaultPlanId = "store-lockdown-149",
+        defaultPlanId = "command",
     ),
     WIFI_ROUTER(
         id = "wifi_router",
@@ -43,7 +43,7 @@ enum class CheckType(
         subtitle = "Interactive on-device checklist for router takeover ports, camera stream leaks, and home Wi-Fi defence.",
         placeholder = "",
         buttonLabel = "Build Action Plan",
-        defaultPlanId = "ddos-bot-lockdown-249",
+        defaultPlanId = "shield",
     ),
     WALLET(
         id = "wallet",
@@ -52,7 +52,7 @@ enum class CheckType(
         subtitle = "Read-only check for Solana and EVM drainer approvals, delegates, and EIP-7702 delegation. Paste address only.",
         placeholder = "Paste Solana or 0x wallet address",
         buttonLabel = "Run Check",
-        defaultPlanId = "website-watchdog-19",
+        defaultPlanId = "shield",
     ),
     PACKAGES(
         id = "packages",
@@ -61,7 +61,7 @@ enum class CheckType(
         subtitle = "Inspects a GitHub repo URL or pasted package.json for malicious install scripts and typosquat packages.",
         placeholder = "https://github.com/owner/repo or paste package.json",
         buttonLabel = "Run Check",
-        defaultPlanId = "ai-app-lockdown-149",
+        defaultPlanId = "command",
     ),
     BREACH(
         id = "breach",
@@ -70,7 +70,7 @@ enum class CheckType(
         subtitle = "Checks whether an email address appears in known credential leaks. Addresses are not stored or logged.",
         placeholder = "you@company.com",
         buttonLabel = "Run Check",
-        defaultPlanId = "fake-invoice-lockdown-99",
+        defaultPlanId = "shield",
     ),
 }
 
@@ -143,67 +143,27 @@ object Catalog {
 
     val allPlans: List<PlanItem> = listOf(
         PlanItem(
-            id = "website-watchdog-19",
+            id = "shield",
             category = PlanCategory.MONTHLY,
-            title = "24/7 Website & Email Watchdog",
+            title = "Shield",
             priceLabel = "$4.99/mo",
-            summary = "Continuous checks for account hijacking exposure, domain spoofing, leaked files, and downtime.",
+            summary = "Scam Shield alerts, Leak Watch, Room Sweep, Wi-Fi & Router checks, Data-Broker Takedown, and encrypted PassGen Vault.",
             checkoutUrl = "play://plans",
         ),
         PlanItem(
-            id = "agency-scanner-99",
+            id = "command",
             category = PlanCategory.MONTHLY,
-            title = "Agency White-Label Website Scanner",
-            priceLabel = "$19.99/mo",
-            summary = "Client-ready anti-hacking reports across multiple domains under your own agency brand.",
-            checkoutUrl = "play://plans",
-        ),
-        PlanItem(
-            id = "ai-app-watch-49",
-            category = PlanCategory.MONTHLY,
-            title = "Continuous AI App Watch",
+            title = "Command",
             priceLabel = "$9.99/mo",
-            summary = "Ongoing monitoring for Lovable, Bolt, v0, and Replit apps against leaked keys and open tables.",
+            summary = "Everything in Shield plus Shadow Map, Spoof-a-CEO, Hacker’s-Eye, Ghost Radar, Secret Dead-Drop, and Canary Traps.",
             checkoutUrl = "play://plans",
         ),
         PlanItem(
-            id = "store-skimmer-watch-99",
+            id = "apex",
             category = PlanCategory.MONTHLY,
-            title = "Store Skimmer & Hack Watch",
+            title = "Apex",
             priceLabel = "$19.99/mo",
-            summary = "Continuous storefront watch for checkout card skimmers, rogue scripts, and admin takeover risks.",
-            checkoutUrl = "play://plans",
-        ),
-        PlanItem(
-            id = "ai-app-lockdown-149",
-            category = PlanCategory.ONE_TIME,
-            title = "AI-Built App Lockdown",
-            priceLabel = "$149",
-            summary = "Full one-time lockdown for AI-built apps: database rules, key rotation, and access controls.",
-            checkoutUrl = "play://plans",
-        ),
-        PlanItem(
-            id = "store-lockdown-149",
-            category = PlanCategory.ONE_TIME,
-            title = "Store Lockdown",
-            priceLabel = "$149",
-            summary = "One-time hardening for WordPress, WooCommerce, and Shopify stores to block skimmers and takeovers.",
-            checkoutUrl = "play://plans",
-        ),
-        PlanItem(
-            id = "fake-invoice-lockdown-99",
-            category = PlanCategory.ONE_TIME,
-            title = "Stop Fake Invoices & Domain Theft",
-            priceLabel = "$99",
-            summary = "Locks down SPF, DKIM, DMARC, and registrar protection so attackers cannot spoof your domain.",
-            checkoutUrl = "play://plans",
-        ),
-        PlanItem(
-            id = "ddos-bot-lockdown-249",
-            category = PlanCategory.ONE_TIME,
-            title = "Stay Online — DDoS & Bot Lockdown",
-            priceLabel = "$249",
-            summary = "Hands-on DDoS hardening, bot filtering, and origin protection so attacks do not knock you offline.",
+            summary = "Everything in Command plus full access across every SolWhale Labs tool and priority email support.",
             checkoutUrl = "play://plans",
         ),
     )
@@ -324,7 +284,7 @@ object WifiChecklist {
             riskLevel = highest,
             items = items,
             nextSteps = nextSteps,
-            recommendedPlan = Catalog.planById("ddos-bot-lockdown-249"),
+            recommendedPlan = Catalog.planById("shield"),
             metadata = listOf(
                 "Mode" to "On-device checklist (zero invasive permissions)",
                 "Flagged items" to "$exposedCount of " + questions.size,

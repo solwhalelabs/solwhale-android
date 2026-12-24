@@ -53,7 +53,7 @@ fun ExifStripperToolScreen(
     var busy by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
+        contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) {
             selectedUri = uri
@@ -100,7 +100,7 @@ fun ExifStripperToolScreen(
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
-                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    picker.launch(arrayOf("image/*"))
                 },
             )
 

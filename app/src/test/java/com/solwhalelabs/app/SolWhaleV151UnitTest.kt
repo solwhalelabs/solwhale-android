@@ -26,17 +26,17 @@ class SolWhaleV151UnitTest {
     @Test
     fun carousel_cardsHaveExactBulletsCtasAndPlayProducts() {
         val (shield, command, apex) = PlansCatalog.carouselCards
-        assertEquals(listOf("Live Scam Shield for incoming SMS & WhatsApp", "Room Sweep hidden camera & magnetic sensor scans", "Wi-Fi Radar & router hardening checks", "Personal breach & leaked-password alerts", "Unlimited Phone Wiretap & fake-email checks"), shield.bullets)
-        assertEquals(listOf("Everything in Shield", "Continuous Shadow Map watch (up to 5 domains)", "Fake invoice & email spoofing alerts", "Exposed login, API & store checkout monitoring", "Monthly plain-English exposure report", "Priority support when an alert fires"), command.bullets)
-        assertEquals(listOf("Everything in Command", "Unlimited domains, subdomains & cloud endpoints", "Lookalike domain & brand impersonation alerts", "Weekly security reports", "Priority spoofed-site & scam takedown help", "Direct lockdown guidance on new exposures"), apex.bullets)
+        assertEquals(listOf("Scam Shield alerts, Leak Watch & Live Leak X-Ray", "Room Sweep, Wi-Fi & Router checks & Data-Broker Takedown", "Encrypted PassGen Vault, Duress PIN & 2FA Authenticator"), shield.bullets)
+        assertEquals(listOf("Everything in Shield", "Shadow Map, Spoof-a-CEO & Hacker’s-Eye domain checks", "Ghost Radar, Secret Dead-Drop, Burner Aliases & Canary Traps"), command.bullets)
+        assertEquals(listOf("Everything in Command", "Full suite across every SolWhale Labs protection & utility tool", "Priority email support from the SolWhale Labs team"), apex.bullets)
         assertEquals(listOf("Get Shield", "Get Command", "Get Apex"), PlansCatalog.carouselCards.map { it.ctaLabel })
-        assertEquals(listOf(5, 6, 6), PlansCatalog.carouselCards.map { it.bullets.size })
+        assertEquals(listOf(3, 3, 3), PlansCatalog.carouselCards.map { it.bullets.size })
         assertEquals(
             listOf(BillingProducts.SHIELD_MONTHLY, BillingProducts.COMMAND_MONTHLY, BillingProducts.APEX_MONTHLY),
             PlansCatalog.carouselCards.map { it.productId },
         )
         assertEquals(listOf("$4.99/mo", "$9.99/mo", "$19.99/mo"), PlansCatalog.carouselCards.map { it.fallbackPrice })
-        assertEquals("Billed via Google Play · Cancel any time", PlansCatalog.BILLING_CAPTION)
+        assertEquals("Renews automatically each month via Google Play unless cancelled before renewal.", PlansCatalog.BILLING_CAPTION)
         assertEquals("Get Shield", PlansCatalog.UPGRADE_SHEET_CTA)
     }
 

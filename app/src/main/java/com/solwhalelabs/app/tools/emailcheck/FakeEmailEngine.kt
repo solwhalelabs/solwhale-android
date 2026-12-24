@@ -182,7 +182,7 @@ object FakeEmailEngine {
 
     fun domainOfAddress(value: String?): String? {
         if (value.isNullOrBlank()) return null
-        val angle = Regex("<([^>]+)>").find(value)?.groupValues?.get(1) ?: value
+        val angle = Regex("<([^>]+)>").findAll(value).lastOrNull()?.groupValues?.get(1) ?: value
         val at = angle.lastIndexOf('@')
         if (at < 0) return null
         return angle.substring(at + 1).trim().trim('>', '"', ' ', ';').lowercase(Locale.ROOT).ifEmpty { null }

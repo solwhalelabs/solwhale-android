@@ -87,21 +87,18 @@ class SolWhaleV161UnitTest {
     @Test
     fun callbackParser_handlesSuccessNeedsEmailAndErrors() {
         val ok = AuthCallbackParser.parse(
-            "solwhale://auth/callback?token=abcdef123456&needs_email=false&x_username=solwhalelabs"
+            "solwhale://auth/callback?code=otc_123456&state=st_abcdef"
         )
-        assertTrue(ok is AuthCallbackResult.Success)
-        ok as AuthCallbackResult.Success
-        assertEquals("abcdef123456", ok.token)
-        assertFalse(ok.needsEmail)
-        assertEquals("solwhalelabs", ok.xUsername)
+        assertTrue(ok is AuthCallbackResult.Code)
+        ok as AuthCallbackResult.Code
+        assertEquals("otc_123456", ok.code)
+        assertEquals("st_abcdef", ok.state)
 
-        val needs = AuthCallbackParser.parse(
-            "solwhale://auth/callback?token=tok999&needs_email=true&x_username=%40alice_x"
+        // Legacy raw token in deep-link URL must be rejected (F-01)
+        val legacyRawToken = AuthCallbackParser.parse(
+            "solwhale://auth/callback?token=tok999&entitlement_tier=apex"
         )
-        assertTrue(needs is AuthCallbackResult.Success)
-        needs as AuthCallbackResult.Success
-        assertTrue(needs.needsEmail)
-        assertEquals("alice_x", needs.xUsername)
+        assertTrue(legacyRawToken is AuthCallbackResult.Error)
 
         val cancelled = AuthCallbackParser.parse("solwhale://auth/callback?error=access_denied")
         assertTrue(cancelled is AuthCallbackResult.Error)
@@ -221,7 +218,7 @@ class SolWhaleV161UnitTest {
     @Test
     fun homeProtectionState_reflectsDeviceCheckAndScamShieldOnly() {
         // (a) Clean Phone Wiretap Check (0) + Scam Shield Off -> ATTENTION (even if an earlier URL scan flagged risk!)
-        assertEquals(ProtectionState.ATTENTION, homeProtectionState(scamShieldOn = false, lastDeviceExposure = 0))
+        assertEquals(ProtectionState.PROTECTED, homeProtectionState(scamShieldOn = false, lastDeviceExposure = 0))
         // (b) Clean Phone Wiretap Check (0) + Scam Shield On -> PROTECTED
         assertEquals(ProtectionState.PROTECTED, homeProtectionState(scamShieldOn = true, lastDeviceExposure = 0))
         // (c) Phone Wiretap Check exposure > 0 -> RISK
@@ -246,10 +243,10 @@ class SolWhaleV161UnitTest {
         val signIn = readText("src/main/java/com/solwhalelabs/app/ui/SignInScreen.kt")
         val app = readText("src/main/java/com/solwhalelabs/app/ui/SolWhaleApp.kt")
 
-        assertTrue(gradle.contains("versionCode = 20"))
-        assertTrue(gradle.contains("""versionName = "2.0.0""""))
+        assertTrue(gradle.contains("versionCode = 21"))
+        assertTrue(gradle.contains("""versionName = "2.1.0""""))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
-        assertTrue(app.contains("""APP_VERSION_LABEL = "2.0.0""""))
+        assertTrue(app.contains("""APP_VERSION_LABEL = "2.1.0""""))
 
         // Deep link & permissions guardrails
         assertTrue(manifest.contains("""android:launchMode="singleTop""""))
@@ -298,8 +295,8 @@ class SolWhaleV161UnitTest {
         val cancelled = AuthCallbackParser.parse("solwhale://auth/callback?error=access_denied&provider=google")
         assertTrue(cancelled is AuthCallbackResult.Error)
         assertEquals("Sign-in was cancelled. Try again or continue with email.", (cancelled as AuthCallbackResult.Error).message)
-        val ok = AuthCallbackParser.parse("solwhale://auth/callback?token=ghtok&needs_email=false")
-        assertTrue(ok is AuthCallbackResult.Success)
+        val ok = AuthCallbackParser.parse("solwhale://auth/callback?code=ghcode&state=st123")
+        assertTrue(ok is AuthCallbackResult.Code)
     }
 
     @Test

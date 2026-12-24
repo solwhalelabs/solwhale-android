@@ -765,17 +765,17 @@ private fun PrimaryAuthButton(
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .clip(shape)
-            .background(if (enabled) ToolsPalette.PrimaryBlue else ToolsPalette.PrimaryBlue.copy(alpha = 0.45f))
+            .background(if (enabled) SolWhaleColors.ButtonPrimaryBg else SolWhaleColors.ButtonPrimaryBg.copy(alpha = 0.45f))
             .clickable(enabled = !loading) { onClick() }
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
         if (loading) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = SolWhaleColors.ButtonPrimaryFg)
         } else {
             Text(
                 text = label,
-                color = Color.White,
+                color = SolWhaleColors.ButtonPrimaryFg,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
             )

@@ -12,13 +12,16 @@ import com.solwhalelabs.app.data.LocalHistoryStore
 import com.solwhalelabs.app.tools.brokers.DataBrokerChecklistStore
 import com.solwhalelabs.app.tools.burner.BurnerAliasStore
 import com.solwhalelabs.app.tools.canary.CanaryTrapStore
+import com.solwhalelabs.app.tools.brokers.DataBrokerProfileStore
 import com.solwhalelabs.app.tools.deaddrop.DeadDropStore
 import com.solwhalelabs.app.tools.disguise.DisguiseModeManager
 import com.solwhalelabs.app.tools.intruder.IntruderLogStore
 import com.solwhalelabs.app.tools.eviltwin.EvilTwinBaselineStore
 import com.solwhalelabs.app.tools.leakwatch.LeakWatchStore
 import com.solwhalelabs.app.tools.passgen.PasswordVaultStore
+import com.solwhalelabs.app.tools.scam.ScamShieldPrefs
 import com.solwhalelabs.app.tools.totp.TotpVaultStore
+import com.solwhalelabs.app.tools.wifiradar.WifiChecklistPrefs
 import com.solwhalelabs.app.vault.VaultCrypto
 import com.solwhalelabs.app.vault.VaultLockManager
 
@@ -47,7 +50,10 @@ object PanicWipeController {
         runCatching { DisguiseModeManager.restoreDefault(appCtx); wiped.add("Disguise Mode") }
         runCatching { EvilTwinBaselineStore(appCtx).clear(); wiped.add("Wi-Fi Baselines") }
         runCatching { VaultLockManager(appCtx).wipePin(); wiped.add("Vault & Duress PINs") }
-        runCatching { LocalHistoryStore(appCtx).clearRecent(); wiped.add("Recent Scans") }
+        runCatching { DataBrokerProfileStore(appCtx).wipeAll(); wiped.add("Data-Broker Profile") }
+        runCatching { ScamShieldPrefs(appCtx).clearAlerts(); wiped.add("Scam Shield History") }
+        runCatching { WifiChecklistPrefs(appCtx).clear(); wiped.add("Wi-Fi Checklist") }
+        runCatching { LocalHistoryStore(appCtx).wipeAll(); wiped.add("Recent Scans & Counters") }
         runCatching { AuthSessionStore(appCtx).clear(); wiped.add("Signed-in Session") }
         runCatching { DataBrokerChecklistStore(appCtx).clear(); wiped.add("Broker Checklist") }
         val keyDestroyed = VaultCrypto.destroyKey()

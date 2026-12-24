@@ -160,7 +160,7 @@ fun MicCameraTripwireScreen(
                     },
                     modifier = Modifier.fillMaxWidth().height(46.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ToolsPalette.PrimaryBlue),
+                    colors = ButtonDefaults.buttonColors(containerColor = SolWhaleColors.ButtonPrimaryBg, contentColor = SolWhaleColors.ButtonPrimaryFg),
                 ) {
                     Text("Check installed apps", fontWeight = FontWeight.SemiBold)
                 }

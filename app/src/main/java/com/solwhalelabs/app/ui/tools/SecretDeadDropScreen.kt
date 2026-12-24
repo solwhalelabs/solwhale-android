@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,6 +34,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +65,7 @@ fun SecretDeadDropScreen(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
+    SecureScreenEffect()
     val store = remember(context) { DeadDropStore(context) }
     var tab by remember { mutableIntStateOf(0) } // 0 = Notes, 1 = Image PNG
     var notes by remember { mutableStateOf(store.loadAll()) }
@@ -81,10 +87,12 @@ fun SecretDeadDropScreen(
     var pendingStegoBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var unpackedMessage by remember { mutableStateOf<String?>(null) }
     var stegoStatus by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    var stegoBusy by remember { mutableStateOf(false) }
     var stegoError by remember { mutableStateOf<String?>(null) }
 
     val pickCarrierLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
+        contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) {
             carrierUri = uri
@@ -103,7 +111,8 @@ fun SecretDeadDropScreen(
                     bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
                 } ?: false
             }.getOrDefault(false)
-            pendingStegoBitmap = null
+            pendingStegoBitmap?.recycle()
+        pendingStegoBitmap = null
             stegoStatus = if (ok) "Lossless PNG saved with hidden encrypted note." else "Could not write the PNG file."
         }
     }
@@ -119,6 +128,7 @@ fun SecretDeadDropScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -152,9 +162,9 @@ fun SecretDeadDropScreen(
                 ) {
                     Text("Lock a note with a passphrase", color = SolWhaleColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Text("Encrypted 100% offline on this device. Copy the locked envelope to share offline or keep it in your local locker.", color = SolWhaleColors.TextSecondary, fontSize = 12.sp)
-                    OutlinedTextField(value = noteTitle, onValueChange = { noteTitle = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ToolsPalette.PrimaryBlue, unfocusedBorderColor = Color(0xFF262A35), focusedTextColor = SolWhaleColors.TextPrimary, unfocusedTextColor = SolWhaleColors.TextPrimary))
-                    OutlinedTextField(value = noteBody, onValueChange = { noteBody = it }, label = { Text("Secret note") }, modifier = Modifier.fillMaxWidth(), minLines = 2, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ToolsPalette.PrimaryBlue, unfocusedBorderColor = Color(0xFF262A35), focusedTextColor = SolWhaleColors.TextPrimary, unfocusedTextColor = SolWhaleColors.TextPrimary))
-                    OutlinedTextField(value = notePass, onValueChange = { notePass = it }, label = { Text("Passphrase") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ToolsPalette.PrimaryBlue, unfocusedBorderColor = Color(0xFF262A35), focusedTextColor = SolWhaleColors.TextPrimary, unfocusedTextColor = SolWhaleColors.TextPrimary))
+                    OutlinedTextField(value = noteTitle, onValueChange = { noteTitle = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = DarkFieldColors())
+                    OutlinedTextField(value = noteBody, onValueChange = { noteBody = it }, label = { Text("Secret note") }, modifier = Modifier.fillMaxWidth(), minLines = 2, colors = DarkFieldColors())
+                    OutlinedTextField(value = notePass, onValueChange = { notePass = it }, label = { Text("Passphrase") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), colors = DarkFieldColors())
                     if (noteError != null) Text(noteError!!, color = ToolsPalette.RiskCoral, fontSize = 12.sp)
                     if (noteStatus != null) Text(noteStatus!!, color = ToolsPalette.ProtectedEmerald, fontSize = 12.sp)
                     Button(
@@ -171,7 +181,7 @@ fun SecretDeadDropScreen(
                         },
                         modifier = Modifier.fillMaxWidth().height(44.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = ToolsPalette.PrimaryBlue),
+                        colors = ButtonDefaults.buttonColors(containerColor = SolWhaleColors.ButtonPrimaryBg, contentColor = SolWhaleColors.ButtonPrimaryFg),
                     ) {
                         Text("Encrypt & save note", fontWeight = FontWeight.SemiBold)
                     }
@@ -188,8 +198,8 @@ fun SecretDeadDropScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("Unlock a Dead-Drop envelope", color = SolWhaleColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    OutlinedTextField(value = envelopeIn, onValueChange = { envelopeIn = it; unlockedText = null }, label = { Text("Locked envelope") }, placeholder = { Text("SWDD1:...") }, modifier = Modifier.fillMaxWidth(), minLines = 2, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ToolsPalette.PrimaryBlue, unfocusedBorderColor = Color(0xFF262A35), focusedTextColor = SolWhaleColors.TextPrimary, unfocusedTextColor = SolWhaleColors.TextPrimary))
-                    OutlinedTextField(value = unlockPass, onValueChange = { unlockPass = it }, label = { Text("Passphrase") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ToolsPalette.PrimaryBlue, unfocusedBorderColor = Color(0xFF262A35), focusedTextColor = SolWhaleColors.TextPrimary, unfocusedTextColor = SolWhaleColors.TextPrimary))
+                    OutlinedTextField(value = envelopeIn, onValueChange = { envelopeIn = it; unlockedText = null }, label = { Text("Locked envelope") }, placeholder = { Text("SWDD1:...") }, modifier = Modifier.fillMaxWidth(), minLines = 2, colors = DarkFieldColors())
+                    OutlinedTextField(value = unlockPass, onValueChange = { unlockPass = it }, label = { Text("Passphrase") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), colors = DarkFieldColors())
                     OutlinedButton(
                         onClick = {
                             val dec = DeadDropCrypto.decryptEnvelope(envelopeIn, unlockPass)
@@ -239,15 +249,15 @@ fun SecretDeadDropScreen(
                     Text("Uses Android Photo Picker with zero storage permissions. Exports a lossless PNG so hidden encrypted data stays intact.", color = SolWhaleColors.TextSecondary, fontSize = 12.sp)
                     OutlinedButton(
                         onClick = {
-                            pickCarrierLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            pickCarrierLauncher.launch(arrayOf("image/*"))
                         },
                         modifier = Modifier.fillMaxWidth().height(44.dp),
                         shape = RoundedCornerShape(10.dp),
                     ) {
                         Text(if (carrierUri == null) "Pick image from gallery" else "Change selected image", color = SolWhaleColors.TextPrimary)
                     }
-                    OutlinedTextField(value = stegoSecret, onValueChange = { stegoSecret = it }, label = { Text("Secret message (for hiding)") }, modifier = Modifier.fillMaxWidth(), minLines = 2, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ToolsPalette.PrimaryBlue, unfocusedBorderColor = Color(0xFF262A35), focusedTextColor = SolWhaleColors.TextPrimary, unfocusedTextColor = SolWhaleColors.TextPrimary))
-                    OutlinedTextField(value = stegoPass, onValueChange = { stegoPass = it }, label = { Text("Passphrase") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ToolsPalette.PrimaryBlue, unfocusedBorderColor = Color(0xFF262A35), focusedTextColor = SolWhaleColors.TextPrimary, unfocusedTextColor = SolWhaleColors.TextPrimary))
+                    OutlinedTextField(value = stegoSecret, onValueChange = { stegoSecret = it }, label = { Text("Secret message (for hiding)") }, modifier = Modifier.fillMaxWidth(), minLines = 2, colors = DarkFieldColors())
+                    OutlinedTextField(value = stegoPass, onValueChange = { stegoPass = it }, label = { Text("Passphrase") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), colors = DarkFieldColors())
                     if (stegoError != null) Text(stegoError!!, color = ToolsPalette.RiskCoral, fontSize = 12.sp)
                     if (stegoStatus != null) Text(stegoStatus!!, color = ToolsPalette.ProtectedEmerald, fontSize = 12.sp)
 
@@ -260,35 +270,52 @@ fun SecretDeadDropScreen(
                                     stegoError = "Pick an image, enter a message, and use a passphrase (4+ chars)."
                                     return@Button
                                 }
-                                val bmp = runCatching {
-                                    context.contentResolver.openInputStream(uri)?.use { stream ->
-                                        val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
-                                        BitmapFactory.decodeStream(stream, null, opts)
+                                if (stegoBusy) return@Button
+                                scope.launch {
+                                    stegoBusy = true
+                                    stegoError = null
+                                    val resultBmp = withContext(Dispatchers.Default) {
+                                        var bmp: Bitmap? = null
+                                        try {
+                                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                                            var sample = 1
+                                            val maxSide = maxOf(bounds.outWidth, bounds.outHeight)
+                                            while (maxSide / sample > 2048) sample *= 2
+                                            val opts = BitmapFactory.Options().apply {
+                                                inSampleSize = sample
+                                                inPreferredConfig = Bitmap.Config.ARGB_8888
+                                            }
+                                            bmp = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+                                                ?: return@withContext null
+                                            val w = bmp.width
+                                            val h = bmp.height
+                                            val pixels = IntArray(w * h)
+                                            bmp.getPixels(pixels, 0, w, 0, 0, w, h)
+                                            bmp.recycle()
+                                            bmp = null
+                                            val enc = DeadDropCrypto.encryptBytes(stegoSecret.toByteArray(Charsets.UTF_8), stegoPass)
+                                            val embedded = PngStegoEngine.embed(pixels, enc) ?: return@withContext null
+                                            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+                                                setPixels(embedded, 0, w, 0, 0, w, h)
+                                            }
+                                        } catch (_: Throwable) {
+                                            bmp?.recycle()
+                                            null
+                                        }
                                     }
-                                }.getOrNull()
-                                if (bmp == null) {
-                                    stegoError = "Could not read that image."
-                                    return@Button
+                                    stegoBusy = false
+                                    if (resultBmp == null) {
+                                        stegoError = "Could not hide note in that image. Try a standard PNG or JPEG photo."
+                                    } else {
+                                        pendingStegoBitmap = resultBmp
+                                        savePngLauncher.launch("solwhale-deaddrop.png")
+                                    }
                                 }
-                                val w = bmp.width
-                                val h = bmp.height
-                                val pixels = IntArray(w * h)
-                                bmp.getPixels(pixels, 0, w, 0, 0, w, h)
-                                val enc = DeadDropCrypto.encryptBytes(stegoSecret.toByteArray(Charsets.UTF_8), stegoPass)
-                                val embedded = PngStegoEngine.embed(pixels, enc)
-                                if (embedded == null) {
-                                    stegoError = "Image is too small for this message. Pick a larger photo."
-                                    return@Button
-                                }
-                                val outBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                                outBmp.setPixels(embedded, 0, w, 0, 0, w, h)
-                                pendingStegoBitmap = outBmp
-                                stegoError = null
-                                savePngLauncher.launch("solwhale-deaddrop.png")
                             },
                             modifier = Modifier.weight(1f).height(44.dp),
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = ToolsPalette.PrimaryBlue),
+                            colors = ButtonDefaults.buttonColors(containerColor = SolWhaleColors.ButtonPrimaryBg, contentColor = SolWhaleColors.ButtonPrimaryFg),
                         ) {
                             Text("Hide & export PNG", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
@@ -300,27 +327,40 @@ fun SecretDeadDropScreen(
                                     stegoError = "Pick a PNG image and enter its passphrase."
                                     return@OutlinedButton
                                 }
-                                val bmp = runCatching {
-                                    context.contentResolver.openInputStream(uri)?.use { stream ->
-                                        val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
-                                        BitmapFactory.decodeStream(stream, null, opts)
-                                    }
-                                }.getOrNull()
-                                if (bmp == null) {
-                                    stegoError = "Could not decode image."
-                                    return@OutlinedButton
-                                }
-                                val pixels = IntArray(bmp.width * bmp.height)
-                                bmp.getPixels(pixels, 0, bmp.width, 0, 0, bmp.width, bmp.height)
-                                val extracted = PngStegoEngine.extract(pixels)
-                                val plain = extracted?.let { DeadDropCrypto.decryptBytes(it, stegoPass)?.toString(Charsets.UTF_8) }
-                                if (plain == null) {
-                                    stegoError = "No hidden Dead-Drop found or wrong passphrase."
-                                    unpackedMessage = null
-                                } else {
+                                if (stegoBusy) return@OutlinedButton
+                                scope.launch {
+                                    stegoBusy = true
                                     stegoError = null
-                                    stegoStatus = "Hidden note extracted on-device."
-                                    unpackedMessage = plain
+                                    val plain = withContext(Dispatchers.Default) {
+                                        var bmp: Bitmap? = null
+                                        try {
+                                            val opts = BitmapFactory.Options().apply {
+                                                inPreferredConfig = Bitmap.Config.ARGB_8888
+                                                inScaled = false
+                                                inPremultiplied = false
+                                            }
+                                            bmp = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+                                                ?: return@withContext null
+                                            val pixels = IntArray(bmp.width * bmp.height)
+                                            bmp.getPixels(pixels, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+                                            bmp.recycle()
+                                            bmp = null
+                                            val extracted = PngStegoEngine.extract(pixels)
+                                            extracted?.let { DeadDropCrypto.decryptBytes(it, stegoPass)?.toString(Charsets.UTF_8) }
+                                        } catch (_: Throwable) {
+                                            bmp?.recycle()
+                                            null
+                                        }
+                                    }
+                                    stegoBusy = false
+                                    if (plain == null) {
+                                        stegoError = "No hidden Dead-Drop found or wrong passphrase."
+                                        unpackedMessage = null
+                                    } else {
+                                        stegoError = null
+                                        stegoStatus = "Hidden note extracted on-device."
+                                        unpackedMessage = plain
+                                    }
                                 }
                             },
                             modifier = Modifier.weight(1f).height(44.dp),

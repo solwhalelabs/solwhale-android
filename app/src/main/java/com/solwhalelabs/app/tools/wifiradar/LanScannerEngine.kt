@@ -28,11 +28,11 @@ class LanScannerEngine(private val context: Context) {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
 
-        val activeNetwork = cm?.activeNetwork
-        val caps = activeNetwork?.let { cm.getNetworkCapabilities(it) }
+        val activeNetwork = runCatching { cm?.activeNetwork }.getOrNull()
+        val caps = activeNetwork?.let { cm?.getNetworkCapabilities(it) }
         val isWifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
         val isCaptivePortal = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true
-        val linkProps = activeNetwork?.let { cm.getLinkProperties(it) }
+        val linkProps = activeNetwork?.let { cm?.getLinkProperties(it) }
 
         var localIp = linkProps?.linkAddresses
             ?.map { it.address }
@@ -50,7 +50,7 @@ class LanScannerEngine(private val context: Context) {
             .orEmpty()
 
         @Suppress("DEPRECATION")
-        val wifiInfo = wm?.connectionInfo
+        val wifiInfo = runCatching { wm?.connectionInfo }.getOrNull()
         val linkSpeed = wifiInfo?.linkSpeed?.takeIf { it > 0 }
 
         if (localIp == null && wifiInfo != null && wifiInfo.ipAddress != 0) {
@@ -58,7 +58,7 @@ class LanScannerEngine(private val context: Context) {
         }
         if (gatewayIp == null && wm != null) {
             @Suppress("DEPRECATION")
-            val dhcpGateway = wm.dhcpInfo?.gateway ?: 0
+            val dhcpGateway = runCatching { wm.dhcpInfo?.gateway ?: 0 }.getOrDefault(0)
             if (dhcpGateway != 0) {
                 gatewayIp = LanValidator.intToIpv4LittleEndian(dhcpGateway)
             }
@@ -235,16 +235,8 @@ class LanScannerEngine(private val context: Context) {
         }
     }
 
-    private fun readLocalArpTableCleanly(): Map<String, String> {
-        return runCatching {
-            val arpFile = File("/proc/net/arp")
-            if (arpFile.exists() && arpFile.canRead()) {
-                OuiVendorDb.parseArpTable(arpFile.readText())
-            } else {
-                emptyMap()
-            }
-        }.getOrDefault(emptyMap())
-    }
+    /** Android 10+ blocks /proc/net/arp via SELinux; rely on SSDP, mDNS/hostname, HTTP banners, and open ports instead. */
+    private fun readLocalArpTableCleanly(): Map<String, String> = emptyMap()
 
     private fun discoverSsdpDevices(timeoutMs: Int): Map<String, SsdpDeviceInfo> {
         val discovered = HashMap<String, SsdpDeviceInfo>()

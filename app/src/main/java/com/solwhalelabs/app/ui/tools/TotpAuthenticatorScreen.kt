@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -56,7 +58,8 @@ fun TotpAuthenticatorScreen(
     val context = LocalContext.current
     val store = remember(context) { TotpVaultStore(context) }
     var unlocked by remember { mutableStateOf(false) }
-    var accounts by remember(unlocked) { mutableStateOf(if (unlocked) store.loadAll() else emptyList()) }
+    var isDecoyMode by remember { mutableStateOf(false) }
+    var accounts by remember(unlocked, isDecoyMode) { mutableStateOf(if (unlocked && !isDecoyMode) store.loadAll() else emptyList()) }
     var epochSec by remember { mutableLongStateOf(System.currentTimeMillis() / 1000L) }
     var uriOrSecret by remember { mutableStateOf("") }
     var issuerInput by remember { mutableStateOf("") }
@@ -64,10 +67,26 @@ fun TotpAuthenticatorScreen(
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var copiedId by remember { mutableStateOf<String?>(null) }
 
+    SecureScreenEffect()
+
     LaunchedEffect(unlocked) {
         while (unlocked) {
             epochSec = System.currentTimeMillis() / 1000L
             delay(1000L)
+        }
+    }
+    LaunchedEffect(copiedId) {
+        if (copiedId != null) {
+            delay(30_000L)
+            runCatching {
+                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                    cm?.clearPrimaryClip()
+                } else {
+                    cm?.setPrimaryClip(android.content.ClipData.newPlainText("", ""))
+                }
+            }
+            copiedId = null
         }
     }
 
@@ -77,9 +96,16 @@ fun TotpAuthenticatorScreen(
             VaultUnlockGate(
                 title = "Unlock 2FA Authenticator",
                 subtitle = "Offline 6-digit login codes, encrypted on this device",
-                onUnlocked = {
+                onUnlockedMode = { mode ->
+                    isDecoyMode = mode == com.solwhalelabs.app.vault.VaultUnlockMode.DECOY
+                    accounts = if (isDecoyMode) emptyList() else store.loadAll()
                     unlocked = true
-                    accounts = store.loadAll()
+                },
+                onUnlocked = {
+                    if (!unlocked) {
+                        unlocked = true
+                        accounts = if (isDecoyMode) emptyList() else store.loadAll()
+                    }
                 },
             )
         } else {
@@ -87,6 +113,7 @@ fun TotpAuthenticatorScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
+                .imePadding()
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -96,45 +123,33 @@ fun TotpAuthenticatorScreen(
                     fontSize = 13.sp,
                 )
                 OutlinedTextField(
+                    shape = RoundedCornerShape(14.dp),
                     value = uriOrSecret,
                     onValueChange = { uriOrSecret = it; errorMsg = null },
                     label = { Text("Setup link or setup key") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFF3B82F6),
-                        unfocusedBorderColor = Color(0xFF262A35),
-                        focusedTextColor = SolWhaleColors.TextPrimary,
-                        unfocusedTextColor = SolWhaleColors.TextPrimary,
-                    ),
+                    colors = DarkFieldColors(),
                 )
                 if (!uriOrSecret.trim().startsWith("otpauth://", ignoreCase = true)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
+                            shape = RoundedCornerShape(14.dp),
                             value = issuerInput,
                             onValueChange = { issuerInput = it },
                             label = { Text("Service") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = Color(0xFF3B82F6),
-                                unfocusedBorderColor = Color(0xFF262A35),
-                                focusedTextColor = SolWhaleColors.TextPrimary,
-                                unfocusedTextColor = SolWhaleColors.TextPrimary,
-                            ),
+                            colors = DarkFieldColors(),
                         )
                         OutlinedTextField(
+                            shape = RoundedCornerShape(14.dp),
                             value = accountInput,
                             onValueChange = { accountInput = it },
                             label = { Text("Account") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = Color(0xFF3B82F6),
-                                unfocusedBorderColor = Color(0xFF262A35),
-                                focusedTextColor = SolWhaleColors.TextPrimary,
-                                unfocusedTextColor = SolWhaleColors.TextPrimary,
-                            ),
+                            colors = DarkFieldColors(),
                         )
                     }
                 }
@@ -167,7 +182,7 @@ fun TotpAuthenticatorScreen(
                     },
                     modifier = Modifier.fillMaxWidth().height(46.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
+                    colors = ButtonDefaults.buttonColors(containerColor = SolWhaleColors.ButtonPrimaryBg, contentColor = SolWhaleColors.ButtonPrimaryFg),
                 ) {
                     Text("Add 2FA account", fontWeight = FontWeight.SemiBold)
                 }

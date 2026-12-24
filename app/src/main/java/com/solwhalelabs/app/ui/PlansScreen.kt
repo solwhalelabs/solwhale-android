@@ -21,8 +21,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -182,7 +185,7 @@ private fun PricingCardView(
                 .background(SolWhaleColors.GroupSurface)
                 .border(
                     width = if (highlighted) 1.5.dp else 1.dp,
-                    color = if (highlighted) PopularBlue else CardBorder,
+                    color = if (highlighted) Color.White.copy(alpha = 0.28f) else CardBorder,
                     shape = shape,
                 )
                 .clickable(enabled = canTap) { if (pid != null) onSubscribe(pid) }

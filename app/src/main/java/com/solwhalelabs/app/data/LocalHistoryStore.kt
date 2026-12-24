@@ -63,6 +63,10 @@ class LocalHistoryStore(context: Context) {
         prefs.edit().putInt(KEY_DEVICE_EXPOSURE, exposure.coerceAtLeast(0)).apply()
     }
 
+    fun wipeAll() {
+        prefs.edit().clear().apply()
+    }
+
     fun clearRecent() {
         prefs.edit().remove(KEY_RECENT).remove(KEY_RISKS).putBoolean(KEY_LAST_RISK, false).apply()
     }

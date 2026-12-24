@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -88,7 +89,7 @@ enum class ProtectionState { PROTECTED, ATTENTION, RISK }
 
 fun homeProtectionState(scamShieldOn: Boolean, lastDeviceExposure: Int?): ProtectionState = when {
     lastDeviceExposure != null && lastDeviceExposure > 0 -> ProtectionState.RISK
-    lastDeviceExposure == 0 && scamShieldOn -> ProtectionState.PROTECTED
+    lastDeviceExposure == 0 -> ProtectionState.PROTECTED
     else -> ProtectionState.ATTENTION
 }
 
@@ -176,6 +177,8 @@ fun HomeScreen(
     recentRisk: Map<String, Boolean> = emptyMap(),
     onOpenScanTab: () -> Unit = {},
     onScanLink: () -> Unit = {},
+    onQuickCheck: () -> Unit = { ToolDirectory.byId("wiretap-check")?.let(onOpenTool) },
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     val state = homeProtectionState(scamShieldOn, lastDeviceExposure)
     Column(
@@ -183,7 +186,7 @@ fun HomeScreen(
             .fillMaxSize()
             .background(SolWhaleColors.Canvas)
             .ambientTopGlow()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(horizontal = 16.dp),
     ) {
         Spacer(modifier = Modifier.height(6.dp))
@@ -192,7 +195,7 @@ fun HomeScreen(
             scamShieldOn = scamShieldOn,
             lastDeviceExposure = lastDeviceExposure,
             checksRun = checksRun,
-            onQuickCheck = { ToolDirectory.byId("wiretap-check")?.let(onOpenTool) },
+            onQuickCheck = onQuickCheck,
         )
         Spacer(modifier = Modifier.height(20.dp))
         SectionLabel("Quick actions")

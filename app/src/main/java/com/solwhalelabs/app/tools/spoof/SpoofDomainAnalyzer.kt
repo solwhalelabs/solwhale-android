@@ -153,15 +153,17 @@ object SpoofDomainAnalyzer {
 
     suspend fun inspectDomain(raw: String): SpoofDomainReport? = withContext(Dispatchers.IO) {
         val domain = normaliseDomain(raw) ?: return@withContext null
-        val spfTxts = queryTxt(domain)
-        val dmarcTxts = queryTxt("_dmarc.$domain")
+        val spfTxts = queryTxt(domain) ?: return@withContext null
+        val dmarcTxts = queryTxt("_dmarc.$domain") ?: return@withContext null
         val dkimFound = COMMON_DKIM_SELECTORS.filter { sel ->
-            queryTxt("$sel._domainkey.$domain").any { it.contains("v=DKIM1", ignoreCase = true) || it.contains("p=", ignoreCase = true) }
+            queryTxt("$sel._domainkey.$domain").orEmpty().any { Regex("""\bp\s*=\s*[A-Za-z0-9+/]{16,}""").containsMatchIn(it) }
         }
         evaluate(domain, spfTxts, dmarcTxts, dkimFound)
     }
 
-    private fun queryTxt(name: String): List<String> = runCatching {
+    /** Returns null on network / DNS-over-HTTPS error so callers surface an error instead of a false CRITICAL verdict. */
+    private fun queryTxt(name: String): List<String>? {
+        return try {
         val enc = URLEncoder.encode(name, "UTF-8")
         val conn = (URL("$DOH_URL?name=$enc&type=TXT").openConnection() as HttpURLConnection).apply {
             connectTimeout = TIMEOUT_MS
@@ -169,7 +171,7 @@ object SpoofDomainAnalyzer {
             setRequestProperty("Accept", "application/dns-json")
         }
         try {
-            if (conn.responseCode !in 200..299) return emptyList()
+            if (conn.responseCode !in 200..299) return null
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             val arr = JSONObject(body).optJSONArray("Answer") ?: return emptyList()
             buildList {
@@ -181,5 +183,8 @@ object SpoofDomainAnalyzer {
         } finally {
             conn.disconnect()
         }
-    }.getOrDefault(emptyList())
+        } catch (_: Exception) {
+            null
+        }
+    }
 }

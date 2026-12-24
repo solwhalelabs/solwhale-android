@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,6 +30,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +45,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.fragment.app.FragmentActivity
 import com.solwhalelabs.app.ui.SolWhaleColors
 import com.solwhalelabs.app.vault.PinHasher
@@ -54,11 +63,14 @@ fun VaultUnlockGate(
     onUnlockedMode: ((VaultUnlockMode) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    SecureScreenEffect()
     val lockManager = remember(context) { VaultLockManager(context) }
     var hasPin by remember { mutableStateOf(lockManager.hasPin()) }
     val canBiometric = remember(context) { VaultLockManager.canUseBiometrics(context) }
     var pinInput by remember { mutableStateOf("") }
     var pinConfirm by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    var verifying by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     Column(
@@ -68,6 +80,8 @@ fun VaultUnlockGate(
             .clip(RoundedCornerShape(18.dp))
             .background(Color(0xFF141519))
             .border(1.dp, Color(0xFF232630), RoundedCornerShape(18.dp))
+            .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -86,12 +100,13 @@ fun VaultUnlockGate(
         Text(subtitle, color = SolWhaleColors.TextSecondary, fontSize = 13.sp)
         Spacer(Modifier.height(16.dp))
 
-        if (hasPin && canBiometric && context is FragmentActivity) {
+        val hostActivity = remember(context) { context.findFragmentActivity() }
+        if (hasPin && canBiometric && hostActivity != null) {
             Button(
                 onClick = {
                     errorMsg = null
                     VaultLockManager.promptBiometric(
-                        activity = context,
+                        activity = hostActivity,
                         title = title,
                         subtitle = "Unlock your encrypted data",
                         onSuccess = {
@@ -103,7 +118,7 @@ fun VaultUnlockGate(
                 },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
+                colors = ButtonDefaults.buttonColors(containerColor = SolWhaleColors.ButtonPrimaryBg, contentColor = SolWhaleColors.ButtonPrimaryFg),
             ) {
                 Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.size(8.dp))
@@ -120,12 +135,7 @@ fun VaultUnlockGate(
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
             modifier = Modifier.fillMaxWidth(),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Color(0xFF3B82F6),
-                unfocusedBorderColor = Color(0xFF2A2E3B),
-                focusedTextColor = SolWhaleColors.TextPrimary,
-                unfocusedTextColor = SolWhaleColors.TextPrimary,
-            ),
+            colors = DarkFieldColors(),
         )
 
         if (!hasPin) {
@@ -138,12 +148,7 @@ fun VaultUnlockGate(
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 modifier = Modifier.fillMaxWidth(),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF3B82F6),
-                    unfocusedBorderColor = Color(0xFF2A2E3B),
-                    focusedTextColor = SolWhaleColors.TextPrimary,
-                    unfocusedTextColor = SolWhaleColors.TextPrimary,
-                ),
+                colors = DarkFieldColors(),
             )
         }
 
@@ -195,4 +200,10 @@ fun VaultUnlockGate(
             }
         }
     }
+}
+
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
 }

@@ -63,7 +63,7 @@ class SolWhaleV160UnitTest {
     @Test
     fun protectionState_usesRealStateOnly() {
         assertEquals(ProtectionState.PROTECTED, homeProtectionState(scamShieldOn = true, lastDeviceExposure = 0))
-        assertEquals(ProtectionState.ATTENTION, homeProtectionState(scamShieldOn = false, lastDeviceExposure = 0))
+        assertEquals(ProtectionState.PROTECTED, homeProtectionState(scamShieldOn = false, lastDeviceExposure = 0))
         assertEquals(ProtectionState.RISK, homeProtectionState(scamShieldOn = true, lastDeviceExposure = 25))
         assertEquals(ProtectionState.RISK, homeProtectionState(scamShieldOn = false, lastDeviceExposure = 25))
         val home = src("HomeScreen.kt")
@@ -115,7 +115,7 @@ class SolWhaleV160UnitTest {
         val code = Regex("versionCode\\s*=\\s*(\\d+)").find(gradle)!!.groupValues[1].toInt()
         assertTrue(code >= 14)
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
-        assertTrue(src("SolWhaleApp.kt").contains("APP_VERSION_LABEL = \"2.0."))
+        assertTrue(src("SolWhaleApp.kt").contains("APP_VERSION_LABEL = \"2.1."))
         val manifest = File("src/main/AndroidManifest.xml").readText()
         assertFalse(manifest.contains("android.permission.CAMERA"))
         assertFalse(manifest.contains("android.permission.READ_SMS"))

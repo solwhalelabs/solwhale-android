@@ -326,7 +326,7 @@ object HackersEyeEngine {
             DossierTargetKind.HANDLE -> {
                 val platforms = listOf(
                     "GitHub" to "https://github.com/$target",
-                    "Reddit" to "https://www.reddit.com/user/$target",
+                    "Reddit" to "https://www.reddit.com/user/$target/about.json",
                     "Keybase" to "https://keybase.io/$target",
                     "GitLab" to "https://gitlab.com/$target",
                 )

@@ -5,9 +5,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.wifi.WifiManager
-import android.os.Build
 import android.provider.Settings
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -118,7 +119,17 @@ fun EvilTwinWifiScreen(
                     WifiObservation(
                         ssid = ssid,
                         apId = info?.bssid.orEmpty(),
-                        capabilities = "WPA2",
+                        capabilities = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            when (runCatching { info?.currentSecurityType }.getOrNull()) {
+                                android.net.wifi.WifiInfo.SECURITY_TYPE_OPEN -> "OPEN"
+                                android.net.wifi.WifiInfo.SECURITY_TYPE_WEP -> "WEP"
+                                android.net.wifi.WifiInfo.SECURITY_TYPE_SAE -> "WPA3"
+                                android.net.wifi.WifiInfo.SECURITY_TYPE_PSK -> "WPA2"
+                                else -> "UNKNOWN"
+                            }
+                        } else {
+                            "UNKNOWN"
+                        },
                         rssi = info?.rssi ?: -60,
                     ),
                 )
@@ -133,8 +144,7 @@ fun EvilTwinWifiScreen(
     val permLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) { res ->
-        val ok = res[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            res[Manifest.permission.NEARBY_WIFI_DEVICES] == true
+        val ok = res[Manifest.permission.ACCESS_FINE_LOCATION] == true
         runScan(ok)
     }
 
@@ -191,7 +201,7 @@ fun EvilTwinWifiScreen(
                         },
                         modifier = Modifier.weight(1f).height(46.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = ToolsPalette.PrimaryBlue),
+                        colors = ButtonDefaults.buttonColors(containerColor = SolWhaleColors.ButtonPrimaryBg, contentColor = SolWhaleColors.ButtonPrimaryFg),
                     ) {
                         Text("Scan nearby Wi-Fi", fontWeight = FontWeight.SemiBold)
                     }

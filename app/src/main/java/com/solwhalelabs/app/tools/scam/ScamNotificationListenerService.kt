@@ -100,6 +100,7 @@ class ScamNotificationListenerService : NotificationListenerService() {
             .setContentText("Inspect before tapping any links: ${alert.snippet}")
             .setStyle(NotificationCompat.BigTextStyle().bigText("Inspect before tapping any links:\n${alert.snippet}"))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setContentIntent(pending)
             .build()

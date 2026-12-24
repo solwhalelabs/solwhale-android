@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,6 +45,7 @@ fun DisguiseModeScreen(
     val context = LocalContext.current
     var activePreset by remember { mutableStateOf(DisguiseModeManager.currentPreset(context)) }
     var statusNotice by remember { mutableStateOf<String?>(null) }
+    var pendingPreset by remember { mutableStateOf<DisguisePreset?>(null) }
 
     Column(
         modifier = Modifier
@@ -104,11 +107,8 @@ fun DisguiseModeScreen(
                                 onRequireShield("Disguise Mode")
                                 return@clickable
                             }
-                            if (DisguiseModeManager.applyPreset(context, preset)) {
-                                activePreset = preset
-                                statusNotice = "Switched launcher icon to ${preset.label}. Your home screen will refresh shortly."
-                            } else {
-                                statusNotice = "Could not switch the launcher icon on this device."
+                            if (!selected) {
+                                pendingPreset = preset
                             }
                         }
                         .padding(14.dp),
@@ -161,5 +161,38 @@ fun DisguiseModeScreen(
 
             Spacer(Modifier.height(20.dp))
         }
+    }
+
+    pendingPreset?.let { chosen ->
+        AlertDialog(
+            onDismissRequest = { pendingPreset = null },
+            containerColor = Color(0xFF141519),
+            titleContentColor = SolWhaleColors.TextPrimary,
+            textContentColor = SolWhaleColors.TextSecondary,
+            title = { Text("Switch icon to ${chosen.label}?") },
+            text = {
+                Text("Android closes and restarts the app when changing its home-screen icon and name. Your home screen may take a few seconds to refresh.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingPreset = null
+                        if (DisguiseModeManager.applyPreset(context, chosen)) {
+                            activePreset = chosen
+                            statusNotice = "Switched launcher icon to ${chosen.label}. Android will restart the app shortly."
+                        } else {
+                            statusNotice = "Could not switch the launcher icon on this device."
+                        }
+                    },
+                ) {
+                    Text("Switch & Restart", color = ToolsPalette.Blue, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingPreset = null }) {
+                    Text("Cancel", color = SolWhaleColors.TextSecondary)
+                }
+            },
+        )
     }
 }

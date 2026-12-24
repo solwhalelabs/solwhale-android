@@ -1,5 +1,7 @@
 package com.solwhalelabs.app.ui.tools
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,15 +12,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,135 +31,213 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.solwhalelabs.app.tools.brokers.BrokerProfileState
 import com.solwhalelabs.app.tools.brokers.DataBrokerCatalog
-import com.solwhalelabs.app.tools.brokers.DataBrokerChecklistStore
-import com.solwhalelabs.app.tools.brokers.ErasureRegime
+import com.solwhalelabs.app.tools.brokers.DataBrokerProfileStore
 import com.solwhalelabs.app.ui.SolWhaleColors
+import java.time.LocalDate
 
 @Composable
 fun DataBrokerTakedownScreen(
-    onOpenExternal: (String) -> Unit,
-    onCopyText: (String) -> Unit,
-    onShare: (String, String) -> Unit,
     onClose: () -> Unit,
+    onOpenUrl: (String) -> Unit,
+    onCopyText: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val checklist = remember(context) { DataBrokerChecklistStore(context) }
-    var completed by remember { mutableStateOf(checklist.completedIds()) }
-    var regime by remember { mutableStateOf(ErasureRegime.UK_GDPR) }
-    var nameInput by remember { mutableStateOf("") }
-    var emailInput by remember { mutableStateOf("") }
-    var cityInput by remember { mutableStateOf("") }
-    var copiedNote by remember { mutableStateOf<String?>(null) }
+    val store = remember(context) { DataBrokerProfileStore(context) }
+    val initial = remember { store.load() }
+    var nameInput by remember { mutableStateOf(initial.fullName) }
+    var emailInput by remember { mutableStateOf(initial.email) }
+    var requestedDates by remember { mutableStateOf(initial.requestedDates) }
+    var feedback by remember { mutableStateOf<String?>(null) }
 
-    Column(modifier = Modifier.fillMaxSize().background(SolWhaleColors.Canvas)) {
+    val brokers = remember { DataBrokerCatalog.brokers }
+    val requestedCount = requestedDates.size
+
+    fun persist(name: String = nameInput, email: String = emailInput, dates: Map<String, String> = requestedDates) {
+        store.save(BrokerProfileState(fullName = name.trim(), email = email.trim(), requestedDates = dates))
+    }
+
+    fun removeFromAllBrokers() {
+        val cleanName = nameInput.trim()
+        val cleanEmail = emailInput.trim()
+        if (cleanName.isBlank() || !cleanEmail.contains("@")) {
+            feedback = "Enter your full name and email address first."
+            return
+        }
+        val today = LocalDate.now().toString()
+        val updated = brokers.associate { it.id to today }
+        requestedDates = updated
+        persist(cleanName, cleanEmail, updated)
+
+        val bccList = brokers.mapNotNull { it.privacyEmail?.takeIf { e -> e.isNotBlank() } }.distinct().toTypedArray()
+        val subject = "Formal Data Deletion & Opt-Out Request (GDPR Art. 17 / CCPA)"
+        val body = buildString {
+            appendLine("To the Data Protection & Privacy Team,")
+            appendLine()
+            appendLine("Under GDPR Article 17, UK GDPR, and CCPA/CPRA, I formally request the complete erasure and permanent suppression of all personal data you hold about me, and that you stop selling or sharing my records with third parties.")
+            appendLine()
+            appendLine("Full name: $cleanName")
+            appendLine("Email address: $cleanEmail")
+            appendLine()
+            appendLine("Please confirm deletion in writing within the statutory deadline (30 days under GDPR / 45 days under CCPA).")
+            appendLine()
+            appendLine("Regards,")
+            appendLine(cleanName)
+        }
+
+        val primaryTo = bccList.firstOrNull() ?: cleanEmail
+        val remainingBcc = if (bccList.size > 1) bccList.drop(1).toTypedArray() else emptyArray()
+        val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
+            data = Uri.parse("mailto:${Uri.encode(primaryTo)}")
+            putExtra(Intent.EXTRA_EMAIL, arrayOf(primaryTo))
+            if (remainingBcc.isNotEmpty()) putExtra(Intent.EXTRA_BCC, remainingBcc)
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, body)
+        }
+        val launched = runCatching { context.startActivity(emailIntent) }.isSuccess
+        if (launched) {
+            feedback = "Prepared removal email for all ${brokers.size} brokers and marked them Requested ($today)."
+        } else {
+            onCopyText(body)
+            feedback = "No email app found — copied the deletion request and marked all ${brokers.size} brokers Requested ($today)."
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SolWhaleColors.Canvas)
+            .navigationBarsPadding()
+            .imePadding(),
+    ) {
         NativeToolTopBar(title = "Data-Broker Takedown", onClose = onClose)
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(
-                "Remove your name, address, and phone number from major people-search brokers. Progress stays strictly on this device (${completed.size}/${DataBrokerCatalog.brokers.size} completed).",
-                color = SolWhaleColors.TextSecondary,
-                fontSize = 13.sp,
-            )
+            ToolSubtitle("Send one pre-filled legal deletion request to all major people-search brokers.")
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFF141519))
-                    .border(1.dp, Color(0xFF232630), RoundedCornerShape(16.dp))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .background(SolWhaleColors.GroupSurface)
+                    .border(1.dp, SolWhaleColors.GroupBorder, RoundedCornerShape(16.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Data removal request letter", color = SolWhaleColors.TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ErasureRegime.entries.forEach { r ->
-                        val active = r == regime
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (active) Color(0xFF1A2438) else Color(0xFF181A20))
-                                .border(1.dp, if (active) Color(0xFF3B82F6) else Color(0xFF262A35), RoundedCornerShape(10.dp))
-                                .clickable { regime = r }
-                                .padding(vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(r.label, color = if (active) Color(0xFF60A5FA) else SolWhaleColors.TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = nameInput, onValueChange = { nameInput = it }, label = { Text("Your name (local only)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF3B82F6), unfocusedBorderColor = Color(0xFF262A35), focusedTextColor = SolWhaleColors.TextPrimary, unfocusedTextColor = SolWhaleColors.TextPrimary),
+                SolWhaleFilledInput(
+                    value = nameInput,
+                    onValueChange = {
+                        nameInput = it
+                        feedback = null
+                        persist(name = it)
+                    },
+                    label = "Full name",
+                    placeholder = "Your full name",
+                    keyboardType = KeyboardType.Text,
+                    imeAction = ImeAction.Next,
                 )
-                OutlinedTextField(
-                    value = emailInput, onValueChange = { emailInput = it }, label = { Text("Your email (local only)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF3B82F6), unfocusedBorderColor = Color(0xFF262A35), focusedTextColor = SolWhaleColors.TextPrimary, unfocusedTextColor = SolWhaleColors.TextPrimary),
+                SolWhaleFilledInput(
+                    value = emailInput,
+                    onValueChange = {
+                        emailInput = it
+                        feedback = null
+                        persist(email = it)
+                    },
+                    label = "Email address",
+                    placeholder = "Email address",
+                    keyboardType = KeyboardType.Email,
+                    imeAction = ImeAction.Done,
+                    onImeAction = ::removeFromAllBrokers,
                 )
-                OutlinedTextField(
-                    value = cityInput, onValueChange = { cityInput = it }, label = { Text("City or postcode (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF3B82F6), unfocusedBorderColor = Color(0xFF262A35), focusedTextColor = SolWhaleColors.TextPrimary, unfocusedTextColor = SolWhaleColors.TextPrimary),
+                ToolPillButton(
+                    label = "Remove my data from all brokers",
+                    primary = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = ::removeFromAllBrokers,
                 )
-                if (copiedNote != null) {
-                    Text(copiedNote!!, color = Color(0xFF10B981), fontSize = 12.sp)
+                if (feedback != null) {
+                    Text(
+                        feedback!!,
+                        color = Color(0xFF3DD6C0),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                    )
                 }
             }
 
-            DataBrokerCatalog.brokers.forEach { broker ->
-                val done = broker.id in completed
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF141519))
-                        .border(1.dp, if (done) Color(0xFF1F382E) else Color(0xFF232630), RoundedCornerShape(14.dp))
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = done,
-                            onCheckedChange = { completed = checklist.toggle(broker.id) },
-                            colors = CheckboxDefaults.colors(checkedColor = Color(0xFF10B981)),
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("${broker.name} · ${broker.region}", color = SolWhaleColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text(broker.summary, color = SolWhaleColors.TextMuted, fontSize = 12.sp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Brokers (${brokers.size})",
+                    color = Color(0xFF8B92A5),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    "$requestedCount of ${brokers.size} requested",
+                    color = if (requestedCount == brokers.size) Color(0xFF3DD6C0) else Color(0xFF8B92A5),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+
+            // Compact NordVPN-style grouped list — ZERO checkboxes, ZERO 3-button rows
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(SolWhaleColors.GroupSurface)
+                    .border(1.dp, SolWhaleColors.GroupBorder, RoundedCornerShape(16.dp)),
+            ) {
+                brokers.forEachIndexed { idx, broker ->
+                    val reqDate = requestedDates[broker.id]
+                    val isRequested = reqDate != null
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenUrl(broker.optOutUrl) }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                broker.name,
+                                color = SolWhaleColors.TextPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                if (isRequested) "${broker.region} · Requested $reqDate" else broker.region,
+                                color = SolWhaleColors.TextMuted,
+                                fontSize = 12.sp,
+                            )
                         }
+                        LiveStatusPill(
+                            label = if (isRequested) "Requested" else "Ready",
+                            tone = if (isRequested) LiveCheckTone.OK else LiveCheckTone.IDLE,
+                        )
+                        Text("›", color = SolWhaleColors.Chevron, fontSize = 18.sp)
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = { onOpenExternal(broker.optOutUrl) },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp),
-                        ) { Text("Opt-out page", color = SolWhaleColors.TextPrimary, fontSize = 12.sp) }
-                        OutlinedButton(
-                            onClick = {
-                                val (subj, body) = DataBrokerCatalog.buildErasureTemplate(regime, broker.name, nameInput, emailInput, cityInput)
-                                onCopyText("$subj\n\n$body")
-                                copiedNote = "Copied ${regime.label} notice for ${broker.name} (${broker.privacyEmail})"
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp),
-                        ) { Text("Copy GDPR text", color = Color(0xFF60A5FA), fontSize = 12.sp) }
-                        OutlinedButton(
-                            onClick = {
-                                val (subj, body) = DataBrokerCatalog.buildErasureTemplate(regime, broker.name, nameInput, emailInput, cityInput)
-                                onShare(subj, "To: ${broker.privacyEmail}\n\n$body")
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp),
-                        ) { Text("Email", color = SolWhaleColors.TextPrimary, fontSize = 12.sp) }
+                    if (idx < brokers.lastIndex) {
+                        HorizontalDivider(thickness = 1.dp, color = SolWhaleColors.RowDivider)
                     }
                 }
             }
+
             Spacer(Modifier.height(24.dp))
         }
     }

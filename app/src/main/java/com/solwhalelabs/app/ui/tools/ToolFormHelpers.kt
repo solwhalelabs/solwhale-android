@@ -8,33 +8,309 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.solwhalelabs.app.ui.GroupedContainer
-import com.solwhalelabs.app.ui.GroupedRow
 import com.solwhalelabs.app.ui.SolWhaleColors
 import com.solwhalelabs.app.ui.StatusTone
-import com.solwhalelabs.app.ui.SuiteIcon
 
+val InputFillDark = Color(0xFF16181F)
+val InputBorderIdle = Color(0xFF242731)
+val InputBorderFocus = Color(0xFF6EA8FF)
+val InputHintMuted = Color(0xFF7B8294)
+val SegmentedTrackDark = Color(0xFF14161B)
+val SegmentedActivePill = Color(0xFF232733)
+val SegmentedBorder = Color(0xFF20232C)
+
+/** One short muted subtitle line at the top of a tool screen. */
+@Composable
+fun ToolSubtitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        color = Color(0xFF8B92A5),
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.Normal,
+        modifier = modifier,
+    )
+}
+
+/** Unified Grok x NordVPN dark filled input — replaces generic Material OutlinedTextField signup boxes. */
+@Composable
+fun SolWhaleFilledInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    imeAction: ImeAction = ImeAction.Done,
+    onImeAction: (() -> Unit)? = null,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    enabled: Boolean = true,
+    trailingContent: (@Composable () -> Unit)? = null,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val borderColor = if (focused) InputBorderFocus else InputBorderIdle
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (!label.isNullOrBlank()) {
+            Text(
+                text = label,
+                color = Color(0xFF8B92A5),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = if (singleLine) 50.dp else (minLines * 24 + 28).dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(InputFillDark)
+                .border(1.dp, borderColor, RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        color = InputHintMuted,
+                        fontSize = 15.sp,
+                        maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    enabled = enabled,
+                    singleLine = singleLine,
+                    minLines = minLines,
+                    textStyle = TextStyle(
+                        color = Color(0xFFF5F7FA),
+                        fontSize = 15.sp,
+                        lineHeight = 21.sp,
+                    ),
+                    cursorBrush = SolidColor(InputBorderFocus),
+                    visualTransformation = visualTransformation,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = keyboardType,
+                        imeAction = imeAction,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { onImeAction?.invoke() },
+                        onSearch = { onImeAction?.invoke() },
+                        onGo = { onImeAction?.invoke() },
+                        onSend = { onImeAction?.invoke() },
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { focused = it.isFocused },
+                )
+            }
+            if (trailingContent != null) {
+                Spacer(Modifier.width(8.dp))
+                trailingContent()
+            } else if (value.isNotEmpty() && singleLine && enabled) {
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF232733))
+                        .clickable { onValueChange("") },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("×", color = Color(0xFF9AA3B5), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+/** Grok-style rounded command bar with an integrated pill/circular action button. */
+@Composable
+fun SolWhaleCommandBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    actionLabel: String,
+    loading: Boolean = false,
+    enabled: Boolean = true,
+    keyboardType: KeyboardType = KeyboardType.Uri,
+    onSubmit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val borderColor = if (focused) InputBorderFocus else InputBorderIdle
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(InputFillDark)
+            .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+            .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.weight(1f)) {
+            if (value.isEmpty()) {
+                Text(
+                    text = placeholder,
+                    color = InputHintMuted,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = TextStyle(
+                    color = Color(0xFFF5F7FA),
+                    fontSize = 15.sp,
+                ),
+                cursorBrush = SolidColor(InputBorderFocus),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = keyboardType,
+                    imeAction = ImeAction.Search,
+                ),
+                keyboardActions = KeyboardActions(
+                    onSearch = { if (enabled && !loading) onSubmit() },
+                    onDone = { if (enabled && !loading) onSubmit() },
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { focused = it.isFocused },
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Box(
+            modifier = Modifier
+                .height(48.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (enabled && !loading) Color(0xFFE8EAF0) else Color(0xFF262A36))
+                .clickable(enabled = enabled && !loading, onClick = onSubmit)
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = Color(0xFFF5F7FA),
+                )
+            } else {
+                Text(
+                    text = actionLabel,
+                    color = if (enabled) Color(0xFF0A0B0E) else Color(0xFF8B92A5),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** Sleek dark segmented pill bar replacing boxy bordered tab/category buttons. */
+@Composable
+fun SolWhaleSegmentedPillBar(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(SegmentedTrackDark)
+            .border(1.dp, SegmentedBorder, RoundedCornerShape(12.dp))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        labels.forEachIndexed { idx, label ->
+            val active = idx == selectedIndex
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 36.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(if (active) SegmentedActivePill else Color.Transparent)
+                    .clickable { onSelect(idx) }
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    color = if (active) Color(0xFFF5F7FA) else Color(0xFF8B92A5),
+                    fontSize = 12.sp,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+enum class LiveCheckTone { OK, CHECK, RISK, IDLE }
+
+@Composable
+fun LiveStatusPill(label: String, tone: LiveCheckTone) {
+    val (bg, fg) = when (tone) {
+        LiveCheckTone.OK -> Color(0xFF102A22) to Color(0xFF3DD6C0)
+        LiveCheckTone.CHECK -> Color(0xFF2B2214) to Color(0xFFF0B35A)
+        LiveCheckTone.RISK -> Color(0xFF2D161D) to Color(0xFFFF5C7A)
+        LiveCheckTone.IDLE -> Color(0xFF1E212A) to Color(0xFF8B92A5)
+    }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(bg)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
 
 @Composable
 internal fun CompactAction(label: String, enabled: Boolean = true, loading: Boolean = false, onClick: () -> Unit) {
@@ -48,7 +324,7 @@ internal fun CompactAction(label: String, enabled: Boolean = true, loading: Bool
         contentAlignment = Alignment.Center,
     ) {
         if (loading) {
-            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = SolWhaleColors.TextPrimary)
+            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = SolWhaleColors.ButtonPrimaryFg)
         } else {
             Text(label, color = if (enabled) SolWhaleColors.Canvas else SolWhaleColors.TextMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
@@ -59,11 +335,11 @@ internal fun CompactAction(label: String, enabled: Boolean = true, loading: Bool
 internal fun DarkFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedTextColor = SolWhaleColors.TextPrimary,
     unfocusedTextColor = SolWhaleColors.TextPrimary,
-    focusedContainerColor = SolWhaleColors.InputSurface,
-    unfocusedContainerColor = SolWhaleColors.InputSurface,
-    focusedBorderColor = SolWhaleColors.FocusBorder,
-    unfocusedBorderColor = SolWhaleColors.HairlineStrong,
-    cursorColor = SolWhaleColors.TextPrimary,
+    focusedContainerColor = InputFillDark,
+    unfocusedContainerColor = InputFillDark,
+    focusedBorderColor = InputBorderFocus,
+    unfocusedBorderColor = InputBorderIdle,
+    cursorColor = InputBorderFocus,
 )
 
 @Composable
@@ -73,4 +349,3 @@ internal fun ResultLevelPill(label: String, high: Boolean, caution: Boolean) {
         if (high || caution) StatusTone.SLATE else StatusTone.GREEN,
     )
 }
-

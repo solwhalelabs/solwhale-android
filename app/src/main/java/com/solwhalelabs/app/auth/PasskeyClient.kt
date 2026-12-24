@@ -8,6 +8,8 @@ import androidx.credentials.GetPublicKeyCredentialOption
 import androidx.credentials.PublicKeyCredential
 import androidx.credentials.exceptions.CreateCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.CreateCredentialProviderConfigurationException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
 import androidx.credentials.exceptions.NoCredentialException
 
 sealed class PasskeyOutcome {
@@ -28,8 +30,11 @@ object PasskeyClient {
         PasskeyOutcome.Failed(strings.cancelled, cancelled = true)
     } catch (_: NoCredentialException) {
         PasskeyOutcome.Failed(strings.noneFound)
-    } catch (_: Exception) {
-        PasskeyOutcome.Failed(strings.unavailable)
+    } catch (_: GetCredentialProviderConfigurationException) {
+        PasskeyOutcome.Failed("Enable Google Password Manager or Samsung Pass in Android Passwords & Accounts settings.")
+    } catch (e: Exception) {
+        val detail = e.message?.takeIf { it.isNotBlank() && it.length < 120 }
+        PasskeyOutcome.Failed(detail ?: strings.unavailable)
     }
 
     suspend fun register(context: Context, optionsJson: String, strings: PasskeyMessages): PasskeyOutcome = try {
@@ -39,8 +44,11 @@ object PasskeyClient {
         if (json.isNullOrBlank()) PasskeyOutcome.Failed(strings.unavailable) else PasskeyOutcome.Ok(json)
     } catch (_: CreateCredentialCancellationException) {
         PasskeyOutcome.Failed(strings.cancelled, cancelled = true)
-    } catch (_: Exception) {
-        PasskeyOutcome.Failed(strings.unavailable)
+    } catch (_: CreateCredentialProviderConfigurationException) {
+        PasskeyOutcome.Failed("Enable Google Password Manager or Samsung Pass in Android Passwords & Accounts settings.")
+    } catch (e: Exception) {
+        val detail = e.message?.takeIf { it.isNotBlank() && it.length < 120 }
+        PasskeyOutcome.Failed(detail ?: strings.unavailable)
     }
 }
 

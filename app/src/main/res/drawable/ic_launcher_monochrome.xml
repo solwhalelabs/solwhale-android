@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Clean minimalist SolWhale whale silhouette for Android 13+ themed icons -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,58 C30,42 44,34 60,36 C70,37 78,43 81,51 C83,56 81,62 76,65 C70,69 58,70 46,69 C39,69 34,66 31,62 L24,66 C22,67 20,65 21,63 L25,57 L20,51 C19,49 21,47 23,48 L30,53 Z M68,50 A3,3 0 1,0 68,56 A3,3 0 1,0 68,50 Z" />
+</vector>

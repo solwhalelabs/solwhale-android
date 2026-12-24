@@ -138,7 +138,6 @@ object ScamScannerEngine {
         "double your" to "Classic advance-fee / crypto giveaway scam wording.",
         "send me the code" to "Attempts to steal a one-time passcode (OTP) to hijack an account.",
         "share the otp" to "Attempts to steal a one-time passcode (OTP) to hijack an account.",
-        "one-time code" to "Mentions a one-time verification code — watch for account takeover.",
     )
 
     fun extractUrls(text: String): List<String> {

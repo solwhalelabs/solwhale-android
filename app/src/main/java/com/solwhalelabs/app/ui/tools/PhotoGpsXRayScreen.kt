@@ -2,6 +2,7 @@ package com.solwhalelabs.app.ui.tools
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -28,6 +29,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,10 +55,12 @@ fun PhotoGpsXRayScreen(
     val context = LocalContext.current
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var report by remember { mutableStateOf<PhotoXRayReport?>(null) }
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
     var statusNotice by remember { mutableStateOf<String?>(null) }
 
     val pickPhotoLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
+        contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) {
             selectedUri = uri
@@ -101,17 +108,52 @@ fun PhotoGpsXRayScreen(
     ) { destUri ->
         val src = selectedUri
         if (destUri != null && src != null) {
-            val ok = runCatching {
-                val bmp = context.contentResolver.openInputStream(src)?.use { BitmapFactory.decodeStream(it) }
-                    ?: return@runCatching false
-                context.contentResolver.openOutputStream(destUri)?.use { out ->
-                    bmp.compress(Bitmap.CompressFormat.JPEG, 95, out)
-                } ?: false
-            }.getOrDefault(false)
-            statusNotice = if (ok) {
-                "Clean copy saved with all GPS and EXIF tags stripped."
-            } else {
-                "Could not export the clean image."
+            scope.launch {
+                busy = true
+                statusNotice = "Exporting clean copy…"
+                val ok = withContext(Dispatchers.IO) {
+                    var bmp: Bitmap? = null
+                    var rotated: Bitmap? = null
+                    try {
+                        val orient = context.contentResolver.openInputStream(src)?.use { s ->
+                            ExifInterface(s).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+                        } ?: ExifInterface.ORIENTATION_NORMAL
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        context.contentResolver.openInputStream(src)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                        var sample = 1
+                        val maxSide = maxOf(bounds.outWidth, bounds.outHeight)
+                        while (maxSide / sample > 2048) sample *= 2
+                        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                        bmp = context.contentResolver.openInputStream(src)?.use { BitmapFactory.decodeStream(it, null, opts) }
+                            ?: return@withContext false
+                        val deg = when (orient) {
+                            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                            else -> 0f
+                        }
+                        val outBmp = if (deg != 0f) {
+                            val m = Matrix().apply { postRotate(deg) }
+                            Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true).also { rotated = it }
+                        } else {
+                            bmp
+                        }
+                        context.contentResolver.openOutputStream(destUri)?.use { out ->
+                            outBmp.compress(Bitmap.CompressFormat.JPEG, 92, out)
+                        } ?: false
+                    } catch (_: Throwable) {
+                        false
+                    } finally {
+                        rotated?.takeIf { it !== bmp }?.recycle()
+                        bmp?.recycle()
+                    }
+                }
+                busy = false
+                statusNotice = if (ok) {
+                    "Clean copy saved with all GPS and EXIF tags stripped."
+                } else {
+                    "Could not export the clean image."
+                }
             }
         }
     }
@@ -148,11 +190,11 @@ fun PhotoGpsXRayScreen(
                 )
                 Button(
                     onClick = {
-                        pickPhotoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        pickPhotoLauncher.launch(arrayOf("image/*"))
                     },
                     modifier = Modifier.fillMaxWidth().height(46.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ToolsPalette.PrimaryBlue),
+                    colors = ButtonDefaults.buttonColors(containerColor = SolWhaleColors.ButtonPrimaryBg, contentColor = SolWhaleColors.ButtonPrimaryFg),
                 ) {
                     Text(if (selectedUri == null) "Pick a photo to inspect" else "Pick another photo", fontWeight = FontWeight.SemiBold)
                 }

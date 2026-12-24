@@ -10,6 +10,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -117,47 +119,72 @@ fun StalkerTrackerScreen(
         scanning = true
         statusMessage = "Sweeping nearby Bluetooth trackers for 15 seconds…"
 
+        val mainHandler = Handler(Looper.getMainLooper())
         val foundById = linkedMapOf<String, DetectedTracker>()
         val cb = object : ScanCallback() {
-            override fun onScanResult(callbackType: Int, result: ScanResult) {
-                val record = result.scanRecord ?: return
-                val uuids = record.serviceUuids?.map { it.uuid.toString() }.orEmpty()
-                val mfgData = record.manufacturerSpecificData
-                var matched: DetectedTracker? = null
-                if (mfgData != null && mfgData.size() > 0) {
-                    for (i in 0 until mfgData.size()) {
-                        val id = mfgData.keyAt(i)
-                        val hex = StalkerTrackerClassifier.bytesToHex(mfgData.valueAt(i))
+            private fun handleResult(result: ScanResult) {
+                try {
+                    val record = result.scanRecord ?: return
+                    val uuids = record.serviceUuids?.map { it.uuid.toString() }.orEmpty()
+                    val mfgData = record.manufacturerSpecificData
+                    // NEVER call result.device?.name — requires BLUETOOTH_CONNECT on Android 12+
+                    val safeName = record.deviceName
+                    val safeAddr = runCatching { result.device?.address }.getOrNull().orEmpty()
+                    var matched: DetectedTracker? = null
+                    if (mfgData != null && mfgData.size() > 0) {
+                        for (i in 0 until mfgData.size()) {
+                            val id = mfgData.keyAt(i)
+                            val hex = StalkerTrackerClassifier.bytesToHex(mfgData.valueAt(i))
+                            matched = StalkerTrackerClassifier.classify(
+                                name = safeName,
+                                manufacturerId = id,
+                                payloadHex = hex,
+                                serviceUuids = uuids,
+                                rssi = result.rssi,
+                                deviceId = safeAddr,
+                            )
+                            if (matched != null) break
+                        }
+                    }
+                    if (matched == null) {
                         matched = StalkerTrackerClassifier.classify(
-                            name = record.deviceName ?: result.device?.name,
-                            manufacturerId = id,
-                            payloadHex = hex,
+                            name = safeName,
+                            manufacturerId = null,
+                            payloadHex = null,
                             serviceUuids = uuids,
                             rssi = result.rssi,
-                            deviceId = result.device?.address.orEmpty(),
+                            deviceId = safeAddr,
                         )
-                        if (matched != null) break
                     }
-                }
-                if (matched == null) {
-                    matched = StalkerTrackerClassifier.classify(
-                        name = record.deviceName ?: result.device?.name,
-                        manufacturerId = null,
-                        payloadHex = null,
-                        serviceUuids = uuids,
-                        rssi = result.rssi,
-                        deviceId = result.device?.address.orEmpty(),
-                    )
-                }
-                if (matched != null) {
-                    foundById[matched.id] = matched
-                    trackers = foundById.values.sortedByDescending { it.rssi }
+                    if (matched != null) {
+                        val hit = matched
+                        mainHandler.post {
+                            foundById[hit.id] = hit
+                            trackers = foundById.values.sortedByDescending { it.rssi }
+                        }
+                    }
+                } catch (_: Throwable) {
+                    // Never crash on malformed BLE packet or restricted device metadata
                 }
             }
 
+            override fun onScanResult(callbackType: Int, result: ScanResult) {
+                handleResult(result)
+            }
+
+            override fun onBatchScanResults(results: MutableList<ScanResult>) {
+                try {
+                    results.forEach { handleResult(it) }
+                } catch (_: Throwable) {}
+            }
+
             override fun onScanFailed(errorCode: Int) {
-                scanning = false
-                statusMessage = "Bluetooth scan could not start. Check Bluetooth is on and try again."
+                try {
+                    mainHandler.post {
+                        scanning = false
+                        statusMessage = "Bluetooth scan could not start. Check Bluetooth is on and try again."
+                    }
+                } catch (_: Throwable) {}
             }
         }
         activeCallback = cb
@@ -254,10 +281,11 @@ fun StalkerTrackerScreen(
                                 if (allGranted) startScanNow() else permLauncher.launch(requiredPerms)
                             }
                         },
-                        modifier = Modifier.weight(1f).height(46.dp),
+                        modifier = Modifier.weight(1f).height(48.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (scanning) ToolsPalette.RiskCoral else ToolsPalette.PrimaryBlue,
+                            containerColor = if (scanning) Color(0xFFB91C1C) else SolWhaleColors.ButtonPrimaryBg,
+                            contentColor = if (scanning) Color.White else SolWhaleColors.ButtonPrimaryFg,
                         ),
                     ) {
                         Text(

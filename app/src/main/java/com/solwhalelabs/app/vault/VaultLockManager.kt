@@ -44,7 +44,7 @@ private class PrefsPinKvStore(context: Context) : PinKvStore {
 
 /** Pure PBKDF2-HMAC-SHA256 6-digit PIN hasher & verifier (never stores plaintext PIN). */
 object PinHasher {
-    private const val ITERATIONS = 120_000
+    private const val ITERATIONS = 240_000
     private const val KEY_BITS = 256
     private const val SALT_BYTES = 16
     private val PIN_REGEX = Regex("""^\d{6}$""")
@@ -108,11 +108,46 @@ class VaultLockManager(private val store: PinKvStore) {
         store.remove(KEY_DURESS_PIN_HASH)
     }
 
-    /** Returns REAL for primary PIN, DECOY for Duress PIN, or null when incorrect. */
-    fun unlockWithPin(pin: String): VaultUnlockMode? = when {
-        verifyPin(pin) -> VaultUnlockMode.REAL
-        verifyDuressPin(pin) -> VaultUnlockMode.DECOY
-        else -> null
+    fun lockoutRemainingSeconds(nowMs: Long = System.currentTimeMillis()): Long {
+        val until = store.getString(KEY_LOCKOUT_UNTIL)?.toLongOrNull() ?: 0L
+        return if (until > nowMs) ((until - nowMs) + 999L) / 1000L else 0L
+    }
+
+    /** Returns REAL for primary PIN, DECOY for Duress PIN, or null when incorrect or locked out. */
+    fun unlockWithPin(pin: String, nowMs: Long = System.currentTimeMillis()): VaultUnlockMode? {
+        if (lockoutRemainingSeconds(nowMs) > 0L) return null
+        // Evaluate both primary and duress hashes when duress is configured to avoid timing side-channels
+        val realMatch = verifyPin(pin)
+        val duressMatch = if (hasDuressPin()) verifyDuressPin(pin) else false
+        return when {
+            realMatch -> {
+                resetFailures()
+                VaultUnlockMode.REAL
+            }
+            duressMatch -> {
+                resetFailures()
+                VaultUnlockMode.DECOY
+            }
+            else -> {
+                recordFailure(nowMs)
+                null
+            }
+        }
+    }
+
+    private fun recordFailure(nowMs: Long) {
+        val fails = (store.getString(KEY_FAILED_ATTEMPTS)?.toIntOrNull() ?: 0) + 1
+        store.putString(KEY_FAILED_ATTEMPTS, fails.toString())
+        if (fails >= MAX_FREE_ATTEMPTS) {
+            val shift = (fails - MAX_FREE_ATTEMPTS).coerceAtMost(5)
+            val delayMs = (30_000L shl shift).coerceAtMost(900_000L)
+            store.putString(KEY_LOCKOUT_UNTIL, (nowMs + delayMs).toString())
+        }
+    }
+
+    private fun resetFailures() {
+        store.remove(KEY_FAILED_ATTEMPTS)
+        store.remove(KEY_LOCKOUT_UNTIL)
     }
 
     fun wipePin() {
@@ -122,6 +157,9 @@ class VaultLockManager(private val store: PinKvStore) {
     companion object {
         private const val KEY_PIN_HASH = "pin_hash_v1"
         private const val KEY_DURESS_PIN_HASH = "duress_pin_hash_v1"
+        private const val KEY_FAILED_ATTEMPTS = "pin_failed_attempts"
+        private const val KEY_LOCKOUT_UNTIL = "pin_lockout_until_ms"
+        private const val MAX_FREE_ATTEMPTS = 5
 
         fun canUseBiometrics(context: Context): Boolean {
             val bm = BiometricManager.from(context)
@@ -159,9 +197,15 @@ class VaultLockManager(private val store: PinKvStore) {
             val info = BiometricPrompt.PromptInfo.Builder()
                 .setTitle(title)
                 .setSubtitle(subtitle)
+                .setAllowedAuthenticators(
+                    BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                        BiometricManager.Authenticators.BIOMETRIC_WEAK,
+                )
                 .setNegativeButtonText("Use PIN")
                 .build()
-            prompt.authenticate(info)
+            runCatching { prompt.authenticate(info) }.onFailure {
+                onError("Biometric unlock is unavailable right now. Use your PIN instead.")
+            }
         }
     }
 }

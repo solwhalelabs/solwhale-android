@@ -38,6 +38,7 @@ data class ShadowMapReport(
     val subdomains: List<String>,
     val tlsProbe: TlsProbeResult,
     val highlights: List<String>,
+    val crtShUnavailable: Boolean = false,
 )
 
 object ShadowMapEngine {
@@ -158,7 +159,8 @@ object ShadowMapEngine {
             queryDoh("google._domainkey.$domain", "TXT") +
             queryDoh("selector1._domainkey.$domain", "TXT")
         val mail = evaluateMailPosture(txt, dmarcTxt, dkimTxt)
-        val subs = queryCrtSh(domain)
+        val (rawSubs, crtUnavailable) = queryCrtShWithStatus(domain)
+        val subs = if (crtUnavailable && rawSubs.isEmpty()) probeCommonSubdomains(domain) else rawSubs
         val tls = probeHttps(domain)
         val highlights = buildHighlights(a, mx, caa, mail, subs, tls)
         Result.success(
@@ -173,7 +175,8 @@ object ShadowMapEngine {
                 mailPosture = mail,
                 subdomains = subs,
                 tlsProbe = tls,
-                highlights = highlights,
+                highlights = if (crtUnavailable) highlights + listOf("Certificate transparency log (crt.sh) is temporarily unavailable — showing DNS & common host checks.") else highlights,
+                crtShUnavailable = crtUnavailable,
             ),
         )
     }
@@ -188,12 +191,44 @@ object ShadowMapEngine {
         }
         try {
             if (conn.responseCode !in 200..299) return emptyList()
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val body = conn.inputStream.bufferedReader().use { r ->
+                    val buf = CharArray(8192)
+                    val sb = StringBuilder()
+                    var n = r.read(buf)
+                    while (n > 0 && sb.length < 512 * 1024) {
+                        sb.append(buf, 0, n.coerceAtMost(512 * 1024 - sb.length))
+                        n = r.read(buf)
+                    }
+                    sb.toString()
+                }
             parseDohAnswers(body)
         } finally {
             conn.disconnect()
         }
     }.getOrDefault(emptyList())
+
+    private fun probeCommonSubdomains(domain: String): List<String> =
+        listOf("www", "mail", "api", "app", "dev", "staging", "admin")
+            .map { "$it.$domain" }
+            .filter { host -> queryDoh(host, "A").isNotEmpty() || queryDoh(host, "CNAME").isNotEmpty() }
+
+    private fun queryCrtShWithStatus(domain: String): Pair<List<String>, Boolean> {
+        return runCatching {
+            val url = URL("$CRTSH_URL?q=%25.${URLEncoder.encode(domain, "UTF-8")}&output=json")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = TIMEOUT_MS
+                readTimeout = TIMEOUT_MS
+                setRequestProperty("User-Agent", "SolWhale-Android/2.1.0")
+            }
+            try {
+                if (conn.responseCode !in 200..299) return@runCatching emptyList<String>() to true
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                parseCrtShSubdomains(body, domain) to false
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrElse { emptyList<String>() to true }
+    }
 
     private fun queryCrtSh(domain: String): List<String> = runCatching {
         val q = URLEncoder.encode("%.$domain", "UTF-8")
@@ -202,7 +237,7 @@ object ShadowMapEngine {
             connectTimeout = TIMEOUT_MS
             readTimeout = TIMEOUT_MS
             setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "SolWhaleAndroid/1.7")
+            setRequestProperty("User-Agent", "SolWhale-Android/2.1.0")
         }
         try {
             if (conn.responseCode !in 200..299) return emptyList()
@@ -219,7 +254,7 @@ object ShadowMapEngine {
             instanceFollowRedirects = true
             connectTimeout = TIMEOUT_MS
             readTimeout = TIMEOUT_MS
-            setRequestProperty("User-Agent", "SolWhaleAndroid/1.7")
+            setRequestProperty("User-Agent", "SolWhale-Android/2.1.0")
         }
         try {
             val code = conn.responseCode

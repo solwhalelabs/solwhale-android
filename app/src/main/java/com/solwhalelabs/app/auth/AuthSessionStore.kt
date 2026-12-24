@@ -1,6 +1,7 @@
 package com.solwhalelabs.app.auth
 
 import android.content.Context
+import com.solwhalelabs.app.vault.VaultCrypto
 
 data class AuthSession(
     val token: String,
@@ -24,13 +25,22 @@ interface AuthKvStore {
 private class PrefsAuthKvStore(context: Context) : AuthKvStore {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    override fun getString(key: String): String? = prefs.getString(key, null)
+    override fun getString(key: String): String? {
+        val raw = prefs.getString(key, null) ?: return null
+        if (key == AuthSessionStore.KEY_TOKEN && raw.startsWith(ENC_PREFIX)) {
+            return VaultCrypto.decrypt(raw.removePrefix(ENC_PREFIX))
+        }
+        return raw
+    }
 
     override fun getBoolean(key: String, defaultValue: Boolean): Boolean = prefs.getBoolean(key, defaultValue)
 
     override fun putSession(session: AuthSession) {
         prefs.edit()
-            .putString(AuthSessionStore.KEY_TOKEN, session.token)
+            .putString(
+                AuthSessionStore.KEY_TOKEN,
+                runCatching { ENC_PREFIX + VaultCrypto.encrypt(session.token) }.getOrDefault(session.token),
+            )
             .putString(AuthSessionStore.KEY_EMAIL, session.email)
             .putBoolean(AuthSessionStore.KEY_MARKETING, session.marketingOptIn)
             .putString(AuthSessionStore.KEY_X_USERNAME, session.xUsername ?: "")
@@ -58,6 +68,7 @@ private class PrefsAuthKvStore(context: Context) : AuthKvStore {
 
     companion object {
         private const val PREFS_NAME = "solwhale_auth_session"
+        private const val ENC_PREFIX = "enc:"
     }
 }
 

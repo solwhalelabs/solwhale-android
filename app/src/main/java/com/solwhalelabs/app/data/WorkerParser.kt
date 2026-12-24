@@ -41,9 +41,9 @@ object WorkerParser {
         val hasEmailIssue = sorted.any { (it.id == "spf" || it.id == "dmarc") && it.risk != RiskLevel.CLEAR }
 
         val planId = when {
-            failCount >= 4 -> "ddos-bot-lockdown-249"
-            hasEmailIssue -> "fake-invoice-lockdown-99"
-            else -> "website-watchdog-19"
+            failCount >= 4 -> "shield"
+            hasEmailIssue -> "shield"
+            else -> "shield"
         }
         val highest = sorted.firstOrNull()?.risk ?: RiskLevel.CLEAR
         val failPlural = if (failCount == 1) "" else "s"
@@ -99,7 +99,7 @@ object WorkerParser {
         } else {
             "$flagged AI app risk$plural detected"
         }
-        val planId = if (flagged > 0) "ai-app-lockdown-149" else "ai-app-watch-49"
+        val planId = if (flagged > 0) "command" else "command"
         val meta = buildList {
             val builder = json.optString("builder")
             if (builder.isNotBlank()) add("Platform" to builder)
@@ -140,7 +140,7 @@ object WorkerParser {
         } else {
             "$flagged storefront risk$plural detected"
         }
-        val planId = if (flagged > 0) "store-lockdown-149" else "store-skimmer-watch-99"
+        val planId = if (flagged > 0) "command" else "command"
 
         return ApiOutcome.Success(
             ScanResult(
@@ -196,7 +196,7 @@ object WorkerParser {
                 riskLevel = highest,
                 items = items,
                 nextSteps = revokeSteps,
-                recommendedPlan = Catalog.planById("website-watchdog-19"),
+                recommendedPlan = Catalog.planById("shield"),
                 metadata = listOf(
                     "Chain" to chain,
                     "Flagged" to flaggedCount.toString(),
@@ -242,7 +242,7 @@ object WorkerParser {
                 riskLevel = highest,
                 items = items,
                 nextSteps = fixSteps,
-                recommendedPlan = Catalog.planById("ai-app-lockdown-149"),
+                recommendedPlan = Catalog.planById("command"),
                 metadata = listOf(
                     "Dependencies" to depsFound.toString(),
                     "Registry checked" to pkgChecked.toString(),
@@ -311,7 +311,7 @@ object WorkerParser {
                         "Enable authenticator-app two-factor sign-in on your email and financial accounts.",
                         "Lock down SPF, DKIM, and DMARC if this is a business domain.",
                     ),
-                    recommendedPlan = Catalog.planById("fake-invoice-lockdown-99"),
+                    recommendedPlan = Catalog.planById("shield"),
                     metadata = buildList {
                         add("Sources checked" to sourcesChecked.joinToString(", ").ifBlank { "Multiple" })
                         if (sourcesUnavailable.isNotEmpty()) {
@@ -354,7 +354,7 @@ object WorkerParser {
                         "Keep two-factor sign-in active on your primary email account.",
                         "Use unique passwords across every service.",
                     ),
-                    recommendedPlan = Catalog.planById("website-watchdog-19"),
+                    recommendedPlan = Catalog.planById("shield"),
                     metadata = buildList {
                         add("Sources checked" to sourcesChecked.joinToString(", ").ifBlank { "Active" })
                         if (sourcesUnavailable.isNotEmpty()) {

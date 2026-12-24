@@ -85,7 +85,7 @@ class SolWhaleUnitTest {
         assertTrue(outcome is ApiOutcome.Success)
         val res = (outcome as ApiOutcome.Success).result
         assertEquals(RiskLevel.HIGH, res.riskLevel)
-        assertEquals("fake-invoice-lockdown-99", res.recommendedPlan?.id)
+        assertEquals("shield", res.recommendedPlan?.id)
         val combinedText = res.items.joinToString(" ") { it.title + " " + it.detail }.lowercase()
         assertFalse(combinedText.contains("security headers"))
         assertFalse(combinedText.contains("missing headers"))
@@ -98,14 +98,14 @@ class SolWhaleUnitTest {
         """.trimIndent()
         val aiOut = WorkerParser.parseAiAppScan(200, aiRaw) as ApiOutcome.Success
         assertEquals(RiskLevel.CRITICAL, aiOut.result.riskLevel)
-        assertEquals("ai-app-lockdown-149", aiOut.result.recommendedPlan?.id)
+        assertEquals("command", aiOut.result.recommendedPlan?.id)
 
         val storeRaw = """
             {"status":"ok","url":"https://shop.example.com","platform":"Shopify","checks":[{"id":"frame","title":"Checkout framing open","severity":"medium","detail":"Can be framed.","action":"Block framing"}]}
         """.trimIndent()
         val storeOut = WorkerParser.parseStoreScan(200, storeRaw) as ApiOutcome.Success
         assertEquals(RiskLevel.MEDIUM, storeOut.result.riskLevel)
-        assertEquals("store-lockdown-149", storeOut.result.recommendedPlan?.id)
+        assertEquals("command", storeOut.result.recommendedPlan?.id)
 
         val walletRaw = """
             {"status":"ok","chain":"solana","address":"So11111111111111111111111111111111111111112","riskLevel":"ok","flaggedCount":0,"checks":[{"id":"owner","severity":"ok","title":"System owned","detail":"Standard wallet."}],"revokeSteps":["Keep hardware backup."]}
@@ -150,12 +150,12 @@ class SolWhaleUnitTest {
     }
 
     @Test
-    fun allEightCatalogPlansRouteToInAppPlayBilling() {
-        assertEquals(8, Catalog.allPlans.size)
+    fun catalogPlansRouteToInAppPlayBilling() {
+        assertEquals(3, Catalog.allPlans.size)
         Catalog.allPlans.forEach { plan ->
             assertEquals("play://plans", plan.checkoutUrl)
         }
-        assertNotNull(Catalog.planById("ddos-bot-lockdown-249"))
+        assertNotNull(Catalog.planById("apex"))
     }
 
     @Test

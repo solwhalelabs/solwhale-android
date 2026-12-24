@@ -45,7 +45,7 @@ object CanaryTrapEngine {
             val base = clean.trimEnd('/')
             return if (base.contains("?")) "$base&canary=$tokenId" else "$base/$tokenId"
         }
-        return "https://your-alert-endpoint.example/canary/$tokenId"
+        return ""
     }
 
     fun buildDecoyNote(label: String, template: CanaryTemplate, trapUrl: String): String = when (template) {

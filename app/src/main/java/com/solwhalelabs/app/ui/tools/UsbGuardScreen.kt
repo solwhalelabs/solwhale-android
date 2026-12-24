@@ -48,7 +48,7 @@ import com.solwhalelabs.app.ui.ToolsPalette
 private const val ACTION_USB_STATE = "android.hardware.usb.action.USB_STATE"
 
 private fun readUsbSnapshot(context: Context): UsbSnapshot {
-    val bat = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    val bat = runCatching { context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }.getOrNull()
     val plugged = bat?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
     val power = when {
         (plugged and BatteryManager.BATTERY_PLUGGED_USB) != 0 -> PowerSource.USB
@@ -56,7 +56,7 @@ private fun readUsbSnapshot(context: Context): UsbSnapshot {
         (plugged and BatteryManager.BATTERY_PLUGGED_WIRELESS) != 0 -> PowerSource.WIRELESS
         else -> PowerSource.NONE
     }
-    val usb = context.registerReceiver(null, IntentFilter(ACTION_USB_STATE))
+    val usb = runCatching { context.registerReceiver(null, IntentFilter(ACTION_USB_STATE)) }.getOrNull()
     val um = context.getSystemService(Context.USB_SERVICE) as? UsbManager
     val hostCount = runCatching { um?.deviceList?.size ?: 0 }.getOrDefault(0)
     return UsbSnapshot(
@@ -93,7 +93,7 @@ fun UsbGuardScreen(
             addAction(Intent.ACTION_BATTERY_CHANGED)
             addAction(ACTION_USB_STATE)
         }
-        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        runCatching { ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED) }
         onDispose {
             runCatching { context.unregisterReceiver(receiver) }
         }
@@ -145,7 +145,7 @@ fun UsbGuardScreen(
                     },
                     modifier = Modifier.weight(1f).height(46.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ToolsPalette.PrimaryBlue),
+                    colors = ButtonDefaults.buttonColors(containerColor = SolWhaleColors.ButtonPrimaryBg, contentColor = SolWhaleColors.ButtonPrimaryFg),
                 ) {
                     Text("Check USB now", fontWeight = FontWeight.SemiBold)
                 }

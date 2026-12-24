@@ -1,6 +1,7 @@
 package com.solwhalelabs.app.tools.scam
 
 import android.content.Context
+import com.solwhalelabs.app.vault.VaultCrypto
 import androidx.core.app.NotificationManagerCompat
 import org.json.JSONArray
 import org.json.JSONObject
@@ -106,7 +107,9 @@ class ScamShieldPrefs(private val context: Context) {
 
     fun recordAlert(alert: ScamAlert): List<ScamAlert> {
         val updated = ScamShieldFilter.addAlert(alerts(), alert)
-        prefs.edit().putString(KEY_ALERTS, ScamShieldFilter.encodeAlerts(updated)).apply()
+        val encoded = ScamShieldFilter.encodeAlerts(updated)
+        val stored = runCatching { "enc:" + VaultCrypto.encrypt(encoded) }.getOrDefault(encoded)
+        prefs.edit().putString(KEY_ALERTS, stored).apply()
         return updated
     }
 

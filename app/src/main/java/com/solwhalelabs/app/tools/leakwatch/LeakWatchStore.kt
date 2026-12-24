@@ -10,11 +10,11 @@ import java.security.MessageDigest
 import java.util.Locale
 import java.util.UUID
 
-enum class LeakItemCategory(val label: String, val placeholder: String) {
-    EMAIL("Email", "name@example.com"),
-    PHONE("Phone", "+44 7700 900123"),
-    ADDRESS("Home address", "10 High Street, London"),
-    BANK_CARD("Bank card", "Card number (only first 6 and last 4 digits kept)"),
+enum class LeakItemCategory(val label: String, val shortLabel: String, val placeholder: String) {
+    EMAIL("Email address", "Email", "Email address"),
+    PHONE("Phone number", "Phone", "Phone number"),
+    ADDRESS("Home address", "Address", "Street & postcode"),
+    BANK_CARD("Card number", "Card", "Card number"),
 }
 
 data class LeakWatchItem(
@@ -165,7 +165,8 @@ class LeakWatchStore(
             if (digits.length !in 12..19) return null
             val bin = digits.substring(0, 6)
             val last4 = digits.substring(digits.length - 4)
-            val hash = sha256Hex(digits)
+            val salt = UUID.randomUUID().toString()
+            val hash = sha256Hex("$salt:$digits")
             val masked = "$bin •••• $last4"
             return LeakWatchItem(
                 id = UUID.randomUUID().toString(),

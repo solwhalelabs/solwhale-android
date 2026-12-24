@@ -8,8 +8,13 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.location.LocationManager
 import android.net.wifi.WifiManager
+import android.provider.Settings
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -25,6 +30,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -141,46 +147,74 @@ fun GhostRadarScreen(
         val bm = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val scanner = bm?.adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
         if (scanner != null) {
+            val mainHandler = Handler(Looper.getMainLooper())
             val cb = object : ScanCallback() {
-                override fun onScanResult(callbackType: Int, result: ScanResult) {
-                    val record = result.scanRecord ?: return
-                    val uuids = record.serviceUuids?.map { it.uuid.toString() }.orEmpty()
-                    val mfg = record.manufacturerSpecificData
-                    var matched: RadarTarget? = null
-                    if (mfg != null && mfg.size() > 0) {
-                        for (i in 0 until mfg.size()) {
-                            val id = mfg.keyAt(i)
-                            val hex = StalkerTrackerClassifier.bytesToHex(mfg.valueAt(i))
+                private fun handleResult(result: ScanResult) {
+                    try {
+                        val record = result.scanRecord ?: return
+                        val uuids = record.serviceUuids?.map { it.uuid.toString() }.orEmpty()
+                        val mfg = record.manufacturerSpecificData
+                        val safeName = record.deviceName
+                        val safeMac = runCatching { result.device?.address }.getOrNull().orEmpty()
+                        var matched: RadarTarget? = null
+                        if (mfg != null && mfg.size() > 0) {
+                            for (i in 0 until mfg.size()) {
+                                val id = mfg.keyAt(i)
+                                val hex = StalkerTrackerClassifier.bytesToHex(mfg.valueAt(i))
+                                matched = GhostRadarEngine.classifyBle(
+                                    name = safeName,
+                                    mac = safeMac,
+                                    manufacturerId = id,
+                                    payloadHex = hex,
+                                    serviceUuids = uuids,
+                                    rssi = result.rssi,
+                                )
+                                if (matched != null) break
+                            }
+                        }
+                        if (matched == null) {
                             matched = GhostRadarEngine.classifyBle(
-                                name = record.deviceName ?: result.device?.name,
-                                mac = result.device?.address.orEmpty(),
-                                manufacturerId = id,
-                                payloadHex = hex,
+                                name = safeName,
+                                mac = safeMac,
+                                manufacturerId = null,
+                                payloadHex = null,
                                 serviceUuids = uuids,
                                 rssi = result.rssi,
                             )
-                            if (matched != null) break
                         }
-                    }
-                    if (matched == null) {
-                        matched = GhostRadarEngine.classifyBle(
-                            name = record.deviceName ?: result.device?.name,
-                            mac = result.device?.address.orEmpty(),
-                            manufacturerId = null,
-                            payloadHex = null,
-                            serviceUuids = uuids,
-                            rssi = result.rssi,
-                        )
-                    }
-                    if (matched != null) {
-                        found[matched.id] = matched
-                        targets = GhostRadarEngine.sortTargets(found.values)
-                    }
+                        if (matched != null) {
+                            val hit = matched
+                            mainHandler.post {
+                                found[hit.id] = hit
+                                targets = GhostRadarEngine.sortTargets(found.values)
+                            }
+                        }
+                    } catch (_: Throwable) {}
+                }
+
+                override fun onScanResult(callbackType: Int, result: ScanResult) {
+                    handleResult(result)
+                }
+
+                override fun onBatchScanResults(results: MutableList<ScanResult>) {
+                    try { results.forEach { handleResult(it) } } catch (_: Throwable) {}
+                }
+
+                override fun onScanFailed(errorCode: Int) {
+                    try {
+                        mainHandler.post {
+                            scanning = false
+                            statusText = "Bluetooth scan could not start. Check Bluetooth is on and try again."
+                        }
+                    } catch (_: Throwable) {}
                 }
             }
             activeBleCb = cb
-            runCatching {
+            try {
                 scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), cb)
+            } catch (_: Throwable) {
+                scanning = false
+                statusText = "Bluetooth scan permission is needed for live radar."
             }
         }
 
@@ -218,6 +252,7 @@ fun GhostRadarScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -255,7 +290,10 @@ fun GhostRadarScreen(
                     },
                     modifier = Modifier.fillMaxWidth().height(46.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = if (scanning) ToolsPalette.RiskCoral else ToolsPalette.PrimaryBlue),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (scanning) Color(0xFFB91C1C) else SolWhaleColors.ButtonPrimaryBg,
+                        contentColor = if (scanning) Color.White else SolWhaleColors.ButtonPrimaryFg,
+                    ),
                 ) {
                     Text(if (scanning) "Stop radar" else "Start 12s radar sweep", fontWeight = FontWeight.SemiBold)
                 }
@@ -341,18 +379,14 @@ fun GhostRadarScreen(
             ) {
                 Text("Offline hardware prefix lookup", color = SolWhaleColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
+                    shape = RoundedCornerShape(14.dp),
                     value = macInput,
                     onValueChange = { macInput = it; macLookupResult = null },
                     label = { Text("Hardware address or prefix") },
                     placeholder = { Text("e.g. 44:19:B6 or 2C:AA:8E:11:22:33") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ToolsPalette.PrimaryBlue,
-                        unfocusedBorderColor = Color(0xFF262A35),
-                        focusedTextColor = SolWhaleColors.TextPrimary,
-                        unfocusedTextColor = SolWhaleColors.TextPrimary,
-                    ),
+                    colors = DarkFieldColors(),
                 )
                 OutlinedButton(
                     onClick = {

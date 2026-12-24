@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -113,7 +114,7 @@ val protectionRows = listOf(
     SuiteRow(
         toolId = "mic-cam-tripwire",
         title = "Mic & Camera Tripwire",
-        subtitle = "Check which apps hold mic or camera access",
+        subtitle = "Apps with granted mic/camera & overlay combos",
         icon = SuiteIcon.SHIELD_EYE,
         accent = SolWhaleColors.AccentEmerald,
         tierBadge = "Shield",
@@ -149,7 +150,7 @@ val protectionRows = listOf(
     SuiteRow(
         toolId = "spoof-ceo",
         title = "Spoof-a-CEO Simulator",
-        subtitle = "Check SPF, DKIM & DMARC email spoof risk",
+        subtitle = "Domain SPF, DKIM & DMARC fix-record generator",
         icon = SuiteIcon.MAIL,
         accent = SolWhaleColors.AccentAmber,
         tierBadge = "Command",
@@ -158,7 +159,7 @@ val protectionRows = listOf(
     SuiteRow(
         toolId = "live-leak-xray",
         title = "Live Leak X-Ray",
-        subtitle = "Check password & email breach exposure on-device",
+        subtitle = "Live breach radar for passwords & emails",
         icon = SuiteIcon.LEAK,
         accent = SolWhaleColors.AccentEmerald,
         tierBadge = "Shield",
@@ -241,8 +242,8 @@ val utilityRows = listOf(
     ),
     SuiteRow(
         toolId = "burner-aliases",
-        title = "Burner Email Aliases",
-        subtitle = "Tag sign-ups & spot who leaked your email",
+        title = "Email Tag & Domain Aliases",
+        subtitle = "Gmail +tag & custom-domain alias tracker",
         icon = SuiteIcon.MAIL,
         accent = SolWhaleColors.AccentEmerald,
         tierBadge = "Shield",
@@ -294,6 +295,7 @@ fun AppsScreen(
     onOpenApp: (ToolEntry) -> Unit,
     onOpenShadowMap: () -> Unit,
     onOpenX: () -> Unit,
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     Column(
         modifier = Modifier
@@ -305,7 +307,7 @@ fun AppsScreen(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(modifier = Modifier.height(8.dp))
@@ -359,17 +361,7 @@ fun AppsScreen(
             Spacer(modifier = Modifier.height(20.dp))
             SectionLabel("More from SolWhale")
             GroupedContainer {
-                GroupedRow(
-                    icon = SuiteIcon.SHIELD_EYE,
-                    accent = ToolsPalette.Amber,
-                    tileColor = ToolsPalette.Amber,
-                    tileBorder = ToolsPalette.EmeraldTeal,
-                    tileCornerRadius = 12.dp,
-                    title = "NullSpy",
-                    subtitle = "Zero-internet spyware scanner",
-                    onClick = { ToolDirectory.byId("nullspy")?.let(onOpenApp) },
-                )
-                GroupDivider()
+
                 GroupedRow(
                     icon = SuiteIcon.X_MARK,
                     accent = Color.White,

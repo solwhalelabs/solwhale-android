@@ -63,7 +63,7 @@ object DataBrokerCatalog {
         DataBrokerEntry("truepeoplesearch", "TruePeopleSearch", "US", "https://www.truepeoplesearch.com/removal", "privacy@truepeoplesearch.com", "Directory of addresses & relatives"),
         DataBrokerEntry("intelius", "Intelius", "US", "https://www.intelius.com/opt-out/submit/", "privacy@intelius.com", "People-search & background records"),
         DataBrokerEntry("zoominfo", "ZoomInfo", "Global", "https://privacyrequest.zoominfo.com/remove/verify", "privacy@zoominfo.com", "B2B contact & work-email database"),
-        DataBrokerEntry("acxiom", "Acxiom", "UK / US / EU", "https://www.acxiom.com/about-us/privacy/us-opt-out/", "privacy@acxiom.com", "Marketing data broker & audience segments"),
+        DataBrokerEntry("acxiom", "Acxiom", "UK / US / EU", "https://www.acxiom.com/privacy/opt-out/", "privacy@acxiom.com", "Marketing data broker & audience segments"),
         DataBrokerEntry("lexisnexis", "LexisNexis", "Global", "https://optout.lexisnexis.com/", "privacy.information@lexisnexis.com", "Identity & records aggregator"),
         DataBrokerEntry("peekyou", "PeekYou", "Global", "https://www.peekyou.com/about/contact/optout/", "privacy@peekyou.com", "Social profile & web-mention indexer"),
     )

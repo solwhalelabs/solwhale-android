@@ -31,6 +31,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
 
     private var pendingActivityRef: WeakReference<Activity>? = null
     private var pendingProductId: String? = null
+    @Volatile private var activePurchaseToken: String? = null
 
     private val _state = MutableStateFlow(
         BillingState(
@@ -119,7 +120,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                         ?.firstOrNull()
                         ?.pricingPhases
                         ?.pricingPhaseList
-                        ?.firstOrNull()
+                        ?.lastOrNull()
                         ?.formattedPrice
                     if (!formatted.isNullOrBlank()) {
                         prices[details.productId] = "$formatted/mo"
@@ -184,12 +185,15 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             }
 
             val activeIds = mutableListOf<String>()
+            var latestToken: String? = null
             for (purchase in purchases) {
                 if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
                     activeIds.addAll(purchase.products)
+                    latestToken = purchase.purchaseToken
                     acknowledgeIfNeeded(purchase)
                 }
             }
+            activePurchaseToken = latestToken
             val tier = BillingProducts.resolveHighestTier(activeIds)
             persistTier(tier)
             val msg = if (announceRestore) {
@@ -279,9 +283,25 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             .setProductDetails(details)
             .setOfferToken(offerToken)
             .build()
-        val flowParams = BillingFlowParams.newBuilder()
+        val flowBuilder = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(productParams))
-            .build()
+        val existingToken = activePurchaseToken
+        if (!existingToken.isNullOrBlank() && _state.value.activeTier != PlanTier.CORE) {
+            val targetTier = PlanTier.entries.firstOrNull { it.productId == details.productId } ?: PlanTier.SHIELD
+            val isDowngrade = targetTier.rank < _state.value.activeTier.rank
+            val replacementMode = if (isDowngrade) {
+                BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.DEFERRED
+            } else {
+                BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.CHARGE_PRORATED_PRICE
+            }
+            flowBuilder.setSubscriptionUpdateParams(
+                BillingFlowParams.SubscriptionUpdateParams.newBuilder()
+                    .setOldPurchaseToken(existingToken)
+                    .setSubscriptionReplacementMode(replacementMode)
+                    .build(),
+            )
+        }
+        val flowParams = flowBuilder.build()
         _state.update { it.copy(isLoading = false, statusMessage = null) }
         val launchResult = billingClient.launchBillingFlow(activity, flowParams)
         if (launchResult.responseCode != BillingClient.BillingResponseCode.OK) {
@@ -295,10 +315,17 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         when (result.responseCode) {
             BillingClient.BillingResponseCode.OK -> {
                 val activeIds = mutableListOf<String>()
+                var hasPending = false
                 purchases.orEmpty().forEach { purchase ->
-                    if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
-                        activeIds.addAll(purchase.products)
-                        acknowledgeIfNeeded(purchase)
+                    when (purchase.purchaseState) {
+                        Purchase.PurchaseState.PURCHASED -> {
+                            activeIds.addAll(purchase.products)
+                            activePurchaseToken = purchase.purchaseToken
+                            acknowledgeIfNeeded(purchase)
+                        }
+                        Purchase.PurchaseState.PENDING -> {
+                            hasPending = true
+                        }
                     }
                 }
                 if (activeIds.isNotEmpty()) {
@@ -311,6 +338,15 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                             statusMessage = "Subscribed to ${tier.displayName} via Google Play.",
                         )
                     }
+                } else if (hasPending) {
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            statusMessage = "Purchase pending with Google Play. Access activates automatically once payment clears.",
+                        )
+                    }
+                } else {
+                    _state.update { it.copy(isLoading = false) }
                 }
             }
             BillingClient.BillingResponseCode.USER_CANCELED -> {
@@ -330,12 +366,16 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         }
     }
 
-    private fun acknowledgeIfNeeded(purchase: Purchase) {
+    private fun acknowledgeIfNeeded(purchase: Purchase, attempt: Int = 1) {
         if (purchase.isAcknowledged) return
         val params = AcknowledgePurchaseParams.newBuilder()
             .setPurchaseToken(purchase.purchaseToken)
             .build()
-        billingClient.acknowledgePurchase(params) { /* Acknowledged asynchronously */ }
+        billingClient.acknowledgePurchase(params) { ackResult ->
+            if (ackResult.responseCode != BillingClient.BillingResponseCode.OK && attempt < 2) {
+                mainHandler.postDelayed({ acknowledgeIfNeeded(purchase, attempt + 1) }, 2000L)
+            }
+        }
     }
 
     private fun persistTier(tier: PlanTier) {

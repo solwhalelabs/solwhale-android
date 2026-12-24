@@ -109,7 +109,7 @@ fun DrainerSimulatorScreen(
                             },
                             modifier = Modifier.weight(1f).height(46.dp),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = ToolsPalette.RiskCoral),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C), contentColor = Color.White),
                         ) {
                             Text("Reject trap", fontWeight = FontWeight.SemiBold)
                         }
@@ -174,7 +174,7 @@ fun DrainerSimulatorScreen(
                             },
                             modifier = Modifier.weight(1f).height(44.dp),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = ToolsPalette.PrimaryBlue),
+                            colors = ButtonDefaults.buttonColors(containerColor = SolWhaleColors.ButtonPrimaryBg, contentColor = SolWhaleColors.ButtonPrimaryFg),
                         ) {
                             Text(if (index < scenarios.lastIndex) "Next scenario" else "Restart drill", fontWeight = FontWeight.SemiBold)
                         }

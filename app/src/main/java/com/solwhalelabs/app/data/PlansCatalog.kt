@@ -21,7 +21,7 @@ object PlansCatalog {
     /** Page the carousel opens on, so Command sits in the centre. */
     const val INITIAL_PAGE = 1
     const val MOST_POPULAR_LABEL = "Most popular"
-    const val BILLING_CAPTION = "Billed via Google Play · Cancel any time"
+    const val BILLING_CAPTION = "Renews automatically each month via Google Play unless cancelled before renewal."
     const val CURRENT_PLAN_LABEL = "Current plan"
     const val UPGRADE_SHEET_CTA = "Get Shield"
 
@@ -32,11 +32,9 @@ object PlansCatalog {
             name = "Shield",
             ctaLabel = "Get Shield",
             bullets = listOf(
-                "Live Scam Shield for incoming SMS & WhatsApp",
-                "Room Sweep hidden camera & magnetic sensor scans",
-                "Wi-Fi Radar & router hardening checks",
-                "Personal breach & leaked-password alerts",
-                "Unlimited Phone Wiretap & fake-email checks",
+                "Scam Shield alerts, Leak Watch & Live Leak X-Ray",
+                "Room Sweep, Wi-Fi & Router checks & Data-Broker Takedown",
+                "Encrypted PassGen Vault, Duress PIN & 2FA Authenticator",
             ),
         ),
         PricingCard(
@@ -45,11 +43,8 @@ object PlansCatalog {
             ctaLabel = "Get Command",
             bullets = listOf(
                 "Everything in Shield",
-                "Continuous Shadow Map watch (up to 5 domains)",
-                "Fake invoice & email spoofing alerts",
-                "Exposed login, API & store checkout monitoring",
-                "Monthly plain-English exposure report",
-                "Priority support when an alert fires",
+                "Shadow Map, Spoof-a-CEO & Hacker’s-Eye domain checks",
+                "Ghost Radar, Secret Dead-Drop, Burner Aliases & Canary Traps",
             ),
             mostPopular = true,
         ),
@@ -59,11 +54,8 @@ object PlansCatalog {
             ctaLabel = "Get Apex",
             bullets = listOf(
                 "Everything in Command",
-                "Unlimited domains, subdomains & cloud endpoints",
-                "Lookalike domain & brand impersonation alerts",
-                "Weekly security reports",
-                "Priority spoofed-site & scam takedown help",
-                "Direct lockdown guidance on new exposures",
+                "Full suite across every SolWhale Labs protection & utility tool",
+                "Priority email support from the SolWhale Labs team",
             ),
         ),
     )

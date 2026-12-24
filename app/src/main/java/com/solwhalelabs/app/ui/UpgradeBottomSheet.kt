@@ -35,12 +35,13 @@ fun UpgradeBottomSheet(
     featureName: String,
     billingState: BillingState,
     onSubscribeShield: () -> Unit,
+    requiredTier: PlanTier = PlanTier.SHIELD,
     onComparePlans: () -> Unit,
     onRestorePurchases: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val shieldPrice = BillingProducts.formatPrice(PlanTier.SHIELD, billingState.productPrices)
+    val shieldPrice = BillingProducts.formatPrice(requiredTier, billingState.productPrices)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -67,7 +68,7 @@ fun UpgradeBottomSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "Upgrade to Shield",
+                        text = "Upgrade to ${requiredTier.displayName}",
                         color = SolWhaleColors.TextPrimary,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.SemiBold,

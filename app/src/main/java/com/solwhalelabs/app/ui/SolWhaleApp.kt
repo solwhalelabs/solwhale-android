@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -38,7 +39,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,9 +54,11 @@ import com.solwhalelabs.app.auth.PasskeyClient
 import com.solwhalelabs.app.auth.PasskeyMessages
 import com.solwhalelabs.app.auth.PasskeyOutcome
 import com.solwhalelabs.app.auth.AuthCallbackResult
+import com.solwhalelabs.app.auth.OAuthPkceStore
 import com.solwhalelabs.app.auth.AuthResult
 import com.solwhalelabs.app.auth.AuthSession
 import com.solwhalelabs.app.billing.BillingProducts
+import com.solwhalelabs.app.billing.PlanTier
 import kotlinx.coroutines.launch
 import com.solwhalelabs.app.billing.BillingState
 import com.solwhalelabs.app.tools.scam.ScamShieldPrefs
@@ -122,7 +129,7 @@ import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 import com.solwhalelabs.app.ui.tools.RoomSweepToolScreen
 import com.solwhalelabs.app.ui.tools.WiretapCheckToolScreen
 
-const val APP_VERSION_LABEL = "2.0.0"
+const val APP_VERSION_LABEL = "2.1.0"
 
 enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
@@ -201,6 +208,7 @@ private fun SolWhaleAppContent(
     actions: AppActions,
     appLanguage: AppLanguage,
     onOpenLanguagePicker: () -> Unit,
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     val context = LocalContext.current
     var activeTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
@@ -210,12 +218,17 @@ private fun SolWhaleAppContent(
     var scannerNonce by remember { mutableIntStateOf(0) }
     val billingState by actions.billingState.collectAsState()
     var showPlans by remember { mutableStateOf(false) }
-    var upgradeFeature by remember { mutableStateOf<String?>(null) }
+    var upgradeFeature by remember { mutableStateOf<Pair<String, PlanTier>?>(null) }
     var scamShieldActive by remember { mutableStateOf(ScamShieldPrefs(context).isActive()) }
     var authSession by remember { mutableStateOf(actions.loadAuthSession()) }
     val effectiveTier = EntitlementTier.effectiveTier(billingState.activeTier, authSession?.entitlementTier)
     val hasShieldAccess = effectiveTier.hasShieldAccess
+    val hasCommandAccess = effectiveTier.rank >= PlanTier.COMMAND.rank
     var authCallbackError by remember { mutableStateOf<String?>(null) }
+    var syncingSession by remember { mutableStateOf(false) }
+    val homeScrollState = rememberScrollState()
+    val appsScrollState = rememberScrollState()
+    val accountScrollState = rememberScrollState()
     val pendingCallback by actions.authCallbackFlow.collectAsState()
 
     fun signOut() {
@@ -229,20 +242,25 @@ private fun SolWhaleAppContent(
 
     LaunchedEffect(pendingCallback) {
         when (val cb = pendingCallback) {
-            is AuthCallbackResult.Success -> {
-                val provisional = AuthSession(
-                    token = cb.token,
-                    email = "",
-                    marketingOptIn = false,
-                    xUsername = cb.xUsername,
-                    authProvider = cb.provider ?: if (cb.xUsername != null) "x" else "oauth",
-                    entitlementTier = EntitlementTier.normalise(cb.entitlementTier),
-                    needsEmail = cb.needsEmail,
-                )
-                actions.saveAuthSession(provisional)
-                authSession = provisional
-                authCallbackError = null
+            is AuthCallbackResult.Code -> {
                 actions.onConsumeAuthCallback()
+                val verifier = OAuthPkceStore.consumeVerifier(cb.state)
+                if (verifier == null) {
+                    authCallbackError = "Sign-in session expired. Please try again."
+                } else {
+                    syncingSession = true
+                    when (val ex = actions.authClient.exchangeOAuthCode(cb.code, verifier, cb.state)) {
+                        is AuthResult.Ok -> {
+                            actions.saveAuthSession(ex.data)
+                            authSession = ex.data
+                            authCallbackError = null
+                        }
+                        is AuthResult.Err -> {
+                            authCallbackError = ex.message
+                        }
+                    }
+                    syncingSession = false
+                }
             }
             is AuthCallbackResult.Error -> {
                 authCallbackError = cb.message
@@ -254,22 +272,27 @@ private fun SolWhaleAppContent(
 
     LaunchedEffect(authSession?.token) {
         val current = authSession ?: return@LaunchedEffect
-        when (val me = actions.authClient.me(current.token)) {
-            is AuthResult.Ok -> {
-                val synced = current.copy(
-                    email = me.data.email.ifBlank { current.email },
-                    marketingOptIn = me.data.marketingOptIn,
-                    xUsername = me.data.xUsername ?: current.xUsername,
-                    authProvider = me.data.authProvider,
-                    needsEmail = me.data.needsEmail,
-                    entitlementTier = me.data.entitlementTier,
-                )
-                actions.saveAuthSession(synced)
-                authSession = synced
+        syncingSession = current.email.isBlank()
+        try {
+            when (val me = actions.authClient.me(current.token)) {
+                is AuthResult.Ok -> {
+                    val synced = current.copy(
+                        email = me.data.email.ifBlank { current.email },
+                        marketingOptIn = me.data.marketingOptIn,
+                        xUsername = me.data.xUsername ?: current.xUsername,
+                        authProvider = me.data.authProvider,
+                        needsEmail = me.data.needsEmail,
+                        entitlementTier = me.data.entitlementTier,
+                    )
+                    actions.saveAuthSession(synced)
+                    authSession = synced
+                }
+                is AuthResult.Err -> {
+                    if (me.isUnauthorized) signOut()
+                }
             }
-            is AuthResult.Err -> {
-                if (me.isUnauthorized) signOut()
-            }
+        } finally {
+            syncingSession = false
         }
     }
 
@@ -279,8 +302,8 @@ private fun SolWhaleAppContent(
             authClient = actions.authClient,
             externalError = authCallbackError,
             onClearExternalError = { authCallbackError = null },
-            onContinueWithGoogle = { actions.onOpenExternal(AuthApiClient.GOOGLE_AUTH_START_URL) },
-            onContinueWithGitHub = { actions.onOpenExternal(AuthApiClient.GITHUB_AUTH_START_URL) },
+            onContinueWithGoogle = { actions.onOpenExternal(AuthApiClient.buildOAuthStartUrl("google")) },
+            onContinueWithGitHub = { actions.onOpenExternal(AuthApiClient.buildOAuthStartUrl("github")) },
             onSignedIn = { session ->
                 actions.saveAuthSession(session)
                 authSession = session
@@ -291,7 +314,7 @@ private fun SolWhaleAppContent(
         )
         return
     }
-    if (signedIn.needsEmail || signedIn.email.isBlank()) {
+    if (signedIn.needsEmail || (!syncingSession && signedIn.email.isBlank())) {
         CompleteEmailScreen(
             session = signedIn,
             authClient = actions.authClient,
@@ -305,12 +328,23 @@ private fun SolWhaleAppContent(
         return
     }
 
-    LaunchedEffect(hasShieldAccess) {
-        if (hasShieldAccess && upgradeFeature != null) {
+    LaunchedEffect(effectiveTier) {
+        val req = upgradeFeature
+        if (req != null && effectiveTier.rank >= req.second.rank) {
             upgradeFeature = null
         }
     }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                scamShieldActive = ScamShieldPrefs(context).isActive()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(activeTab, activeNativeTool) {
         scamShieldActive = ScamShieldPrefs(context).isActive()
     }
@@ -331,8 +365,8 @@ private fun SolWhaleAppContent(
     var checksRun by remember { mutableIntStateOf(actions.loadChecksRun()) }
     val api = remember { SolWhaleApi() }
 
-    fun openWeb(title: String, url: String) {
-        webTarget = WebTarget(title, url)
+    fun openWeb(@Suppress("UNUSED_PARAMETER") title: String, url: String) {
+        actions.onOpenCustomTab(url)
     }
 
     fun launchScan(check: CheckType, query: String, autoRun: Boolean) {
@@ -402,7 +436,7 @@ private fun SolWhaleAppContent(
                 .navigationBarsPadding(),
         ) {
             PlansScreen(
-                billingState = billingState,
+                billingState = billingState.copy(activeTier = effectiveTier),
                 onSubscribe = actions.onSubscribe,
                 onRestorePurchases = actions.onRestorePurchases,
                 onManageInGooglePlay = { actions.onOpenExternal(BillingProducts.PLAY_SUBSCRIPTIONS_URL) },
@@ -487,13 +521,13 @@ private fun SolWhaleAppContent(
                 NativeToolKind.ROOM_SWEEP -> RoomSweepToolScreen(
                     initialTab = 0,
                     hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    onRequireShield = { upgradeFeature = it to PlanTier.SHIELD },
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.WIFI_RADAR -> RoomSweepToolScreen(
                     initialTab = 1,
                     hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    onRequireShield = { upgradeFeature = it to PlanTier.SHIELD },
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.SCAM_SCANNER -> ScamScannerToolScreen(
@@ -505,7 +539,7 @@ private fun SolWhaleAppContent(
                     },
                     initialTab = 0,
                     hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    onRequireShield = { upgradeFeature = it to PlanTier.SHIELD },
                 )
                 NativeToolKind.QR_DETONATOR -> ScamScannerToolScreen(
                     onOpenExternal = actions.onOpenExternal,
@@ -516,7 +550,7 @@ private fun SolWhaleAppContent(
                     },
                     initialTab = 1,
                     hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    onRequireShield = { upgradeFeature = it to PlanTier.SHIELD },
                 )
                 NativeToolKind.FAKE_EMAIL -> ScamScannerToolScreen(
                     onOpenExternal = actions.onOpenExternal,
@@ -527,19 +561,42 @@ private fun SolWhaleAppContent(
                     },
                     initialTab = 2,
                     hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    onRequireShield = { upgradeFeature = it to PlanTier.SHIELD },
                 )
                 NativeToolKind.PLANS -> {
-                    activeNativeTool = null
-                    showPlans = true
+                    LaunchedEffect(Unit) {
+                        activeNativeTool = null
+                        showPlans = true
+                    }
                 }
                 NativeToolKind.EXIF_STRIPPER -> ExifStripperToolScreen(
                     onShareImage = actions.onShareImage,
                     onClose = { activeNativeTool = null },
                 )
-                NativeToolKind.DEVICE_HEALTH,
+                NativeToolKind.QUICK_CHECK -> com.solwhalelabs.app.ui.tools.QuickCheckScreen(
+                    onClose = { activeNativeTool = null },
+                    onOpenTarget = { target ->
+                        activeNativeTool = when (target) {
+                            com.solwhalelabs.app.tools.quickcheck.QuickCheckTarget.WIRETAP -> NativeToolKind.WIRETAP_CHECK
+                            com.solwhalelabs.app.tools.quickcheck.QuickCheckTarget.WIFI_ROUTER -> NativeToolKind.WIFI_RADAR
+                            com.solwhalelabs.app.tools.quickcheck.QuickCheckTarget.PERMISSIONS -> NativeToolKind.PERMISSION_SPY
+                            com.solwhalelabs.app.tools.quickcheck.QuickCheckTarget.VAULT_LEAK_WATCH -> NativeToolKind.LEAK_WATCH
+                        }
+                    },
+                    onSweepCompleted = { exposures ->
+                        actions.saveLastDeviceExposure(exposures)
+                        lastDeviceExposure = exposures
+                    },
+                )
+                NativeToolKind.DEVICE_HEALTH -> DeviceHealthToolScreen(
+                    onClose = { activeNativeTool = null },
+                )
                 NativeToolKind.WIRETAP_CHECK -> WiretapCheckToolScreen(
                     onClose = { activeNativeTool = null },
+                    onCompleted = { exposures ->
+                        actions.saveLastDeviceExposure(exposures)
+                        lastDeviceExposure = exposures
+                    },
                 )
                 NativeToolKind.SHADOW_MAP -> ShadowMapToolScreen(
                     onClose = { activeNativeTool = null },
@@ -569,77 +626,76 @@ private fun SolWhaleAppContent(
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.DATA_BROKERS -> DataBrokerTakedownScreen(
-                    onOpenExternal = actions.onOpenExternal,
-                    onCopyText = actions.onCopySensitive,
-                    onShare = actions.onShare,
                     onClose = { activeNativeTool = null },
+                    onOpenUrl = actions.onOpenExternal,
+                    onCopyText = actions.onCopySensitive,
                 )
                 NativeToolKind.STALKER_TRACKER -> StalkerTrackerScreen(
-                    hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    hasShieldAccess = hasCommandAccess,
+                    onRequireShield = { upgradeFeature = it to PlanTier.COMMAND },
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.EVIL_TWIN -> EvilTwinWifiScreen(
-                    hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    hasShieldAccess = hasCommandAccess,
+                    onRequireShield = { upgradeFeature = it to PlanTier.COMMAND },
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.HACKERS_EYE -> HackersEyeScreen(
-                    hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    hasShieldAccess = hasCommandAccess,
+                    onRequireShield = { upgradeFeature = it to PlanTier.COMMAND },
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.CANARY_TRAP -> CanaryTrapScreen(
-                    hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    hasShieldAccess = hasCommandAccess,
+                    onRequireShield = { upgradeFeature = it to PlanTier.COMMAND },
                     onCopyText = actions.onCopySensitive,
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.MIC_CAM_TRIPWIRE -> MicCameraTripwireScreen(
-                    hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    hasShieldAccess = hasCommandAccess,
+                    onRequireShield = { upgradeFeature = it to PlanTier.COMMAND },
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.DISGUISE_MODE -> DisguiseModeScreen(
-                    hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    hasShieldAccess = hasCommandAccess,
+                    onRequireShield = { upgradeFeature = it to PlanTier.COMMAND },
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.BURNER_ALIASES -> BurnerAliasScreen(
-                    hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    hasShieldAccess = hasCommandAccess,
+                    onRequireShield = { upgradeFeature = it to PlanTier.COMMAND },
                     onCopyText = actions.onCopySensitive,
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.USB_GUARD -> UsbGuardScreen(
-                    hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    hasShieldAccess = hasCommandAccess,
+                    onRequireShield = { upgradeFeature = it to PlanTier.COMMAND },
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.INTRUDER_LOG -> IntruderLogScreen(
-                    hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    hasShieldAccess = hasCommandAccess,
+                    onRequireShield = { upgradeFeature = it to PlanTier.COMMAND },
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.DRAINER_SIM -> DrainerSimulatorScreen(
-                    hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    hasShieldAccess = hasCommandAccess,
+                    onRequireShield = { upgradeFeature = it to PlanTier.COMMAND },
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.GHOST_RADAR -> GhostRadarScreen(
-                    hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    hasShieldAccess = hasCommandAccess,
+                    onRequireShield = { upgradeFeature = it to PlanTier.COMMAND },
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.SECRET_DEAD_DROP -> SecretDeadDropScreen(
-                    hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    hasShieldAccess = hasCommandAccess,
+                    onRequireShield = { upgradeFeature = it to PlanTier.COMMAND },
                     onCopyText = actions.onCopySensitive,
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.USERNAME_HUNTER -> UsernameHunterScreen(
                     hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    onRequireShield = { upgradeFeature = it to PlanTier.SHIELD },
                     onOpenExternal = actions.onOpenExternal,
                     onClose = { activeNativeTool = null },
                 )
@@ -647,23 +703,24 @@ private fun SolWhaleAppContent(
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.SPOOF_CEO -> SpoofCeoScreen(
-                    hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    hasShieldAccess = hasCommandAccess,
+                    onRequireShield = { upgradeFeature = it to PlanTier.COMMAND },
                     onCopyText = actions.onCopySensitive,
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.LIVE_LEAK_XRAY -> LiveLeakXRayScreen(
                     hasShieldAccess = hasShieldAccess,
-                    onRequireShield = { upgradeFeature = it },
+                    onRequireShield = { upgradeFeature = it to PlanTier.SHIELD },
                     onClose = { activeNativeTool = null },
                 )
             }
         }
-        upgradeFeature?.let { feature ->
+        upgradeFeature?.let { (feature, reqTier) ->
             UpgradeBottomSheet(
                 featureName = feature,
                 billingState = billingState,
-                onSubscribeShield = { actions.onSubscribe(BillingProducts.SHIELD_MONTHLY) },
+                requiredTier = reqTier,
+                onSubscribeShield = { actions.onSubscribe(reqTier.productId ?: BillingProducts.SHIELD_MONTHLY) },
                 onComparePlans = {
                     upgradeFeature = null
                     activeNativeTool = null
@@ -688,6 +745,7 @@ private fun SolWhaleAppContent(
                 .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
+            BackHandler { webTarget = null }
             InAppToolView(
                 target = web,
                 onClose = { webTarget = null },
@@ -739,6 +797,8 @@ private fun SolWhaleAppContent(
                         recentRisk = recentRisks,
                         onOpenScanTab = { activeTab = AppTab.SCAN },
                         onScanLink = { openScanner(CheckType.WEBSITE) },
+                        onQuickCheck = { activeNativeTool = NativeToolKind.QUICK_CHECK },
+                        scrollState = homeScrollState,
                     )
                     AppTab.SCAN -> ScanScreen(
                         api = api,
@@ -775,6 +835,7 @@ private fun SolWhaleAppContent(
                         onOpenApp = ::openTool,
                         onOpenShadowMap = { activeNativeTool = NativeToolKind.SHADOW_MAP },
                         onOpenX = { actions.onOpenExternal(ShareText.X_URL) },
+                        scrollState = appsScrollState,
                     )
                     AppTab.ACCOUNT -> AccountScreen(
                         authSession = signedIn,
@@ -795,6 +856,7 @@ private fun SolWhaleAppContent(
                         restoring = billingState.isLoading,
                         currentLanguage = appLanguage,
                         onOpenLanguagePicker = onOpenLanguagePicker,
+                        scrollState = accountScrollState,
                     )
                 }
             }
@@ -874,6 +936,7 @@ private fun AccountScreen(
     currentLanguage: AppLanguage = AppLanguage.EN,
     onOpenLanguagePicker: () -> Unit = {},
     authClientForPasskey: AuthApiClient = authClient,
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     val strings = LocalAppStrings.current
     val paid = currentPlanName != "Core"
@@ -956,7 +1019,7 @@ private fun AccountScreen(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = ToolsPalette.RiskCoral,
+                        containerColor = Color(0xFFB91C1C),
                         contentColor = Color.White,
                     ),
                     shape = RoundedCornerShape(999.dp),
@@ -985,7 +1048,7 @@ private fun AccountScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(SolWhaleColors.Canvas)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scrollState),
     ) {
         Text(
             text = "Account",
