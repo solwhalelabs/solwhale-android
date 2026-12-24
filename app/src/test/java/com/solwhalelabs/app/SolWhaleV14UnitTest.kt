@@ -203,16 +203,16 @@ class SolWhaleV14UnitTest {
 
     @Test
     fun suite_startsWithRoomSweepAndWiretapCheck() {
-        assertEquals(12, securitySuiteRows.size)
-        assertEquals(7, protectionRows.size)
-        assertEquals(5, utilityRows.size)
+        assertEquals(17, securitySuiteRows.size)
+        assertEquals(10, protectionRows.size)
+        assertEquals(7, utilityRows.size)
         assertEquals("Room Sweep", protectionRows[0].title)
         assertEquals("Spot hidden cameras & Wi-Fi devices", protectionRows[0].subtitle)
         assertEquals("Phone Wiretap Check", protectionRows[1].title)
         assertEquals("Scan for taps, spyware & risky settings", protectionRows[1].subtitle)
         assertEquals("Scam Shield", protectionRows[2].title)
         assertTrue(protectionRows[2].showsLiveStatus)
-        assertEquals(29, ToolDirectory.entries.size)
+        assertEquals(34, ToolDirectory.entries.size)
         assertEquals(ToolTarget.NativeTool(NativeToolKind.ROOM_SWEEP), ToolDirectory.byId("room-sweep")?.target)
         assertEquals(ToolTarget.NativeTool(NativeToolKind.WIRETAP_CHECK), ToolDirectory.byId("wiretap-check")?.target)
         assertTrue("room-sweep" in ToolDirectory.search("hidden camera").map { it.id })

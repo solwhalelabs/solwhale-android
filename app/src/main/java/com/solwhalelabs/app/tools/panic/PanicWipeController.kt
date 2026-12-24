@@ -10,6 +10,8 @@ import android.provider.Settings
 import com.solwhalelabs.app.auth.AuthSessionStore
 import com.solwhalelabs.app.data.LocalHistoryStore
 import com.solwhalelabs.app.tools.brokers.DataBrokerChecklistStore
+import com.solwhalelabs.app.tools.canary.CanaryTrapStore
+import com.solwhalelabs.app.tools.eviltwin.EvilTwinBaselineStore
 import com.solwhalelabs.app.tools.leakwatch.LeakWatchStore
 import com.solwhalelabs.app.tools.passgen.PasswordVaultStore
 import com.solwhalelabs.app.tools.totp.TotpVaultStore
@@ -31,9 +33,12 @@ object PanicWipeController {
         val appCtx = context.applicationContext
         val wiped = mutableListOf<String>()
         runCatching { PasswordVaultStore(appCtx).wipeAll(); wiped.add("PassGen Vault") }
+        runCatching { PasswordVaultStore.decoy(appCtx).wipeAll(); wiped.add("Decoy Vault") }
         runCatching { TotpVaultStore(appCtx).wipeAll(); wiped.add("2FA Authenticator") }
         runCatching { LeakWatchStore(appCtx).wipeAll(); wiped.add("Leak Watch") }
-        runCatching { VaultLockManager(appCtx).wipePin(); wiped.add("Vault PIN") }
+        runCatching { CanaryTrapStore(appCtx).wipeAll(); wiped.add("Canary Traps") }
+        runCatching { EvilTwinBaselineStore(appCtx).clear(); wiped.add("Wi-Fi Baselines") }
+        runCatching { VaultLockManager(appCtx).wipePin(); wiped.add("Vault & Duress PINs") }
         runCatching { LocalHistoryStore(appCtx).clearRecent(); wiped.add("Recent Scans") }
         runCatching { AuthSessionStore(appCtx).clear(); wiped.add("Signed-in Session") }
         runCatching { DataBrokerChecklistStore(appCtx).clear(); wiped.add("Broker Checklist") }

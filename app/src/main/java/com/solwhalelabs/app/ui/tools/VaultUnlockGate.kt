@@ -42,12 +42,14 @@ import androidx.fragment.app.FragmentActivity
 import com.solwhalelabs.app.ui.SolWhaleColors
 import com.solwhalelabs.app.vault.PinHasher
 import com.solwhalelabs.app.vault.VaultLockManager
+import com.solwhalelabs.app.vault.VaultUnlockMode
 
 @Composable
 fun VaultUnlockGate(
     title: String,
     subtitle: String,
     onUnlocked: () -> Unit,
+    onUnlockedMode: ((VaultUnlockMode) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lockManager = remember(context) { VaultLockManager(context) }
@@ -90,7 +92,10 @@ fun VaultUnlockGate(
                         activity = context,
                         title = title,
                         subtitle = "Unlock your encrypted data",
-                        onSuccess = onUnlocked,
+                        onSuccess = {
+                            onUnlockedMode?.invoke(VaultUnlockMode.REAL)
+                            onUnlocked()
+                        },
                         onError = { errorMsg = it },
                     )
                 },
@@ -156,10 +161,13 @@ fun VaultUnlockGate(
                     } else {
                         lockManager.setPin(pinInput)
                         hasPin = true
+                        onUnlockedMode?.invoke(VaultUnlockMode.REAL)
                         onUnlocked()
                     }
                 } else {
-                    if (lockManager.verifyPin(pinInput)) {
+                    val mode = lockManager.unlockWithPin(pinInput)
+                    if (mode != null) {
+                        onUnlockedMode?.invoke(mode)
                         onUnlocked()
                     } else {
                         errorMsg = "Incorrect PIN"

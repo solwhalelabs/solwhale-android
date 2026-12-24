@@ -36,7 +36,7 @@ private class PrefsVaultBlobStore(context: Context, prefsName: String) : VaultBl
     }
 }
 
-/** Zero-knowledge on-device AES-256-GCM encrypted password vault. */
+/** Zero-knowledge on-device AES-256-GCM encrypted password vault (supports separate decoy store). */
 class PasswordVaultStore(
     private val blobStore: VaultBlobStore,
     private val cipher: AesGcmCipher = VaultCrypto,
@@ -73,6 +73,13 @@ class PasswordVaultStore(
         if (idx >= 0) current[idx] = stamped else current.add(0, stamped)
         saveAll(current)
         return current.sortedByDescending { it.updatedAtMs }
+    }
+
+    fun seedIfEmpty(defaults: List<VaultPasswordEntry>): List<VaultPasswordEntry> {
+        val existing = loadAll()
+        if (existing.isNotEmpty()) return existing
+        saveAll(defaults)
+        return defaults.sortedByDescending { it.updatedAtMs }
     }
 
     fun delete(id: String): List<VaultPasswordEntry> {
@@ -114,5 +121,36 @@ class PasswordVaultStore(
 
     companion object {
         private const val PREFS_NAME = "solwhale_passgen_vault"
+        private const val DECOY_PREFS_NAME = "solwhale_passgen_decoy_vault"
+
+        fun decoy(context: Context): PasswordVaultStore =
+            PasswordVaultStore(PrefsVaultBlobStore(context, DECOY_PREFS_NAME), VaultCrypto)
+
+        fun defaultDecoyEntries(nowMs: Long = System.currentTimeMillis()): List<VaultPasswordEntry> = listOf(
+            VaultPasswordEntry(
+                id = "decoy-wifi",
+                label = "Home Wi-Fi",
+                username = "HomeNet-5G",
+                password = "Maple-Kettle-4829",
+                notes = "Router upstairs",
+                updatedAtMs = nowMs - 1_000L,
+            ),
+            VaultPasswordEntry(
+                id = "decoy-grocery",
+                label = "Supermarket Delivery",
+                username = "orders@example.com",
+                password = "FreshBasket!74",
+                notes = "Weekly shop",
+                updatedAtMs = nowMs - 2_000L,
+            ),
+            VaultPasswordEntry(
+                id = "decoy-stream",
+                label = "Living Room Streaming",
+                username = "family.tv@example.com",
+                password = "CinemaNight#29",
+                notes = "TV profile",
+                updatedAtMs = nowMs - 3_000L,
+            ),
+        )
     }
 }

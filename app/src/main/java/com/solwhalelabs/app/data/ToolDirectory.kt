@@ -20,6 +20,11 @@ enum class NativeToolKind(val id: String, val title: String) {
     TOTP_AUTH("totp-auth", "2FA Authenticator"),
     LINK_UNSHORTENER("link-unshortener", "Link Unshortener"),
     DATA_BROKERS("data-brokers", "Data-Broker Takedown"),
+    STALKER_TRACKER("stalker-tracker", "Stalker Tracker Sweep"),
+    EVIL_TWIN("evil-twin-wifi", "Evil-Twin Wi-Fi Trap"),
+    HACKERS_EYE("hackers-eye", "Hacker's-Eye Dossier"),
+    CANARY_TRAP("canary-trap", "Canary Trap Link"),
+    MIC_CAM_TRIPWIRE("mic-cam-tripwire", "Mic & Camera Tripwire"),
 }
 
 /** Where a directory entry takes the user. */
@@ -370,6 +375,46 @@ object ToolDirectory {
             categories = setOf(ToolCategory.PERSONAL),
             keywords = listOf("broker", "takedown", "gdpr", "erasure", "opt-out", "192", "spokeo"),
             target = ToolTarget.NativeTool(NativeToolKind.DATA_BROKERS),
+        ),
+        ToolEntry(
+            id = "stalker-tracker",
+            title = "Stalker Tracker Sweep",
+            subtitle = "Spot nearby AirTags, SmartTags & Tile trackers",
+            categories = setOf(ToolCategory.PERSONAL),
+            keywords = listOf("tracker", "airtag", "smarttag", "tile", "chipolo", "bluetooth", "stalker"),
+            target = ToolTarget.NativeTool(NativeToolKind.STALKER_TRACKER),
+        ),
+        ToolEntry(
+            id = "evil-twin-wifi",
+            title = "Evil-Twin Wi-Fi Trap",
+            subtitle = "Spot fake hotspots & password downgrades",
+            categories = setOf(ToolCategory.PERSONAL, ToolCategory.BUSINESS),
+            keywords = listOf("wifi", "wi-fi", "evil twin", "hotspot", "rogue", "downgrade", "network"),
+            target = ToolTarget.NativeTool(NativeToolKind.EVIL_TWIN),
+        ),
+        ToolEntry(
+            id = "hackers-eye",
+            title = "Hacker's-Eye Dossier",
+            subtitle = "See what an attacker sees online for your domain or handle",
+            categories = setOf(ToolCategory.WEBSITES, ToolCategory.PERSONAL, ToolCategory.BUSINESS),
+            keywords = listOf("dossier", "hacker", "footprint", "exposure", "domain", "email", "handle"),
+            target = ToolTarget.NativeTool(NativeToolKind.HACKERS_EYE),
+        ),
+        ToolEntry(
+            id = "canary-trap",
+            title = "Canary Trap Link",
+            subtitle = "Defensive decoy notes & alert links for your folders",
+            categories = setOf(ToolCategory.PERSONAL, ToolCategory.BUSINESS),
+            keywords = listOf("canary", "honeytoken", "decoy", "trap", "alert", "intruder"),
+            target = ToolTarget.NativeTool(NativeToolKind.CANARY_TRAP),
+        ),
+        ToolEntry(
+            id = "mic-cam-tripwire",
+            title = "Mic & Camera Tripwire",
+            subtitle = "Check which apps hold mic or camera access",
+            categories = setOf(ToolCategory.PERSONAL),
+            keywords = listOf("mic", "microphone", "camera", "tripwire", "sensor", "privacy"),
+            target = ToolTarget.NativeTool(NativeToolKind.MIC_CAM_TRIPWIRE),
         ),
     )
 

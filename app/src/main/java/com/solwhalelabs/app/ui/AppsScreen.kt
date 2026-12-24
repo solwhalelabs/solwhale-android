@@ -92,6 +92,33 @@ val protectionRows = listOf(
         tierBadge = "Shield",
         tileColor = ToolsPalette.Amber,
     ),
+    SuiteRow(
+        toolId = "stalker-tracker",
+        title = "Stalker Tracker Sweep",
+        subtitle = "Spot nearby AirTags, SmartTags & Tile trackers",
+        icon = SuiteIcon.ROOM,
+        accent = SolWhaleColors.AccentSky,
+        tierBadge = "Shield",
+        tileColor = ToolsPalette.Blue,
+    ),
+    SuiteRow(
+        toolId = "evil-twin-wifi",
+        title = "Evil-Twin Wi-Fi Trap",
+        subtitle = "Spot fake hotspots & password downgrades",
+        icon = SuiteIcon.WIFI,
+        accent = SolWhaleColors.AccentAmber,
+        tierBadge = "Command",
+        tileColor = ToolsPalette.Amber,
+    ),
+    SuiteRow(
+        toolId = "mic-cam-tripwire",
+        title = "Mic & Camera Tripwire",
+        subtitle = "Check which apps hold mic or camera access",
+        icon = SuiteIcon.SHIELD_EYE,
+        accent = SolWhaleColors.AccentEmerald,
+        tierBadge = "Shield",
+        tileColor = ToolsPalette.Teal,
+    ),
 )
 
 val utilityRows = listOf(
@@ -138,6 +165,24 @@ val utilityRows = listOf(
         icon = SuiteIcon.PHOTO,
         accent = SolWhaleColors.AccentBlue,
         tierBadge = "Core",
+        tileColor = ToolsPalette.Violet,
+    ),
+    SuiteRow(
+        toolId = "hackers-eye",
+        title = "Hacker's-Eye Dossier",
+        subtitle = "See what is visible online for your domain",
+        icon = SuiteIcon.MAP,
+        accent = SolWhaleColors.AccentEmerald,
+        tierBadge = "Command",
+        tileColor = ToolsPalette.Teal,
+    ),
+    SuiteRow(
+        toolId = "canary-trap",
+        title = "Canary Trap Link",
+        subtitle = "Decoy notes & alert links for your files",
+        icon = SuiteIcon.LINK,
+        accent = SolWhaleColors.AccentAmber,
+        tierBadge = "Command",
         tileColor = ToolsPalette.Violet,
     ),
 )

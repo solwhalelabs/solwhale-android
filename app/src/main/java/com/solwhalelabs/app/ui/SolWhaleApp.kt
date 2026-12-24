@@ -88,7 +88,12 @@ import com.solwhalelabs.app.i18n.LanguageStore
 import com.solwhalelabs.app.i18n.LocalAppStrings
 import com.solwhalelabs.app.i18n.stringsFor
 import com.solwhalelabs.app.ui.tools.AppPermissionSpyScreen
+import com.solwhalelabs.app.ui.tools.CanaryTrapScreen
 import com.solwhalelabs.app.ui.tools.DataBrokerTakedownScreen
+import com.solwhalelabs.app.ui.tools.EvilTwinWifiScreen
+import com.solwhalelabs.app.ui.tools.HackersEyeScreen
+import com.solwhalelabs.app.ui.tools.MicCameraTripwireScreen
+import com.solwhalelabs.app.ui.tools.StalkerTrackerScreen
 import com.solwhalelabs.app.ui.tools.LeakWatchToolScreen
 import com.solwhalelabs.app.ui.tools.LinkUnshortenerScreen
 import com.solwhalelabs.app.ui.tools.PanicWipeToolScreen
@@ -106,7 +111,7 @@ import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 import com.solwhalelabs.app.ui.tools.RoomSweepToolScreen
 import com.solwhalelabs.app.ui.tools.WiretapCheckToolScreen
 
-const val APP_VERSION_LABEL = "v1.7.1"
+const val APP_VERSION_LABEL = "v1.8.0"
 
 enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
@@ -556,6 +561,32 @@ private fun SolWhaleAppContent(
                     onOpenExternal = actions.onOpenExternal,
                     onCopyText = actions.onCopySensitive,
                     onShare = actions.onShare,
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.STALKER_TRACKER -> StalkerTrackerScreen(
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.EVIL_TWIN -> EvilTwinWifiScreen(
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.HACKERS_EYE -> HackersEyeScreen(
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.CANARY_TRAP -> CanaryTrapScreen(
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
+                    onCopyText = actions.onCopySensitive,
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.MIC_CAM_TRIPWIRE -> MicCameraTripwireScreen(
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
                     onClose = { activeNativeTool = null },
                 )
             }

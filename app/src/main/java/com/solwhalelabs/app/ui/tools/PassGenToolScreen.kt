@@ -45,7 +45,13 @@ import com.solwhalelabs.app.tools.passgen.Separator
 import com.solwhalelabs.app.tools.passgen.PasswordGenerator
 import com.solwhalelabs.app.tools.passgen.PasswordOptions
 import com.solwhalelabs.app.tools.passgen.TokenGenerator
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.solwhalelabs.app.tools.passgen.PasswordVaultStore
+import com.solwhalelabs.app.vault.PinHasher
+import com.solwhalelabs.app.vault.VaultLockManager
+import com.solwhalelabs.app.vault.VaultUnlockMode
 import com.solwhalelabs.app.tools.passgen.TokenKind
 import com.solwhalelabs.app.tools.passgen.VaultPasswordEntry
 import androidx.compose.ui.platform.LocalContext
@@ -480,23 +486,44 @@ private fun PassGenVaultPanel(
     onCopySensitive: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val store = remember(context) { PasswordVaultStore(context) }
-    var unlocked by remember { mutableStateOf(false) }
-    var entries by remember(unlocked) { mutableStateOf(if (unlocked) store.loadAll() else emptyList()) }
+    val realStore = remember(context) { PasswordVaultStore(context) }
+    val decoyStore = remember(context) { PasswordVaultStore.decoy(context) }
+    val lockManager = remember(context) { VaultLockManager(context) }
+    var unlockMode by remember { mutableStateOf<VaultUnlockMode?>(null) }
+    val store = if (unlockMode == VaultUnlockMode.DECOY) decoyStore else realStore
+    var entries by remember(unlockMode) {
+        mutableStateOf(
+            when (unlockMode) {
+                VaultUnlockMode.REAL -> realStore.loadAll()
+                VaultUnlockMode.DECOY -> decoyStore.seedIfEmpty(PasswordVaultStore.defaultDecoyEntries())
+                null -> emptyList()
+            },
+        )
+    }
     var query by remember { mutableStateOf("") }
     var editingId by remember { mutableStateOf<String?>(null) }
     var label by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var revealedIds by remember { mutableStateOf(emptySet<String>()) }
+    var hasDuressPin by remember { mutableStateOf(lockManager.hasDuressPin()) }
+    var duressInput by remember { mutableStateOf("") }
+    var duressConfirm by remember { mutableStateOf("") }
+    var duressMessage by remember { mutableStateOf<String?>(null) }
+    var duressError by remember { mutableStateOf<String?>(null) }
 
-    if (!unlocked) {
+    if (unlockMode == null) {
         VaultUnlockGate(
             title = "Unlock PassGen Vault",
             subtitle = "Your passwords stay encrypted on this device",
-            onUnlocked = {
-                unlocked = true
-                entries = store.loadAll()
+            onUnlocked = {},
+            onUnlockedMode = { mode ->
+                unlockMode = mode
+                entries = if (mode == VaultUnlockMode.DECOY) {
+                    decoyStore.seedIfEmpty(PasswordVaultStore.defaultDecoyEntries())
+                } else {
+                    realStore.loadAll()
+                }
             },
         )
         return
@@ -592,6 +619,101 @@ private fun PassGenVaultPanel(
                         TextButton(onClick = { onCopySensitive(entry.password) }) { Text("Copy", color = Color(0xFF10B981), fontSize = 12.sp) }
                         TextButton(onClick = { editingId = entry.id; label = entry.label; username = entry.username; password = entry.password }) { Text("Edit", color = Color(0xFF60A5FA), fontSize = 12.sp) }
                         TextButton(onClick = { entries = store.delete(entry.id) }) { Text("Delete", color = Color(0xFFFF5C7A), fontSize = 12.sp) }
+                    }
+                }
+            }
+        }
+        if (unlockMode == VaultUnlockMode.REAL) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF141519))
+                    .border(1.dp, Color(0xFF232630), RoundedCornerShape(14.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Decoy Vault (Duress PIN)", color = SolWhaleColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = if (hasDuressPin) "Active" else "Not set",
+                        color = if (hasDuressPin) Color(0xFF10B981) else SolWhaleColors.TextMuted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Text(
+                    text = "Set a separate 6-digit PIN that opens a realistic decoy vault while keeping all real passwords hidden.",
+                    color = SolWhaleColors.TextSecondary,
+                    fontSize = 12.sp,
+                )
+                OutlinedTextField(
+                    value = duressInput,
+                    onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) { duressInput = it; duressError = null; duressMessage = null } },
+                    label = { Text(if (hasDuressPin) "New 6-digit Duress PIN" else "Set 6-digit Duress PIN") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0xFF3B82F6),
+                        unfocusedBorderColor = Color(0xFF262A35),
+                        focusedTextColor = SolWhaleColors.TextPrimary,
+                        unfocusedTextColor = SolWhaleColors.TextPrimary,
+                    ),
+                )
+                OutlinedTextField(
+                    value = duressConfirm,
+                    onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) { duressConfirm = it; duressError = null; duressMessage = null } },
+                    label = { Text("Confirm 6-digit Duress PIN") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0xFF3B82F6),
+                        unfocusedBorderColor = Color(0xFF262A35),
+                        focusedTextColor = SolWhaleColors.TextPrimary,
+                        unfocusedTextColor = SolWhaleColors.TextPrimary,
+                    ),
+                )
+                if (duressError != null) Text(duressError!!, color = Color(0xFFFF5C7A), fontSize = 12.sp)
+                if (duressMessage != null) Text(duressMessage!!, color = Color(0xFF10B981), fontSize = 12.sp)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            if (!PinHasher.isValidPin(duressInput)) {
+                                duressError = "Enter a 6-digit PIN"
+                            } else if (duressInput != duressConfirm) {
+                                duressError = "Duress PINs do not match"
+                            } else if (!lockManager.setDuressPin(duressInput)) {
+                                duressError = "Duress PIN must be different from your main Vault PIN"
+                            } else {
+                                hasDuressPin = true
+                                duressInput = ""
+                                duressConfirm = ""
+                                duressError = null
+                                duressMessage = "Duress PIN saved on this device"
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
+                    ) {
+                        Text(if (hasDuressPin) "Update Duress PIN" else "Save Duress PIN", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    if (hasDuressPin) {
+                        OutlinedButton(
+                            onClick = {
+                                lockManager.clearDuressPin()
+                                hasDuressPin = false
+                                duressError = null
+                                duressMessage = "Duress PIN removed"
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                        ) {
+                            Text("Remove", color = Color(0xFFFF5C7A), fontSize = 12.sp)
+                        }
                     }
                 }
             }

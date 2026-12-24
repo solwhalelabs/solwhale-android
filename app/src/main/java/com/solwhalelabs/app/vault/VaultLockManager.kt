@@ -11,10 +11,17 @@ import java.util.Base64
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
+/** Which vault was unlocked by the user's PIN or biometric check. */
+enum class VaultUnlockMode {
+    REAL,
+    DECOY,
+}
+
 /** Minimal key-value store for JVM-testable PIN persistence. */
 interface PinKvStore {
     fun getString(key: String): String?
     fun putString(key: String, value: String)
+    fun remove(key: String) {}
     fun clear()
 }
 
@@ -23,6 +30,9 @@ private class PrefsPinKvStore(context: Context) : PinKvStore {
     override fun getString(key: String): String? = prefs.getString(key, null)
     override fun putString(key: String, value: String) {
         prefs.edit().putString(key, value).apply()
+    }
+    override fun remove(key: String) {
+        prefs.edit().remove(key).apply()
     }
     override fun clear() {
         prefs.edit().clear().apply()
@@ -67,7 +77,7 @@ object PinHasher {
     }
 }
 
-/** Shared lock manager for PassGen Vault and 2FA Authenticator (BiometricPrompt + fallback 6-digit PIN). */
+/** Shared lock manager for PassGen Vault and 2FA Authenticator (BiometricPrompt + 6-digit PIN + optional Duress PIN). */
 class VaultLockManager(private val store: PinKvStore) {
     constructor(context: Context) : this(PrefsPinKvStore(context))
 
@@ -75,11 +85,35 @@ class VaultLockManager(private val store: PinKvStore) {
 
     fun setPin(pin: String): Boolean {
         if (!PinHasher.isValidPin(pin)) return false
+        if (hasDuressPin() && verifyDuressPin(pin)) return false
         store.putString(KEY_PIN_HASH, PinHasher.hashPin(pin))
         return true
     }
 
     fun verifyPin(pin: String): Boolean = PinHasher.verifyPin(pin, store.getString(KEY_PIN_HASH))
+
+    fun hasDuressPin(): Boolean = !store.getString(KEY_DURESS_PIN_HASH).isNullOrBlank()
+
+    /** Sets a secondary 6-digit Duress PIN hashed separately; must differ from the primary PIN. */
+    fun setDuressPin(pin: String): Boolean {
+        if (!PinHasher.isValidPin(pin)) return false
+        if (hasPin() && verifyPin(pin)) return false
+        store.putString(KEY_DURESS_PIN_HASH, PinHasher.hashPin(pin))
+        return true
+    }
+
+    fun verifyDuressPin(pin: String): Boolean = PinHasher.verifyPin(pin, store.getString(KEY_DURESS_PIN_HASH))
+
+    fun clearDuressPin() {
+        store.remove(KEY_DURESS_PIN_HASH)
+    }
+
+    /** Returns REAL for primary PIN, DECOY for Duress PIN, or null when incorrect. */
+    fun unlockWithPin(pin: String): VaultUnlockMode? = when {
+        verifyPin(pin) -> VaultUnlockMode.REAL
+        verifyDuressPin(pin) -> VaultUnlockMode.DECOY
+        else -> null
+    }
 
     fun wipePin() {
         store.clear()
@@ -87,6 +121,7 @@ class VaultLockManager(private val store: PinKvStore) {
 
     companion object {
         private const val KEY_PIN_HASH = "pin_hash_v1"
+        private const val KEY_DURESS_PIN_HASH = "duress_pin_hash_v1"
 
         fun canUseBiometrics(context: Context): Boolean {
             val bm = BiometricManager.from(context)

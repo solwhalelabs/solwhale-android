@@ -111,7 +111,7 @@ class SolWhaleV155UnitTest {
         assertTrue(code >= 13)
         assertTrue(gradle.contains("versionName = "))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
-        assertTrue(app.contains("APP_VERSION_LABEL = \"v1.7."))
+        assertTrue(app.contains("APP_VERSION_LABEL = \"v1.8."))
         val manifest = File("src/main/AndroidManifest.xml").readText()
         assertFalse(manifest.contains("android.permission.CAMERA"))
         assertFalse(manifest.contains("android.permission.READ_SMS"))
