@@ -538,7 +538,7 @@ private fun AuthScreenShell(
                 )
                 Spacer(modifier = Modifier.width(9.dp))
                 Text(
-                    text = "SolWhale",
+                    text = "SolWhale Labs",
                     color = SolWhaleColors.TextPrimary,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,

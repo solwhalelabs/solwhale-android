@@ -131,7 +131,7 @@ fun HomeTopBar(
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
-                text = "SolWhale",
+                text = "SolWhale Labs",
                 color = SolWhaleColors.TextPrimary,
                 fontSize = 19.sp,
                 fontWeight = FontWeight.Bold,
