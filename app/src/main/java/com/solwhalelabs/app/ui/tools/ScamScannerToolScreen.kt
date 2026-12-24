@@ -71,6 +71,8 @@ import com.solwhalelabs.app.ui.StatusTone
 @Composable
 fun ScamScannerToolScreen(
     initialTab: Int = 0,
+    hasShieldAccess: Boolean = false,
+    onRequireShield: (String) -> Unit = {},
     onOpenExternal: (String) -> Unit = {},
     onShare: (String, String) -> Unit,
     onShieldStateChanged: () -> Unit = {},
@@ -103,6 +105,8 @@ fun ScamScannerToolScreen(
 
             when (tab) {
                 0 -> LiveAndTextScamTab(
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = onRequireShield,
                     onShare = onShare,
                     onShieldStateChanged = onShieldStateChanged,
                 )
@@ -120,6 +124,8 @@ fun ScamScannerToolScreen(
 
 @Composable
 private fun LiveAndTextScamTab(
+    hasShieldAccess: Boolean,
+    onRequireShield: (String) -> Unit,
     onShare: (String, String) -> Unit,
     onShieldStateChanged: () -> Unit,
 ) {
@@ -175,8 +181,12 @@ private fun LiveAndTextScamTab(
                             fontWeight = FontWeight.SemiBold,
                         )
                         StatusPill(
-                            label = if (isActive) "On" else "Off",
-                            tone = if (isActive) StatusTone.GREEN else StatusTone.SLATE,
+                            label = when {
+                                !hasShieldAccess -> "Shield"
+                                isActive -> "On"
+                                else -> "Off"
+                            },
+                            tone = if (hasShieldAccess && isActive) StatusTone.GREEN else StatusTone.SLATE,
                         )
                     }
                     Text(
@@ -187,8 +197,12 @@ private fun LiveAndTextScamTab(
                     )
                 }
                 Switch(
-                    checked = shieldEnabled,
+                    checked = hasShieldAccess && shieldEnabled,
                     onCheckedChange = { checked ->
+                        if (checked && !hasShieldAccess) {
+                            onRequireShield("Live Scam Shield")
+                            return@Switch
+                        }
                         shieldEnabled = checked
                         shieldPrefs.setEnabled(checked)
                         listenerGranted = shieldPrefs.isListenerGranted()

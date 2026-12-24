@@ -62,17 +62,10 @@ class SolWhaleV141UnitTest {
     }
 
     @Test
-    fun plansCatalog_hasAllTiersAndCleanSolWhaleUrls() {
-        assertEquals(4, PlansCatalog.monthlyPlans.size)
-        assertEquals(listOf("Core", "Shield", "Command", "Apex"), PlansCatalog.monthlyPlans.map { it.name })
-        assertTrue(PlansCatalog.monthlyPlans.first().isCurrent)
-        assertEquals(4, PlansCatalog.oneTimeLockdowns.size)
-        PlansCatalog.monthlyPlans.filter { !it.isCurrent }.forEach { plan ->
-            assertTrue(plan.url?.startsWith("https://solwhalelabs.com/services/") == true)
-        }
-        PlansCatalog.oneTimeLockdowns.forEach { item ->
-            assertTrue(item.url.startsWith("https://solwhalelabs.com/services/"))
-        }
+    fun plansCatalog_hasAllTiersForGooglePlayBilling() {
+        assertEquals(4, PlansCatalog.allPlans.size)
+        assertEquals(listOf("Core", "Shield", "Command", "Apex"), PlansCatalog.allPlans.map { it.name })
+        assertEquals("https://play.google.com/store/account/subscriptions", PlansCatalog.PLAY_SUBSCRIPTIONS_URL)
     }
 
     @Test

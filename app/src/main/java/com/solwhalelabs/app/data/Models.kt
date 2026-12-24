@@ -134,7 +134,7 @@ object Catalog {
     const val WORKER_BASE_URL = "https://solwhale-site-scanner.solwhalelabs.workers.dev"
     const val LOGIN_URL = "https://solwhalelabs.com/login/"
     const val NULLSPY_URL = "https://solwhalelabs.com/nullspy/"
-    const val SERVICES_URL = "https://solwhalelabs.com/services/"
+    const val PLAY_SUBSCRIPTIONS_URL = "https://play.google.com/store/account/subscriptions"
     const val PRIVACY_URL = "https://solwhalelabs.com/privacy/"
     const val TERMS_URL = "https://solwhalelabs.com/terms/"
     const val ACCOUNT_URL = "https://solwhalelabs.com/account/"
@@ -148,7 +148,7 @@ object Catalog {
             title = "24/7 Website & Email Watchdog",
             priceLabel = "$19/mo",
             summary = "Continuous checks for account hijacking exposure, domain spoofing, leaked files, and downtime.",
-            checkoutUrl = "https://solwhalelabs.gumroad.com/l/website-watchdog-19",
+            checkoutUrl = "play://plans",
         ),
         PlanItem(
             id = "agency-scanner-99",
@@ -156,7 +156,7 @@ object Catalog {
             title = "Agency White-Label Website Scanner",
             priceLabel = "$99/mo",
             summary = "Client-ready anti-hacking reports across multiple domains under your own agency brand.",
-            checkoutUrl = "https://solwhalelabs.gumroad.com/l/agency-scanner-99",
+            checkoutUrl = "play://plans",
         ),
         PlanItem(
             id = "ai-app-watch-49",
@@ -164,7 +164,7 @@ object Catalog {
             title = "Continuous AI App Watch",
             priceLabel = "$49/mo",
             summary = "Ongoing monitoring for Lovable, Bolt, v0, and Replit apps against leaked keys and open tables.",
-            checkoutUrl = "https://solwhalelabs.gumroad.com/l/ai-app-watch-49",
+            checkoutUrl = "play://plans",
         ),
         PlanItem(
             id = "store-skimmer-watch-99",
@@ -172,7 +172,7 @@ object Catalog {
             title = "Store Skimmer & Hack Watch",
             priceLabel = "$99/mo",
             summary = "Continuous storefront watch for checkout card skimmers, rogue scripts, and admin takeover risks.",
-            checkoutUrl = "https://solwhalelabs.gumroad.com/l/store-skimmer-watch-99",
+            checkoutUrl = "play://plans",
         ),
         PlanItem(
             id = "ai-app-lockdown-149",
@@ -180,7 +180,7 @@ object Catalog {
             title = "AI-Built App Lockdown",
             priceLabel = "$149",
             summary = "Full one-time lockdown for AI-built apps: database rules, key rotation, and access controls.",
-            checkoutUrl = "https://solwhalelabs.gumroad.com/l/ai-app-lockdown-149",
+            checkoutUrl = "play://plans",
         ),
         PlanItem(
             id = "store-lockdown-149",
@@ -188,7 +188,7 @@ object Catalog {
             title = "Store Lockdown",
             priceLabel = "$149",
             summary = "One-time hardening for WordPress, WooCommerce, and Shopify stores to block skimmers and takeovers.",
-            checkoutUrl = "https://solwhalelabs.gumroad.com/l/store-lockdown-149",
+            checkoutUrl = "play://plans",
         ),
         PlanItem(
             id = "fake-invoice-lockdown-99",
@@ -196,7 +196,7 @@ object Catalog {
             title = "Stop Fake Invoices & Domain Theft",
             priceLabel = "$99",
             summary = "Locks down SPF, DKIM, DMARC, and registrar protection so attackers cannot spoof your domain.",
-            checkoutUrl = "https://solwhalelabs.gumroad.com/l/fake-invoice-lockdown-99",
+            checkoutUrl = "play://plans",
         ),
         PlanItem(
             id = "ddos-bot-lockdown-249",
@@ -204,7 +204,7 @@ object Catalog {
             title = "Stay Online — DDoS & Bot Lockdown",
             priceLabel = "$249",
             summary = "Hands-on DDoS hardening, bot filtering, and origin protection so attacks do not knock you offline.",
-            checkoutUrl = "https://solwhalelabs.gumroad.com/l/ddos-bot-lockdown-249",
+            checkoutUrl = "play://plans",
         ),
     )
 

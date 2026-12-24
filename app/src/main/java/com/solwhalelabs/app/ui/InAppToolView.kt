@@ -49,9 +49,7 @@ fun staysInApp(url: String): Boolean {
     if (scheme != "https") return false
     val host = uri.host?.lowercase() ?: return false
     return host == "solwhalelabs.com" ||
-        host.endsWith(".solwhalelabs.com") ||
-        host == "gumroad.com" ||
-        host.endsWith(".gumroad.com")
+        host.endsWith(".solwhalelabs.com")
 }
 
 @SuppressLint("SetJavaScriptEnabled")

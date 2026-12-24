@@ -69,6 +69,8 @@ private fun oneDecimal(v: Float): String = String.format(Locale.UK, "%.1f", v)
 @Composable
 fun RoomSweepToolScreen(
     initialTab: Int = 0,
+    hasShieldAccess: Boolean = false,
+    onRequireShield: (String) -> Unit = {},
     onClose: () -> Unit,
 ) {
     var mode by remember { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
@@ -86,14 +88,21 @@ fun RoomSweepToolScreen(
                 selectedIndex = mode,
                 onSelect = { mode = it },
             )
-            if (mode == 0) MagneticSweepPanel() else CameraAndRouterPanel()
+            if (mode == 0) {
+                MagneticSweepPanel(hasShieldAccess = hasShieldAccess, onRequireShield = onRequireShield)
+            } else {
+                CameraAndRouterPanel(hasShieldAccess = hasShieldAccess, onRequireShield = onRequireShield)
+            }
             Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }
 
 @Composable
-private fun CameraAndRouterPanel() {
+private fun CameraAndRouterPanel(
+    hasShieldAccess: Boolean,
+    onRequireShield: (String) -> Unit,
+) {
     val context = LocalContext.current
     val initialSnapshot = remember { RoomSweepEngine.inspectNetwork(context) }
     val scope = rememberCoroutineScope()
@@ -103,6 +112,10 @@ private fun CameraAndRouterPanel() {
     var error by remember { mutableStateOf<String?>(null) }
 
     fun start() {
+        if (!hasShieldAccess) {
+            onRequireShield("Room Sweep")
+            return
+        }
         if (scanning) return
         error = null
         val snapshot = RoomSweepEngine.inspectNetwork(context)
@@ -220,7 +233,44 @@ private fun DeviceBlock(d: RoomDevice) {
 }
 
 @Composable
-private fun MagneticSweepPanel() {
+private fun MagneticSweepPanel(
+    hasShieldAccess: Boolean,
+    onRequireShield: (String) -> Unit,
+) {
+    if (!hasShieldAccess) {
+        GroupedContainer {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "Magnetic & Wi-Fi Room Sweep",
+                        color = SolWhaleColors.TextPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    StatusPill("Shield", StatusTone.SLATE)
+                }
+                Text(
+                    text = "Scan rooms for hidden lenses, magnetic spikes and suspicious Wi-Fi cameras with SolWhale Shield.",
+                    color = SolWhaleColors.TextMuted,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    CompactAction(
+                        label = "Unlock with Shield",
+                        onClick = { onRequireShield("Room Sweep") },
+                    )
+                }
+            }
+        }
+        return
+    }
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val sensorManager = remember { context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager }

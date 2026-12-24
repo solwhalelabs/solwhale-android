@@ -12,6 +12,7 @@ enum class NativeToolKind(val id: String, val title: String) {
     DEVICE_HEALTH("device-health-check", "Device Health Check"),
     ROOM_SWEEP("room-sweep", "Room Sweep"),
     WIRETAP_CHECK("wiretap-check", "Phone Wiretap Check"),
+    PLANS("plans", "Plans & Upgrade"),
 }
 
 /** Where a directory entry takes the user. */
@@ -269,7 +270,7 @@ object ToolDirectory {
                 "ddos", "bot", "bots", "lockdown", "offline", "downtime", "attack", "traffic",
                 "services", "plan", "protection",
             ),
-            target = ToolTarget.WebPage(SITE + "/services/"),
+            target = ToolTarget.NativeTool(NativeToolKind.PLANS),
         ),
         ToolEntry(
             id = "website-watchdog",

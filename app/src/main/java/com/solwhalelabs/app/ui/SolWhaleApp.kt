@@ -34,9 +34,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import com.solwhalelabs.app.billing.BillingProducts
+import com.solwhalelabs.app.billing.BillingState
 import com.solwhalelabs.app.tools.scam.ScamShieldPrefs
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,7 +73,7 @@ import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 import com.solwhalelabs.app.ui.tools.RoomSweepToolScreen
 import com.solwhalelabs.app.ui.tools.WiretapCheckToolScreen
 
-const val APP_VERSION_LABEL = "SolWhale v1.4.1"
+const val APP_VERSION_LABEL = "SolWhale v1.5.0"
 
 enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
@@ -95,6 +100,10 @@ class AppActions(
     val onWipeClipboard: (String) -> Unit,
     val onSetScreenshotBlock: (Boolean) -> Unit,
     val onOpenCustomTab: (String) -> Unit,
+    val billingState: StateFlow<BillingState> = MutableStateFlow(BillingState()),
+    val onSubscribe: (String) -> Unit = {},
+    val onRestorePurchases: () -> Unit = {},
+    val onClearBillingStatus: () -> Unit = {},
 )
 
 @Composable
@@ -103,8 +112,17 @@ fun SolWhaleApp(actions: AppActions) {
     var activeTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
     var webTarget by remember { mutableStateOf<WebTarget?>(null) }
     var activeNativeTool by remember { mutableStateOf<NativeToolKind?>(null) }
+    val billingState by actions.billingState.collectAsState()
+    val hasShieldAccess = billingState.activeTier.hasShieldAccess
     var showPlans by remember { mutableStateOf(false) }
+    var upgradeFeature by remember { mutableStateOf<String?>(null) }
     var scamShieldActive by remember { mutableStateOf(ScamShieldPrefs(context).isActive()) }
+
+    LaunchedEffect(hasShieldAccess) {
+        if (hasShieldAccess && upgradeFeature != null) {
+            upgradeFeature = null
+        }
+    }
 
     LaunchedEffect(activeTab, activeNativeTool) {
         scamShieldActive = ScamShieldPrefs(context).isActive()
@@ -172,8 +190,14 @@ fun SolWhaleApp(actions: AppActions) {
                 .navigationBarsPadding(),
         ) {
             PlansScreen(
-                onOpenCheckout = { actions.onOpenCustomTab(it) },
-                onClose = { showPlans = false },
+                billingState = billingState,
+                onSubscribe = actions.onSubscribe,
+                onRestorePurchases = actions.onRestorePurchases,
+                onManageInGooglePlay = { actions.onOpenExternal(BillingProducts.PLAY_SUBSCRIPTIONS_URL) },
+                onClose = {
+                    actions.onClearBillingStatus()
+                    showPlans = false
+                },
             )
         }
         return
@@ -210,10 +234,14 @@ fun SolWhaleApp(actions: AppActions) {
                 )
                 NativeToolKind.ROOM_SWEEP -> RoomSweepToolScreen(
                     initialTab = 0,
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.WIFI_RADAR -> RoomSweepToolScreen(
                     initialTab = 1,
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.SCAM_SCANNER -> ScamScannerToolScreen(
@@ -224,6 +252,8 @@ fun SolWhaleApp(actions: AppActions) {
                         activeNativeTool = null
                     },
                     initialTab = 0,
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
                 )
                 NativeToolKind.QR_DETONATOR -> ScamScannerToolScreen(
                     onOpenExternal = actions.onOpenExternal,
@@ -233,6 +263,8 @@ fun SolWhaleApp(actions: AppActions) {
                         activeNativeTool = null
                     },
                     initialTab = 1,
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
                 )
                 NativeToolKind.FAKE_EMAIL -> ScamScannerToolScreen(
                     onOpenExternal = actions.onOpenExternal,
@@ -242,7 +274,13 @@ fun SolWhaleApp(actions: AppActions) {
                         activeNativeTool = null
                     },
                     initialTab = 2,
+                    hasShieldAccess = hasShieldAccess,
+                    onRequireShield = { upgradeFeature = it },
                 )
+                NativeToolKind.PLANS -> {
+                    activeNativeTool = null
+                    showPlans = true
+                }
                 NativeToolKind.EXIF_STRIPPER -> ExifStripperToolScreen(
                     onShareImage = actions.onShareImage,
                     onClose = { activeNativeTool = null },
@@ -252,6 +290,23 @@ fun SolWhaleApp(actions: AppActions) {
                     onClose = { activeNativeTool = null },
                 )
             }
+        }
+        upgradeFeature?.let { feature ->
+            UpgradeBottomSheet(
+                featureName = feature,
+                billingState = billingState,
+                onSubscribeShield = { actions.onSubscribe(BillingProducts.SHIELD_MONTHLY) },
+                onComparePlans = {
+                    upgradeFeature = null
+                    activeNativeTool = null
+                    showPlans = true
+                },
+                onRestorePurchases = actions.onRestorePurchases,
+                onDismiss = {
+                    actions.onClearBillingStatus()
+                    upgradeFeature = null
+                },
+            )
         }
         return
     }
@@ -341,12 +396,13 @@ fun SolWhaleApp(actions: AppActions) {
                         onOpenWifiRadar = { activeNativeTool = NativeToolKind.WIFI_RADAR },
                     )
                     AppTab.APPS -> AppsScreen(
-                        scamShieldActive = scamShieldActive,
+                        scamShieldActive = hasShieldAccess && scamShieldActive,
                         onOpenApp = ::openTool,
                         onOpenShadowMap = { actions.onOpenCustomTab(ToolDirectory.SITE + "/shadow-map/") },
                         onOpenX = { actions.onOpenExternal(ShareText.X_URL) },
                     )
                     AppTab.ACCOUNT -> AccountScreen(
+                        currentPlanName = billingState.activeTier.displayName,
                         onOpenPlans = { showPlans = true },
                         onOpenWeb = ::openWeb,
                         onOpenExternal = actions.onOpenExternal,
@@ -414,6 +470,7 @@ private fun BottomNavBar(
 
 @Composable
 private fun AccountScreen(
+    currentPlanName: String,
     onOpenPlans: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
     onOpenExternal: (String) -> Unit,
@@ -437,8 +494,8 @@ private fun AccountScreen(
                 GroupedRow(
                     icon = SuiteIcon.SHIELD_EYE,
                     accent = SolWhaleColors.AccentAmber,
-                    title = "Current plan: Core",
-                    subtitle = "Shield, Command, Apex & one-time lockdowns",
+                    title = "Current plan: $currentPlanName",
+                    subtitle = "Manage or upgrade via Google Play",
                     trailing = "View plans",
                     onClick = onOpenPlans,
                 )

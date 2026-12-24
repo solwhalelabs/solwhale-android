@@ -14,6 +14,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.solwhalelabs.app.billing.BillingManager
 import com.solwhalelabs.app.data.LocalHistoryStore
 import com.solwhalelabs.app.tools.passgen.PassphraseGenerator
 import com.solwhalelabs.app.ui.AppActions
@@ -22,10 +23,13 @@ import com.solwhalelabs.app.ui.SolWhaleTheme
 
 class MainActivity : ComponentActivity() {
     private lateinit var history: LocalHistoryStore
+    private lateinit var billingManager: BillingManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         history = LocalHistoryStore(this)
+        billingManager = BillingManager(this)
+        billingManager.startConnection()
         val canvas = android.graphics.Color.parseColor("#0B0C0F")
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(canvas),
@@ -52,12 +56,21 @@ class MainActivity : ComponentActivity() {
             onWipeClipboard = ::wipeClipboard,
             onSetScreenshotBlock = ::setScreenshotBlock,
             onOpenCustomTab = ::openCustomTab,
+            billingState = billingManager.state,
+            onSubscribe = { productId -> billingManager.launchSubscription(this, productId) },
+            onRestorePurchases = { billingManager.restorePurchases() },
+            onClearBillingStatus = { billingManager.clearStatus() },
         )
         setContent {
             SolWhaleTheme {
                 SolWhaleApp(actions = actions)
             }
         }
+    }
+
+    override fun onDestroy() {
+        billingManager.destroy()
+        super.onDestroy()
     }
 
     private fun openExternal(url: String) {

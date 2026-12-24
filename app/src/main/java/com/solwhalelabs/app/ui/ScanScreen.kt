@@ -616,7 +616,7 @@ internal fun ScanResultSection(
                         Spacer(modifier = Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
-                                onClick = { onOpenUrl(plan.checkoutUrl) },
+                                onClick = onNavigatePlans,
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp),

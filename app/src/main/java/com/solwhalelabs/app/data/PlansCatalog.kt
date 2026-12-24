@@ -1,99 +1,76 @@
 package com.solwhalelabs.app.data
 
-enum class PlanAudience { PERSONAL, BUSINESS }
+import com.solwhalelabs.app.billing.BillingProducts
+import com.solwhalelabs.app.billing.PlanTier
+
+enum class PlanAudience(val label: String) {
+    PERSONAL("Personal"),
+    BUSINESS("Business"),
+}
 
 data class SubscriptionPlan(
-    val id: String,
+    val tier: PlanTier,
     val name: String,
-    val price: String,
-    val summary: String,
     val audience: PlanAudience,
-    val isCurrent: Boolean = false,
-    val actionLabel: String? = null,
-    val url: String? = null,
-)
-
-data class OneTimeLockdown(
-    val id: String,
-    val name: String,
-    val price: String,
     val summary: String,
-    val url: String,
-)
+    val features: List<String>,
+) {
+    val productId: String? get() = tier.productId
+    val fallbackPrice: String get() = tier.fallbackPrice
+}
 
 object PlansCatalog {
-    const val SERVICES_BASE = "https://solwhalelabs.com/services/"
-    const val CURRENT_PLAN_NAME = "Core"
+    val PLAY_SUBSCRIPTIONS_URL: String = BillingProducts.PLAY_SUBSCRIPTIONS_URL
 
-    val monthlyPlans: List<SubscriptionPlan> = listOf(
+    val personalPlans: List<SubscriptionPlan> = listOf(
         SubscriptionPlan(
-            id = "core",
+            tier = PlanTier.CORE,
             name = "Core",
-            price = "$0",
-            summary = "Included on device",
             audience = PlanAudience.PERSONAL,
-            isCurrent = true,
+            summary = "Essential on-device checks included on your phone.",
+            features = listOf(
+                "PassGen, Photo Cleaner & Password Leak Check",
+                "Camera QR Scan, Fake Email & Phone Wiretap Check",
+                "Manual Scam Shield text check & single Shadow Map scans",
+            ),
         ),
         SubscriptionPlan(
-            id = "shield",
+            tier = PlanTier.SHIELD,
             name = "Shield",
-            price = "$19/mo",
-            summary = "Continuous website & email monitoring",
             audience = PlanAudience.PERSONAL,
-            actionLabel = "Select Shield",
-            url = SERVICES_BASE + "#personal",
+            summary = "Real-time personal protection against scam messages & hidden cameras.",
+            features = listOf(
+                "Live Scam Shield for incoming SMS & WhatsApp alerts",
+                "Room Sweep Magnetic & Wi-Fi camera scans",
+                "Continuous personal breach & domain alerts",
+            ),
         ),
+    )
+
+    val businessPlans: List<SubscriptionPlan> = listOf(
         SubscriptionPlan(
-            id = "command",
+            tier = PlanTier.COMMAND,
             name = "Command",
-            price = "$49/mo",
-            summary = "AI app & API watch",
             audience = PlanAudience.BUSINESS,
-            actionLabel = "Select Command",
-            url = SERVICES_BASE + "#business",
+            summary = "Multi-domain attack-surface & store watch for founders and teams.",
+            features = listOf(
+                "Everything in Shield on Android",
+                "Multi-domain Shadow Map & email spoofing watch",
+                "AI app & online store exposure alerts",
+            ),
         ),
         SubscriptionPlan(
-            id = "apex",
+            tier = PlanTier.APEX,
             name = "Apex",
-            price = "$99/mo",
-            summary = "Multi-domain agency watch",
             audience = PlanAudience.BUSINESS,
-            actionLabel = "Select Apex",
-            url = SERVICES_BASE + "#business",
+            summary = "Full organisation watch across domains, stores & client sites.",
+            features = listOf(
+                "Everything in Command",
+                "Organisation-wide attack-surface monitoring",
+                "Priority takedown playbooks & weekly reports",
+            ),
         ),
     )
 
-    val oneTimeLockdowns: List<OneTimeLockdown> = listOf(
-        OneTimeLockdown(
-            id = "fake-invoice-lockdown",
-            name = "Fake Invoice & Email Lockdown",
-            price = "$99",
-            summary = "Full SPF, DKIM & DMARC hardening",
-            url = SERVICES_BASE + "#one-time",
-        ),
-        OneTimeLockdown(
-            id = "ai-app-lockdown",
-            name = "AI App Lockdown",
-            price = "$149",
-            summary = "Close exposed keys, routes & tables",
-            url = SERVICES_BASE + "#one-time",
-        ),
-        OneTimeLockdown(
-            id = "store-checkout-lockdown",
-            name = "Store Checkout Lockdown",
-            price = "$149",
-            summary = "Harden storefront scripts & admin",
-            url = SERVICES_BASE + "#one-time",
-        ),
-        OneTimeLockdown(
-            id = "ddos-hardening-lockdown",
-            name = "DDoS Hardening Lockdown",
-            price = "$249",
-            summary = "Edge rate limits & origin shielding",
-            url = SERVICES_BASE + "#one-time",
-        ),
-    )
-
-    fun plansFor(audience: PlanAudience): List<SubscriptionPlan> =
-        monthlyPlans.filter { it.audience == audience }
+    val allPlans: List<SubscriptionPlan> = personalPlans + businessPlans
 }

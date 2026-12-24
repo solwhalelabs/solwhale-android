@@ -150,19 +150,11 @@ class SolWhaleUnitTest {
     }
 
     @Test
-    fun allEightGumroadPlanUrlsMatchExactly() {
-        val expected = setOf(
-            "https://solwhalelabs.gumroad.com/l/website-watchdog-19",
-            "https://solwhalelabs.gumroad.com/l/agency-scanner-99",
-            "https://solwhalelabs.gumroad.com/l/ai-app-watch-49",
-            "https://solwhalelabs.gumroad.com/l/store-skimmer-watch-99",
-            "https://solwhalelabs.gumroad.com/l/ai-app-lockdown-149",
-            "https://solwhalelabs.gumroad.com/l/store-lockdown-149",
-            "https://solwhalelabs.gumroad.com/l/fake-invoice-lockdown-99",
-            "https://solwhalelabs.gumroad.com/l/ddos-bot-lockdown-249",
-        )
+    fun allEightCatalogPlansRouteToInAppPlayBilling() {
         assertEquals(8, Catalog.allPlans.size)
-        assertEquals(expected, Catalog.allPlans.map { it.checkoutUrl }.toSet())
+        Catalog.allPlans.forEach { plan ->
+            assertEquals("play://plans", plan.checkoutUrl)
+        }
         assertNotNull(Catalog.planById("ddos-bot-lockdown-249"))
     }
 
