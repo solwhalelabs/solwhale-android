@@ -37,7 +37,18 @@ import androidx.compose.ui.unit.sp
 
 enum class SuiteIcon { ROOM, TAP, SCAM, WIFI, KEY, QR, PHOTO, MAP, LEAK, MAIL, PHONE, SHIELD_EYE, X_MARK, CLOCK, LINK, USER, DOC, LIFEBUOY }
 
-enum class StatusTone { GREEN, SLATE }
+enum class StatusTone { GREEN, SLATE, EMERALD }
+
+/** Vivid flat colour pops for the Tools tab icon tiles (Grok-style palette). */
+object ToolsPalette {
+    val ElectricBlue = Color(0xFF1B82FF)
+    val EmeraldTeal = Color(0xFF00BFA5)
+    val PunchyViolet = Color(0xFF8B5CF6)
+    val CoralRed = Color(0xFFFF3B5C)
+    val WarmOrange = Color(0xFFFF6B00)
+    val White = Color(0xFFFFFFFF)
+    val XTile = Color(0xFF242731)
+}
 
 @Composable
 fun ScreenTitle(title: String) {
@@ -94,8 +105,16 @@ fun GroupDivider(inset: Dp = 72.dp) {
 
 @Composable
 fun StatusPill(label: String, tone: StatusTone) {
-    val bg = if (tone == StatusTone.GREEN) SolWhaleColors.PillGreenBg else SolWhaleColors.PillSlateBg
-    val fg = if (tone == StatusTone.GREEN) SolWhaleColors.PillGreenFg else SolWhaleColors.PillSlateFg
+    val bg = when (tone) {
+        StatusTone.GREEN -> SolWhaleColors.PillGreenBg
+        StatusTone.EMERALD -> ToolsPalette.EmeraldTeal.copy(alpha = 0.20f)
+        StatusTone.SLATE -> SolWhaleColors.PillSlateBg
+    }
+    val fg = when (tone) {
+        StatusTone.GREEN -> SolWhaleColors.PillGreenFg
+        StatusTone.EMERALD -> Color(0xFF2EE6CC)
+        StatusTone.SLATE -> SolWhaleColors.PillSlateFg
+    }
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
@@ -118,13 +137,14 @@ fun IconTile(
     tileColor: Color = SolWhaleColors.IconTile,
     tileBorder: Color = SolWhaleColors.IconTileBorder,
     glyphColor: Color = accent,
+    cornerRadius: Dp = 10.dp,
 ) {
     Box(
         modifier = Modifier
             .size(40.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(cornerRadius))
             .background(tileColor)
-            .border(1.dp, tileBorder, RoundedCornerShape(10.dp)),
+            .border(1.dp, tileBorder, RoundedCornerShape(cornerRadius)),
         contentAlignment = Alignment.Center,
     ) {
         SuiteGlyph(icon, glyphColor, 21.dp)
@@ -146,6 +166,7 @@ fun GroupedRow(
     tileColor: Color = SolWhaleColors.IconTile,
     tileBorder: Color = SolWhaleColors.IconTileBorder,
     glyphColor: Color = accent,
+    tileCornerRadius: Dp = 10.dp,
 ) {
     Row(
         modifier = Modifier
@@ -155,7 +176,7 @@ fun GroupedRow(
             .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconTile(icon, accent, tileColor, tileBorder, glyphColor)
+        IconTile(icon, accent, tileColor, tileBorder, glyphColor, tileCornerRadius)
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -353,19 +374,19 @@ fun tierBadgeTone(label: String): TierBadgeTone = when (label) {
 fun TierBadge(label: String) {
     val tone = tierBadgeTone(label)
     val bg = when (tone) {
-        TierBadgeTone.SHIELD -> Color(0xFF16263D)
-        TierBadgeTone.COMMAND -> Color(0xFF231E3D)
+        TierBadgeTone.SHIELD -> ToolsPalette.ElectricBlue.copy(alpha = 0.24f)
+        TierBadgeTone.COMMAND -> ToolsPalette.PunchyViolet.copy(alpha = 0.24f)
         TierBadgeTone.CORE -> Color(0xFF23262F)
     }
     val fg = when (tone) {
-        TierBadgeTone.SHIELD -> Color(0xFF60A5FA)
-        TierBadgeTone.COMMAND -> Color(0xFFA78BFA)
-        TierBadgeTone.CORE -> Color(0xFF9CA3AF)
+        TierBadgeTone.SHIELD -> Color(0xFF7CC0FF)
+        TierBadgeTone.COMMAND -> Color(0xFFC4B5FD)
+        TierBadgeTone.CORE -> Color(0xFFAEB5C4)
     }
     val border = when (tone) {
-        TierBadgeTone.SHIELD -> Color(0xFF2563EB).copy(alpha = 0.35f)
-        TierBadgeTone.COMMAND -> Color(0xFF7C3AED).copy(alpha = 0.35f)
-        TierBadgeTone.CORE -> Color.White.copy(alpha = 0.06f)
+        TierBadgeTone.SHIELD -> ToolsPalette.ElectricBlue.copy(alpha = 0.60f)
+        TierBadgeTone.COMMAND -> ToolsPalette.PunchyViolet.copy(alpha = 0.60f)
+        TierBadgeTone.CORE -> Color(0xFF343947)
     }
     val shape = RoundedCornerShape(7.dp)
     Box(

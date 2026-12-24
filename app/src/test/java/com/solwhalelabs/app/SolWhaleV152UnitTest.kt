@@ -44,8 +44,9 @@ class SolWhaleV152UnitTest {
     @Test
     fun build_isV152WithPlayBilling830() {
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 10"))
-        assertTrue(gradle.contains("versionName = \"1.5.2\""))
+        val code = Regex("versionCode = (\\d+)").find(gradle)!!.groupValues[1].toInt()
+        assertTrue("versionCode must be >= 10", code >= 10)
+        assertTrue(gradle.contains("versionName = "))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
     }
 

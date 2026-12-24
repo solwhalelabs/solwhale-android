@@ -23,6 +23,7 @@ data class SuiteRow(
     val accent: Color,
     val showsLiveStatus: Boolean = false,
     val tierBadge: String? = null,
+    val tileColor: Color = SolWhaleColors.IconTile,
 )
 
 val protectionRows = listOf(
@@ -33,6 +34,7 @@ val protectionRows = listOf(
         icon = SuiteIcon.ROOM,
         accent = SolWhaleColors.AccentSky,
         tierBadge = "Shield",
+        tileColor = ToolsPalette.ElectricBlue,
     ),
     SuiteRow(
         toolId = "wiretap-check",
@@ -41,6 +43,7 @@ val protectionRows = listOf(
         icon = SuiteIcon.TAP,
         accent = SolWhaleColors.AccentCoral,
         tierBadge = "Core",
+        tileColor = ToolsPalette.CoralRed,
     ),
     SuiteRow(
         toolId = "scam-scanner",
@@ -50,6 +53,7 @@ val protectionRows = listOf(
         accent = SolWhaleColors.AccentCoral,
         showsLiveStatus = true,
         tierBadge = "Shield",
+        tileColor = ToolsPalette.WarmOrange,
     ),
     SuiteRow(
         toolId = "shadow-map",
@@ -58,6 +62,7 @@ val protectionRows = listOf(
         icon = SuiteIcon.MAP,
         accent = SolWhaleColors.AccentEmerald,
         tierBadge = "Command",
+        tileColor = ToolsPalette.EmeraldTeal,
     ),
 )
 
@@ -69,6 +74,7 @@ val utilityRows = listOf(
         icon = SuiteIcon.KEY,
         accent = SolWhaleColors.AccentAmber,
         tierBadge = "Core",
+        tileColor = ToolsPalette.PunchyViolet,
     ),
     SuiteRow(
         toolId = "exif-stripper",
@@ -77,6 +83,7 @@ val utilityRows = listOf(
         icon = SuiteIcon.PHOTO,
         accent = SolWhaleColors.AccentBlue,
         tierBadge = "Core",
+        tileColor = ToolsPalette.ElectricBlue,
     ),
 )
 
@@ -109,13 +116,17 @@ fun AppsScreen(
                     val pill = if (row.showsLiveStatus) {
                         if (scamShieldActive) "On" else "Off"
                     } else null
-                    val tone = if (scamShieldActive) StatusTone.GREEN else StatusTone.SLATE
+                    val tone = if (scamShieldActive) StatusTone.EMERALD else StatusTone.SLATE
                     GroupedRow(
                         icon = row.icon,
                         accent = row.accent,
                         title = row.title,
                         subtitle = row.subtitle,
                         tierBadge = row.tierBadge,
+                        tileColor = row.tileColor,
+                        tileBorder = row.tileColor,
+                        glyphColor = ToolsPalette.White,
+                        tileCornerRadius = 12.dp,
                         pill = pill,
                         pillTone = tone,
                         onClick = {
@@ -139,6 +150,10 @@ fun AppsScreen(
                         title = row.title,
                         subtitle = row.subtitle,
                         tierBadge = row.tierBadge,
+                        tileColor = row.tileColor,
+                        tileBorder = row.tileColor,
+                        glyphColor = ToolsPalette.White,
+                        tileCornerRadius = 12.dp,
                         onClick = { ToolDirectory.byId(row.toolId)?.let(onOpenApp) },
                     )
                 }
@@ -148,10 +163,11 @@ fun AppsScreen(
             GroupedContainer {
                 GroupedRow(
                     icon = SuiteIcon.SHIELD_EYE,
-                    accent = Color(0xFF14B8A6),
-                    tileColor = Color(0xFF0A4D56),
-                    tileBorder = Color(0xFF14B8A6).copy(alpha = 0.35f),
-                    glyphColor = Color(0xFFE6FFFA),
+                    accent = ToolsPalette.EmeraldTeal,
+                    tileColor = ToolsPalette.EmeraldTeal,
+                    tileBorder = ToolsPalette.EmeraldTeal,
+                    glyphColor = ToolsPalette.White,
+                    tileCornerRadius = 12.dp,
                     title = "NullSpy",
                     subtitle = "Zero-internet spyware scanner",
                     onClick = { ToolDirectory.byId("nullspy")?.let(onOpenApp) },
@@ -160,7 +176,8 @@ fun AppsScreen(
                 GroupedRow(
                     icon = SuiteIcon.X_MARK,
                     accent = Color.White,
-                    tileColor = Color(0xFF1F2437),
+                    tileColor = ToolsPalette.XTile,
+                    tileCornerRadius = 12.dp,
                     title = "@solwhalelabs on X",
                     subtitle = "Security drops & updates",
                     onClick = onOpenX,
