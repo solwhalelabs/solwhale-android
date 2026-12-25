@@ -14,7 +14,10 @@ import com.solwhalelabs.app.ui.AppsScreen
 import com.solwhalelabs.app.ui.HomeScreen
 import com.solwhalelabs.app.ui.PlansScreen
 import com.solwhalelabs.app.ui.SolWhaleTheme
+import androidx.compose.ui.test.onNodeWithText
+import com.solwhalelabs.app.ui.tools.AppPermissionSpyScreen
 import com.solwhalelabs.app.ui.tools.BurnerAliasScreen
+import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 import com.solwhalelabs.app.ui.tools.CanaryTrapScreen
 import com.solwhalelabs.app.ui.tools.DataBrokerTakedownScreen
 import com.solwhalelabs.app.ui.tools.DisguiseModeScreen
@@ -221,5 +224,78 @@ class SolWhaleComposeSmokeTest {
             idx = i
             rule.waitForIdle()
         }
+    }
+
+    @Test
+    fun v220_disguiseModeShowsThreeVisualTilesAndOpensDialog() {
+        rule.setContent {
+            SolWhaleTheme {
+                DisguiseModeScreen(
+                    hasShieldAccess = true,
+                    onRequireShield = {},
+                    onClose = {},
+                )
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("SolWhale").assertExists()
+        rule.onNodeWithText("Calculator").assertExists()
+        rule.onNodeWithText("Notes").assertExists()
+        rule.onNodeWithText("Calculator").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Switch & Restart").assertExists()
+    }
+
+    @Test
+    fun v220_permissionSpyRescanUpdatesStatus() {
+        rule.setContent {
+            SolWhaleTheme {
+                AppPermissionSpyScreen(onClose = {})
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("Open Permission Manager").assertExists()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(500L, java.util.concurrent.TimeUnit.MILLISECONDS)
+        Thread.sleep(100L)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        rule.waitForIdle()
+        rule.onNodeWithText("Rescan apps").performClick()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(500L, java.util.concurrent.TimeUnit.MILLISECONDS)
+        Thread.sleep(100L)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        rule.waitForIdle()
+        rule.onNodeWithText("Scanned", substring = true).assertExists()
+    }
+
+    @Test
+    fun v220_deviceHealthRecheckUpdatesStatus() {
+        rule.setContent {
+            SolWhaleTheme {
+                DeviceHealthToolScreen(onClose = {})
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("Re-check").performClick()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(500L, java.util.concurrent.TimeUnit.MILLISECONDS)
+        Thread.sleep(100L)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        rule.waitForIdle()
+        rule.onNodeWithText("Checked just now").assertExists()
+    }
+
+    @Test
+    fun v220_usbGuardCheckNowUpdatesStatus() {
+        rule.setContent {
+            SolWhaleTheme {
+                UsbGuardScreen(hasShieldAccess = true, onRequireShield = {}, onClose = {})
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("Check USB now").performClick()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(500L, java.util.concurrent.TimeUnit.MILLISECONDS)
+        Thread.sleep(100L)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        rule.waitForIdle()
+        rule.onNodeWithText("Checked just now").assertExists()
     }
 }

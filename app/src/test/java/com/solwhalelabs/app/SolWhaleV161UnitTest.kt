@@ -243,10 +243,10 @@ class SolWhaleV161UnitTest {
         val signIn = readText("src/main/java/com/solwhalelabs/app/ui/SignInScreen.kt")
         val app = readText("src/main/java/com/solwhalelabs/app/ui/SolWhaleApp.kt")
 
-        assertTrue(gradle.contains("versionCode = 21"))
-        assertTrue(gradle.contains("""versionName = "2.1.0""""))
+        assertTrue(gradle.contains("versionCode = 22"))
+        assertTrue(gradle.contains("""versionName = "2.2.0""""))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
-        assertTrue(app.contains("""APP_VERSION_LABEL = "2.1.0""""))
+        assertTrue(app.contains("APP_VERSION_LABEL") && app.contains("BuildConfig.VERSION_NAME"))
 
         // Deep link & permissions guardrails
         assertTrue(manifest.contains("""android:launchMode="singleTop""""))
@@ -315,7 +315,7 @@ class SolWhaleV161UnitTest {
         val bytes = logo.readBytes()
         fun be(i: Int) = ((bytes[i].toInt() and 0xFF) shl 24) or ((bytes[i + 1].toInt() and 0xFF) shl 16) or
             ((bytes[i + 2].toInt() and 0xFF) shl 8) or (bytes[i + 3].toInt() and 0xFF)
-        assertEquals(256, be(16))
-        assertEquals(256, be(20))
+        assertEquals(512, be(16))
+        assertEquals(512, be(20))
     }
 }

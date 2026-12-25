@@ -22,13 +22,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +48,11 @@ import com.solwhalelabs.app.tools.tripwire.SensorAppInput
 import com.solwhalelabs.app.tools.tripwire.TripwireReport
 import com.solwhalelabs.app.ui.SolWhaleColors
 import com.solwhalelabs.app.ui.ToolsPalette
+import androidx.compose.foundation.layout.size
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun MicCameraTripwireScreen(
@@ -52,10 +61,17 @@ fun MicCameraTripwireScreen(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var scanning by remember { mutableStateOf(false) }
+    var checkedLabel by remember { mutableStateOf<String?>(null) }
     var report by remember { mutableStateOf<TripwireReport?>(null) }
 
     fun runTripwireCheck() {
-        val pm = context.packageManager
+        if (scanning) return
+        scope.launch {
+            scanning = true
+            val (rep, total) = withContext(Dispatchers.Default) {
+                val pm = context.packageManager
         val packages: List<PackageInfo> = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()))
@@ -88,8 +104,15 @@ fun MicCameraTripwireScreen(
                 isSystemApp = isSys,
             )
         }
-        report = MicCameraTripwireAnalyzer.analyze(inputs)
+                MicCameraTripwireAnalyzer.analyze(inputs) to packages.size
+            }
+            report = rep
+            checkedLabel = "Scanned $total apps · just now"
+            scanning = false
+        }
     }
+
+    LaunchedEffect(Unit) { runTripwireCheck() }
 
     fun openPrivacyDashboard() {
         val primary = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

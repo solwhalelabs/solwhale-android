@@ -1,5 +1,9 @@
 package com.solwhalelabs.app.ui.tools
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,6 +53,7 @@ fun UsernameHunterScreen(
     onOpenExternal: (String) -> Unit,
     onClose: () -> Unit,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var handle by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }

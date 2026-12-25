@@ -98,7 +98,8 @@ class SolWhaleV14UnitTest {
         ))
         assertEquals("Review flagged devices", review.verdict)
         assertEquals(listOf("192.168.1.40"), review.flagged.map { it.ip })
-        assertEquals(2, review.others.size)
+        assertEquals(1, review.others.size)
+        assertEquals("192.168.1.5", review.selfDevice?.ip)
     }
 
     // ── Magnetic sweep ──────────────────────────────────────────────────────

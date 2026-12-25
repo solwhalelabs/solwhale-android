@@ -594,7 +594,7 @@ internal fun RouterHardeningChecklistCard(gatewayIp: String?) {
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(item.title, color = SolWhaleColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text(item.value, color = Color(0xFF6EA8FF), fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                        Text(item.value, color = SolWhaleColors.TextPrimary, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
                         Text(item.detail, color = SolWhaleColors.TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
                     }
                     LiveStatusPill(pillText, rowTone)

@@ -225,7 +225,7 @@ fun SolWhaleCommandBar(
             modifier = Modifier
                 .height(48.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(if (enabled && !loading) Color(0xFFE8EAF0) else Color(0xFF262A36))
+                .background(if (enabled && !loading) SolWhaleColors.ButtonPrimaryBg else Color(0xFF262A36))
                 .clickable(enabled = enabled && !loading, onClick = onSubmit)
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
@@ -239,7 +239,7 @@ fun SolWhaleCommandBar(
             } else {
                 Text(
                     text = actionLabel,
-                    color = if (enabled) Color(0xFF0A0B0E) else Color(0xFF8B92A5),
+                    color = if (enabled) SolWhaleColors.ButtonPrimaryFg else Color(0xFF8B92A5),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -326,7 +326,7 @@ internal fun CompactAction(label: String, enabled: Boolean = true, loading: Bool
         if (loading) {
             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = SolWhaleColors.ButtonPrimaryFg)
         } else {
-            Text(label, color = if (enabled) SolWhaleColors.Canvas else SolWhaleColors.TextMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, color = if (enabled) SolWhaleColors.ButtonPrimaryFg else SolWhaleColors.TextMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -347,5 +347,80 @@ internal fun ResultLevelPill(label: String, high: Boolean, caution: Boolean) {
     com.solwhalelabs.app.ui.StatusPill(
         label,
         if (high || caution) StatusTone.SLATE else StatusTone.GREEN,
+    )
+}
+
+
+/** Sleek dark-slate switch replacing stark white Material 3 switches app-wide. */
+@Composable
+fun SolWhaleSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    androidx.compose.material3.Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        enabled = enabled,
+        colors = androidx.compose.material3.SwitchDefaults.colors(
+            checkedThumbColor = Color.White,
+            checkedTrackColor = Color(0xFF1D4ED8),
+            checkedBorderColor = Color(0xFF2563EB),
+            uncheckedThumbColor = Color(0xFF9CA3AF),
+            uncheckedTrackColor = Color(0xFF1F2430),
+            uncheckedBorderColor = Color(0xFF323A4A),
+            disabledCheckedThumbColor = Color(0xFF9CA3AF),
+            disabledCheckedTrackColor = Color(0xFF1E3A8A),
+            disabledUncheckedThumbColor = Color(0xFF6B7280),
+            disabledUncheckedTrackColor = Color(0xFF161922),
+        ),
+    )
+}
+
+/** Slim modern slider replacing chunky Material 3 vertical-bar white sliders. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun SolWhaleSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int = 0,
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.material3.Slider(
+        value = value,
+        onValueChange = onValueChange,
+        valueRange = valueRange,
+        steps = steps,
+        modifier = modifier,
+        thumb = {
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .border(2.dp, Color(0xFF2563EB), CircleShape),
+            )
+        },
+        track = { state ->
+            val fraction = ((state.value - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0xFF242936)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(fraction)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color(0xFF2563EB)),
+                )
+            }
+        },
     )
 }

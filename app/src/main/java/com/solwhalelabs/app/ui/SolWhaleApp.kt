@@ -1,5 +1,7 @@
 package com.solwhalelabs.app.ui
 
+import com.solwhalelabs.app.ui.tools.SolWhaleSwitch
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -129,7 +131,7 @@ import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 import com.solwhalelabs.app.ui.tools.RoomSweepToolScreen
 import com.solwhalelabs.app.ui.tools.WiretapCheckToolScreen
 
-const val APP_VERSION_LABEL = "2.1.0"
+const val APP_VERSION_LABEL = com.solwhalelabs.app.BuildConfig.VERSION_NAME
 
 enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
@@ -832,6 +834,7 @@ private fun SolWhaleAppContent(
                     )
                     AppTab.APPS -> AppsScreen(
                         scamShieldActive = hasShieldAccess && scamShieldActive,
+                        activeTier = effectiveTier,
                         onOpenApp = ::openTool,
                         onOpenShadowMap = { activeNativeTool = NativeToolKind.SHADOW_MAP },
                         onOpenX = { actions.onOpenExternal(ShareText.X_URL) },
@@ -1176,7 +1179,7 @@ private fun AccountScreen(
                             fontSize = 12.sp,
                         )
                     }
-                    Switch(
+                    SolWhaleSwitch(
                         checked = authSession.marketingOptIn,
                         enabled = !prefUpdating,
                         onCheckedChange = { next ->
@@ -1209,12 +1212,6 @@ private fun AccountScreen(
                                 }
                             }
                         },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = ToolsPalette.PrimaryBlue,
-                            uncheckedThumbColor = SolWhaleColors.TextSecondary,
-                            uncheckedTrackColor = ToolsPalette.TileBase,
-                        ),
                     )
                 }
 

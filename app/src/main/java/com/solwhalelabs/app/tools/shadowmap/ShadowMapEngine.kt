@@ -218,7 +218,7 @@ object ShadowMapEngine {
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 connectTimeout = TIMEOUT_MS
                 readTimeout = TIMEOUT_MS
-                setRequestProperty("User-Agent", "SolWhale-Android/2.1.0")
+                setRequestProperty("User-Agent", "SolWhale-Android/" + com.solwhalelabs.app.BuildConfig.VERSION_NAME)
             }
             try {
                 if (conn.responseCode !in 200..299) return@runCatching emptyList<String>() to true
@@ -237,7 +237,7 @@ object ShadowMapEngine {
             connectTimeout = TIMEOUT_MS
             readTimeout = TIMEOUT_MS
             setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "SolWhale-Android/2.1.0")
+            setRequestProperty("User-Agent", "SolWhale-Android/" + com.solwhalelabs.app.BuildConfig.VERSION_NAME)
         }
         try {
             if (conn.responseCode !in 200..299) return emptyList()
@@ -254,7 +254,7 @@ object ShadowMapEngine {
             instanceFollowRedirects = true
             connectTimeout = TIMEOUT_MS
             readTimeout = TIMEOUT_MS
-            setRequestProperty("User-Agent", "SolWhale-Android/2.1.0")
+            setRequestProperty("User-Agent", "SolWhale-Android/" + com.solwhalelabs.app.BuildConfig.VERSION_NAME)
         }
         try {
             val code = conn.responseCode

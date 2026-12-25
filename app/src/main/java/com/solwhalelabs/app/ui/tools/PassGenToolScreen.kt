@@ -199,7 +199,7 @@ fun PassGenToolScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             ToolSegmentRow(
-                labels = listOf("Generator", "Leak Check", "Vault · Shield"),
+                labels = listOf("Generator", "Leak Check", if (true) "Vault" else "Vault · Shield"),
                 selectedIndex = hubTab,
                 onSelect = { hubTab = it },
             )
@@ -240,7 +240,7 @@ fun PassGenToolScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = EntropyMath.formatBits(bits) + " · " + crackTime,
+                            text = "Strength",
                             color = SolWhaleColors.TextMuted,
                             fontSize = 12.sp,
                         )
@@ -412,15 +412,10 @@ fun PassGenToolScreen(
                                 Text("Length", color = SolWhaleColors.TextSecondary, fontSize = 13.sp)
                                 Text("$pwLength chars", color = SolWhaleColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
-                            Slider(
+                            SolWhaleSlider(
                                 value = pwLength.toFloat(),
                                 onValueChange = { pwLength = it.toInt().coerceIn(8, 128) },
                                 valueRange = 8f..128f,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = SolWhaleColors.TextPrimary,
-                                    activeTrackColor = SolWhaleColors.TextPrimary,
-                                    inactiveTrackColor = SolWhaleColors.HairlineStrong,
-                                ),
                             )
                             PassGenToggleRow("Uppercase (A-Z)", pwUpper) {
                                 if (it || pwLower || pwDigits || pwSymbols) pwUpper = it
@@ -444,16 +439,11 @@ fun PassGenToolScreen(
                                 Text("Words (${words.size.coerceAtLeast(2048)}-word offline list)", color = SolWhaleColors.TextSecondary, fontSize = 13.sp)
                                 Text("$phraseWords words", color = SolWhaleColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
-                            Slider(
+                            SolWhaleSlider(
                                 value = phraseWords.toFloat(),
                                 onValueChange = { phraseWords = it.toInt().coerceIn(3, 10) },
                                 valueRange = 3f..10f,
                                 steps = 6,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = SolWhaleColors.TextPrimary,
-                                    activeTrackColor = SolWhaleColors.TextPrimary,
-                                    inactiveTrackColor = SolWhaleColors.HairlineStrong,
-                                ),
                             )
                             Text("Separator", color = SolWhaleColors.TextSecondary, fontSize = 13.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -507,16 +497,11 @@ fun PassGenToolScreen(
                                     Text("PIN digits", color = SolWhaleColors.TextSecondary, fontSize = 13.sp)
                                     Text("$pinDigits digits", color = SolWhaleColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                 }
-                                Slider(
+                                SolWhaleSlider(
                                     value = pinDigits.toFloat(),
                                     onValueChange = { pinDigits = TokenGenerator.clampPinLength(if (it < 5f) 4 else if (it < 7f) 6 else 8) },
                                     valueRange = 4f..8f,
                                     steps = 1,
-                                    colors = SliderDefaults.colors(
-                                        thumbColor = SolWhaleColors.TextPrimary,
-                                        activeTrackColor = SolWhaleColors.TextPrimary,
-                                        inactiveTrackColor = SolWhaleColors.HairlineStrong,
-                                    ),
                                 )
                             }
                         }
@@ -559,16 +544,9 @@ private fun PassGenToggleRow(
             modifier = Modifier.weight(1f),
         )
         Spacer(modifier = Modifier.width(8.dp))
-        Switch(
+        SolWhaleSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = SolWhaleColors.ButtonPrimaryFg,
-                checkedTrackColor = SolWhaleColors.ButtonPrimaryBg,
-                uncheckedThumbColor = SolWhaleColors.TextMuted,
-                uncheckedTrackColor = SolWhaleColors.Canvas,
-                uncheckedBorderColor = SolWhaleColors.HairlineStrong,
-            ),
         )
     }
 }

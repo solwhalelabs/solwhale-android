@@ -389,13 +389,9 @@ private fun MagneticSweepPanel(
                 Text("Vibration on spikes", color = SolWhaleColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text("A gentle pulse when the reading rises.", color = SolWhaleColors.TextMuted, fontSize = 13.sp)
             }
-            Switch(
+            SolWhaleSwitch(
                 checked = hapticsOn,
                 onCheckedChange = { hapticsOn = it },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = SolWhaleColors.Canvas,
-                    checkedTrackColor = SolWhaleColors.SoftLight,
-                ),
             )
         }
     }

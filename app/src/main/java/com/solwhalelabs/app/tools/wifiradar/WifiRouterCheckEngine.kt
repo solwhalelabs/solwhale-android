@@ -168,7 +168,11 @@ object WifiRouterCheckEngine {
             RouterCheckTone.CHECK -> "$checkCount item${if (checkCount == 1) "" else "s"} to review"
             RouterCheckTone.RISK -> "$riskCount network risk${if (riskCount == 1) "" else "s"} spotted"
         }
-        val summary = "${items.count { it.tone == RouterCheckTone.OK }} of ${items.size} live checks clear."
+        val okCount = items.count { it.tone == RouterCheckTone.OK }
+        val summary = when {
+            riskCount == 0 && checkCount == 0 -> "All " + items.size + " live checks clear."
+            else -> "$okCount of " + items.size + " clear · $riskCount risk" + (if (riskCount == 1) "" else "s") + ", $checkCount to review."
+        }
         return WifiRouterReport(headline, summary, overall, items)
     }
 

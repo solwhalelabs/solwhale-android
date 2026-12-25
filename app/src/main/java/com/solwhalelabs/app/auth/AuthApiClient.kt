@@ -320,7 +320,7 @@ class HttpAuthTransport : AuthTransport {
                 connectTimeout = 12_000
                 readTimeout = 18_000
                 setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", "SolWhale-Android/2.1.0")
+                setRequestProperty("User-Agent", "SolWhale-Android/" + com.solwhalelabs.app.BuildConfig.VERSION_NAME)
                 if (!bearerToken.isNullOrBlank()) {
                     setRequestProperty("Authorization", "Bearer " + bearerToken.trim())
                 }

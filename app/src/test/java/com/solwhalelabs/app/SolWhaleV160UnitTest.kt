@@ -91,7 +91,7 @@ class SolWhaleV160UnitTest {
     fun tools_isCalmCatalogueWithoutGlow() {
         val apps = src("AppsScreen.kt")
         assertFalse(apps.contains("ambientTopGlow"))
-        listOf("strings.toolsProtectionGroup", "strings.toolsUtilitiesGroup", "\"More from SolWhale\"", "tierBadge = row.tierBadge").forEach { assertTrue(it, apps.contains(it)) }
+        listOf("strings.toolsProtectionGroup", "strings.toolsUtilitiesGroup", "\"More from SolWhale\"", "visibleToolLockBadge(row.tierBadge, activeTier)").forEach { assertTrue(it, apps.contains(it)) }
     }
 
     @Test
@@ -115,7 +115,7 @@ class SolWhaleV160UnitTest {
         val code = Regex("versionCode\\s*=\\s*(\\d+)").find(gradle)!!.groupValues[1].toInt()
         assertTrue(code >= 14)
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
-        assertTrue(src("SolWhaleApp.kt").contains("APP_VERSION_LABEL = \"2.1."))
+        assertTrue(src("SolWhaleApp.kt").contains("APP_VERSION_LABEL") && src("SolWhaleApp.kt").contains("BuildConfig.VERSION_NAME"))
         val manifest = File("src/main/AndroidManifest.xml").readText()
         assertFalse(manifest.contains("android.permission.CAMERA"))
         assertFalse(manifest.contains("android.permission.READ_SMS"))

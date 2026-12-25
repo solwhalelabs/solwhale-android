@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +30,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.size
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,6 +85,9 @@ fun UsbGuardScreen(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var checkedLabel by remember { mutableStateOf<String?>(null) }
     var snapshot by remember { mutableStateOf(readUsbSnapshot(context)) }
     val verdict = remember(snapshot) { UsbGuardAnalyzer.evaluate(snapshot) }
 
@@ -141,13 +149,20 @@ fun UsbGuardScreen(
                             onRequireShield("USB Juice-Jacking Guard")
                             return@Button
                         }
-                        snapshot = readUsbSnapshot(context)
+                        if (!checking) {
+                            scope.launch {
+                                checking = true
+                                snapshot = readUsbSnapshot(context)
+                                checkedLabel = "Checked just now"
+                                checking = false
+                            }
+                        }
                     },
                     modifier = Modifier.weight(1f).height(46.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = SolWhaleColors.ButtonPrimaryBg, contentColor = SolWhaleColors.ButtonPrimaryFg),
                 ) {
-                    Text("Check USB now", fontWeight = FontWeight.SemiBold)
+                    if (checking) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = SolWhaleColors.ButtonPrimaryFg) else Text("Check USB now", fontWeight = FontWeight.SemiBold)
                 }
                 OutlinedButton(
                     onClick = {
@@ -186,6 +201,9 @@ fun UsbGuardScreen(
                 }
             }
 
+            checkedLabel?.let { lbl ->
+                Text(lbl, color = Color(0xFF3DD6C0), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
             Spacer(Modifier.height(20.dp))
         }
     }

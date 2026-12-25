@@ -42,6 +42,12 @@ data class DossierReport(
  */
 object HackersEyeEngine {
     private const val DNS_QUERY_URL = "https://cloudflare-dns.com/dns-query"
+    private const val BREACH_API = "https://solwhale-site-scanner.solwhalelabs.workers.dev/breach"
+    val CONSUMER_MAIL_DOMAINS: Set<String> = setOf(
+        "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com",
+        "yahoo.com", "icloud.com", "me.com", "proton.me", "protonmail.com",
+    )
+    fun cleanDnsValue(raw: String): String = raw.trim().trim('"').trimEnd('.')
     private const val TIMEOUT_MS = 8_000
     private val EMAIL_REGEX = Regex("""^[a-z0-9._%+-]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$""")
     private val DOMAIN_REGEX = Regex("""^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$""")
@@ -167,7 +173,7 @@ object HackersEyeEngine {
             items.add(
                 ExposureItem(
                     title = "Mail provider visible online",
-                    detail = "Mail routes through ${mxRecords.take(2).joinToString(", ")}.",
+                    detail = "Mail routes through ${mxRecords.take(2).joinToString(", ") { cleanDnsValue(it) }}.",
                     level = ExposureLevel.LOW,
                     action = "Require two-factor sign-in on every mailbox at this provider.",
                 ),
@@ -208,15 +214,6 @@ object HackersEyeEngine {
                 ),
             )
             steps.add("Review or remove the Gravatar profile linked to $email.")
-        } else {
-            items.add(
-                ExposureItem(
-                    title = "No Gravatar photo linked",
-                    detail = "No matching Gravatar profile image was visible for this address.",
-                    level = ExposureLevel.LOW,
-                    action = "Keep using unique aliases for shopping and newsletters.",
-                ),
-            )
         }
 
         if (mxRecords.isEmpty()) {
@@ -228,11 +225,11 @@ object HackersEyeEngine {
                     action = "Double-check the spelling of the email domain.",
                 ),
             )
-        } else {
+        } else if (domain.lowercase(Locale.ROOT) !in CONSUMER_MAIL_DOMAINS) {
             items.add(
                 ExposureItem(
                     title = "Inbox provider visible",
-                    detail = "Mail for $domain routes via ${mxRecords.take(2).joinToString(", ")}.",
+                    detail = "Mail for $domain routes via ${mxRecords.take(2).joinToString(", ") { cleanDnsValue(it) }}.",
                     level = ExposureLevel.LOW,
                     action = "Turn on passkeys or app-based 2FA on this inbox.",
                 ),
@@ -405,4 +402,61 @@ object HackersEyeEngine {
             conn.disconnect()
         }
     }.getOrDefault(false)
+
+    private fun queryEmailBreaches(email: String): ExposureItem {
+        return try {
+            val enc = java.net.URLEncoder.encode(email, "UTF-8")
+            val conn = (URL("$BREACH_API?email=$enc").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = TIMEOUT_MS
+                readTimeout = TIMEOUT_MS
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("User-Agent", "SolWhale-Android/" + com.solwhalelabs.app.BuildConfig.VERSION_NAME)
+            }
+            try {
+                if (conn.responseCode !in 200..299) {
+                    return ExposureItem(
+                        title = "Breach lookup unavailable",
+                        detail = "Could not reach the breach check right now. Try again shortly.",
+                        level = ExposureLevel.LOW,
+                        action = "Retry when online.",
+                    )
+                }
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val obj = JSONObject(body)
+                val count = obj.optInt("count", 0)
+                val arr = obj.optJSONArray("breaches")
+                if (count > 0 && arr != null && arr.length() > 0) {
+                    val names = (0 until arr.length().coerceAtMost(5)).mapNotNull { i ->
+                        val b = arr.optJSONObject(i) ?: return@mapNotNull null
+                        val n = b.optString("name").ifBlank { return@mapNotNull null }
+                        val d = b.optString("date").take(4)
+                        if (d.isNotBlank()) "$n ($d)" else n
+                    }
+                    ExposureItem(
+                        title = "Found in $count known breach" + (if (count == 1) "" else "es"),
+                        detail = "Exposed in: " + names.joinToString(", "),
+                        level = ExposureLevel.HIGH,
+                        action = "Change passwords on affected accounts and enable 2FA.",
+                    )
+                } else {
+                    ExposureItem(
+                        title = "No known breaches returned",
+                        detail = "No breach records matched $email.",
+                        level = ExposureLevel.LOW,
+                        action = "Keep using unique passwords and 2FA.",
+                    )
+                }
+            } finally {
+                conn.disconnect()
+            }
+        } catch (_: Exception) {
+            ExposureItem(
+                title = "Breach lookup unavailable",
+                detail = "Could not reach the breach check right now. Try again shortly.",
+                level = ExposureLevel.LOW,
+                action = "Retry when online.",
+            )
+        }
+    }
 }

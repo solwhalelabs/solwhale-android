@@ -136,6 +136,7 @@ private fun LiveAndTextScamTab(
     onShieldStateChanged: () -> Unit,
 ) {
     val context = LocalContext.current
+    var checkedLabel by remember { mutableStateOf<String?>(null) }
     val clipboard = LocalClipboardManager.current
     val shieldPrefs = remember { ScamShieldPrefs(context) }
 
@@ -202,12 +203,12 @@ private fun LiveAndTextScamTab(
                         lineHeight = 18.sp,
                     )
                 }
-                Switch(
+                SolWhaleSwitch(
                     checked = hasShieldAccess && shieldEnabled,
                     onCheckedChange = { checked ->
                         if (checked && !hasShieldAccess) {
                             onRequireShield("Live Scam Shield")
-                            return@Switch
+                            return@SolWhaleSwitch
                         }
                         shieldEnabled = checked
                         shieldPrefs.setEnabled(checked)
@@ -223,10 +224,6 @@ private fun LiveAndTextScamTab(
                             }
                         }
                     },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = SolWhaleColors.Canvas,
-                        checkedTrackColor = SolWhaleColors.SoftLight,
-                    ),
                 )
             }
 
@@ -243,7 +240,7 @@ private fun LiveAndTextScamTab(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Refresh status",
+                        text = checkedLabel ?: "Refresh status",
                         color = SolWhaleColors.TextMuted,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
@@ -274,7 +271,7 @@ private fun LiveAndTextScamTab(
                         fontWeight = FontWeight.Medium,
                     )
                     Text(
-                        text = "Refresh",
+                        text = checkedLabel ?: "Refresh",
                         color = SolWhaleColors.TextSecondary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,

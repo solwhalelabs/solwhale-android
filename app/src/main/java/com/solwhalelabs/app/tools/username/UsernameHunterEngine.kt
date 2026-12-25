@@ -12,7 +12,7 @@ import java.util.Locale
 enum class HandleStatus(val label: String) {
     FOUND("Found"),
     NOT_FOUND("Not found"),
-    UNCONFIRMED("Could not confirm"),
+    UNCONFIRMED("Open to check"),
 }
 
 data class PlatformCheckSpec(
@@ -104,44 +104,84 @@ object UsernameHunterEngine {
         val handle = normaliseHandle(rawHandle) ?: return@withContext emptyList()
         coroutineScope {
             buildTargets(handle).map { (name, url) ->
-                async { checkSingle(name, url) }
+                async { checkSingle(name, url, handle) }
             }.awaitAll()
         }
     }
 
-    private fun checkSingle(platform: String, url: String): PlatformCheckResult {
-        return runCatching {
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+    private fun checkSingle(platformName: String, profileUrl: String, handle: String): PlatformCheckResult {
+        val probeUrl = when (platformName) {
+            "X" -> "https://publish.x.com/oembed?url=https://x.com/$handle"
+            "TikTok" -> "https://www.tiktok.com/oembed?url=https://www.tiktok.com/@$handle"
+            "GitLab" -> "https://gitlab.com/api/v4/users?username=$handle"
+            "Keybase" -> "https://keybase.io/_/api/1.0/user/lookup.json?usernames=$handle"
+            "Reddit" -> "https://www.reddit.com/user/$handle/about.json"
+            else -> profileUrl
+        }
+        return try {
+            val conn = (URL(probeUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
+                instanceFollowRedirects = true
                 connectTimeout = TIMEOUT_MS
                 readTimeout = TIMEOUT_MS
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Android; SolWhale)")
-                setRequestProperty("Accept", "text/html,application/xhtml+xml")
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15) SolWhale/2.2.0")
+                setRequestProperty("Accept", "application/json, text/html;q=0.9")
             }
             try {
                 val code = conn.responseCode
-                val snippet = if (code == 200) {
-                    runCatching {
-                        val buf = CharArray(32768)
-                        val n = conn.inputStream.bufferedReader().use { it.read(buf) }
-                        if (n > 0) String(buf, 0, n) else ""
-                    }.getOrDefault("")
-                } else {
-                    ""
+                val stream = if (code in 200..399) conn.inputStream else conn.errorStream
+                val snippet = if (stream != null) {
+                    val buf = ByteArray(32768)
+                    val n = stream.read(buf)
+                    if (n > 0) String(buf, 0, n, Charsets.UTF_8) else ""
+                } else ""
+
+                val status = when (platformName) {
+                    "X" -> when {
+                        code in 200..299 && snippet.contains("author_url", ignoreCase = true) -> HandleStatus.FOUND
+                        code == 404 || code == 403 -> HandleStatus.NOT_FOUND
+                        else -> HandleStatus.UNCONFIRMED
+                    }
+                    "TikTok" -> when {
+                        code in 200..299 && snippet.contains("author_name", ignoreCase = true) -> HandleStatus.FOUND
+                        code == 400 || code == 404 -> HandleStatus.NOT_FOUND
+                        else -> HandleStatus.UNCONFIRMED
+                    }
+                    "GitLab" -> when {
+                        code in 200..299 && snippet.trim().startsWith("[") && snippet.contains("\"username\"") -> HandleStatus.FOUND
+                        code in 200..299 && snippet.trim() == "[]" -> HandleStatus.NOT_FOUND
+                        else -> HandleStatus.UNCONFIRMED
+                    }
+                    "Keybase" -> when {
+                        code in 200..299 && snippet.contains("\"them\"") && !snippet.contains("\"them\":[null]") && !snippet.contains("\"them\":[]") -> HandleStatus.FOUND
+                        code in 200..299 -> HandleStatus.NOT_FOUND
+                        else -> HandleStatus.UNCONFIRMED
+                    }
+                    "Instagram" -> when {
+                        code in 200..299 && snippet.contains("profilePage", ignoreCase = true) -> HandleStatus.FOUND
+                        code == 404 || snippet.contains("httpErrorPage", ignoreCase = true) -> HandleStatus.NOT_FOUND
+                        else -> HandleStatus.UNCONFIRMED
+                    }
+                    "Reddit" -> when {
+                        code in 200..299 && snippet.contains("\"kind\":\"t2\"") -> HandleStatus.FOUND
+                        code == 404 -> HandleStatus.NOT_FOUND
+                        else -> HandleStatus.UNCONFIRMED
+                    }
+                    "Twitch", "Medium" -> HandleStatus.UNCONFIRMED
+                    else -> classifyHttpResponse(platformName, code, snippet)
                 }
-                val status = classifyHttpResponse(platform, code, snippet)
+
                 val detail = when (status) {
-                    HandleStatus.FOUND -> "Profile page responded on $platform."
-                    HandleStatus.NOT_FOUND -> "No profile page spotted on $platform."
-                    HandleStatus.UNCONFIRMED -> "$platform blocked or rate-limited this lookup (HTTP $code)."
+                    HandleStatus.FOUND -> "Profile found at $profileUrl"
+                    HandleStatus.NOT_FOUND -> "No profile found"
+                    HandleStatus.UNCONFIRMED -> "Tap to check directly in browser"
                 }
-                PlatformCheckResult(platform, url, status, detail)
+                PlatformCheckResult(platformName, profileUrl, status, detail)
             } finally {
                 conn.disconnect()
             }
-        }.getOrElse {
-            PlatformCheckResult(platform, url, HandleStatus.UNCONFIRMED, "Could not reach $platform right now.")
+        } catch (_: Exception) {
+            PlatformCheckResult(platformName, profileUrl, HandleStatus.UNCONFIRMED, "Tap to check directly in browser")
         }
     }
 }

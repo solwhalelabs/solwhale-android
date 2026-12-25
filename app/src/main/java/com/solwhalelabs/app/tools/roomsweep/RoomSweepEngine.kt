@@ -39,6 +39,7 @@ data class RoomSweepResult(
     val others: List<RoomDevice>,
     val verdict: String,
     val summary: String,
+    val selfDevice: RoomDevice? = null,
 )
 
 object RoomSweepEngine {
@@ -137,7 +138,13 @@ object RoomSweepEngine {
     fun buildResult(subnet: String?, devices: List<RoomDevice>): RoomSweepResult {
         val flagged = devices.filter { it.level == CameraFlagLevel.FLAGGED }
             .sortedBy { LanValidator.ipSortKey(it.ip) }
-        val others = devices.filter { it.level != CameraFlagLevel.FLAGGED }
+        val selfDev = devices.firstOrNull { it.isSelf }?.let { d ->
+            val mfg = runCatching { android.os.Build.MANUFACTURER }.getOrNull().orEmpty().trim()
+            val mdl = runCatching { android.os.Build.MODEL }.getOrNull().orEmpty().trim()
+            val phoneName = listOf(mfg.replaceFirstChar { it.uppercase() }, mdl).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "This phone" }
+            d.copy(vendor = phoneName, hostname = phoneName)
+        }
+        val others = devices.filter { !it.isSelf && it.level != CameraFlagLevel.FLAGGED }
             .sortedWith(compareByDescending<RoomDevice> { it.level == CameraFlagLevel.NOTE }.thenBy { LanValidator.ipSortKey(it.ip) })
         val checked = devices.count { !it.isSelf }
         val verdict = if (flagged.isEmpty()) VERDICT_CLEAR else VERDICT_REVIEW
@@ -146,7 +153,7 @@ object RoomSweepEngine {
             flagged.isEmpty() -> checked.toString() + " device" + (if (checked == 1) "" else "s") + " checked on this Wi-Fi network. Cameras that are offline, on another network, or store video locally will not show up."
             else -> flagged.size.toString() + " of " + checked + " devices look like cameras or smart devices worth checking. A flagged device can still be a legitimate camera or smart plug."
         }
-        return RoomSweepResult(subnet, checked, flagged, others, verdict, summary)
+        return RoomSweepResult(subnet, checked, flagged, others, verdict, summary, selfDev)
     }
 
     fun inspectNetwork(context: Context): NetworkSnapshot = LanScannerEngine(context).inspectCurrentNetwork()

@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.solwhalelabs.app.billing.PlanTier
 import com.solwhalelabs.app.data.ToolDirectory
 import com.solwhalelabs.app.data.ToolEntry
 import com.solwhalelabs.app.i18n.LocalAppStrings
@@ -69,7 +70,7 @@ val protectionRows = listOf(
     SuiteRow(
         toolId = "leak-watch",
         title = "Leak Watch",
-        subtitle = "Encrypted on-device email, phone & card watch",
+        subtitle = "Watch emails, phones & cards",
         icon = SuiteIcon.LEAK,
         accent = SolWhaleColors.AccentSky,
         tierBadge = "Shield",
@@ -78,8 +79,8 @@ val protectionRows = listOf(
     SuiteRow(
         toolId = "data-brokers",
         title = "Data-Broker Takedown",
-        subtitle = "Opt-out links & removal notices",
-        icon = SuiteIcon.SHIELD_EYE,
+        subtitle = "Remove personal broker listings",
+        icon = SuiteIcon.DOC,
         accent = SolWhaleColors.AccentEmerald,
         tierBadge = "Shield",
         tileColor = ToolsPalette.Teal,
@@ -87,7 +88,7 @@ val protectionRows = listOf(
     SuiteRow(
         toolId = "panic-wipe",
         title = "Panic Wipe",
-        subtitle = "Hold 2s to shred local vault, scans & session",
+        subtitle = "Shred local vault & scans",
         icon = SuiteIcon.PHONE,
         accent = SolWhaleColors.AccentCoral,
         tierBadge = "Shield",
@@ -96,8 +97,8 @@ val protectionRows = listOf(
     SuiteRow(
         toolId = "stalker-tracker",
         title = "Stalker Tracker Sweep",
-        subtitle = "Spot nearby AirTags, SmartTags & Tile trackers",
-        icon = SuiteIcon.ROOM,
+        subtitle = "Spot nearby Bluetooth trackers",
+        icon = SuiteIcon.CLOCK,
         accent = SolWhaleColors.AccentSky,
         tierBadge = "Shield",
         tileColor = ToolsPalette.Blue,
@@ -114,7 +115,7 @@ val protectionRows = listOf(
     SuiteRow(
         toolId = "mic-cam-tripwire",
         title = "Mic & Camera Tripwire",
-        subtitle = "Apps with granted mic/camera & overlay combos",
+        subtitle = "Apps with mic & camera",
         icon = SuiteIcon.SHIELD_EYE,
         accent = SolWhaleColors.AccentEmerald,
         tierBadge = "Shield",
@@ -150,7 +151,7 @@ val protectionRows = listOf(
     SuiteRow(
         toolId = "spoof-ceo",
         title = "Spoof-a-CEO Simulator",
-        subtitle = "Domain SPF, DKIM & DMARC fix-record generator",
+        subtitle = "Check domain email spoofing",
         icon = SuiteIcon.MAIL,
         accent = SolWhaleColors.AccentAmber,
         tierBadge = "Command",
@@ -159,7 +160,7 @@ val protectionRows = listOf(
     SuiteRow(
         toolId = "live-leak-xray",
         title = "Live Leak X-Ray",
-        subtitle = "Live breach radar for passwords & emails",
+        subtitle = "Check password & email leaks",
         icon = SuiteIcon.LEAK,
         accent = SolWhaleColors.AccentEmerald,
         tierBadge = "Shield",
@@ -243,7 +244,7 @@ val utilityRows = listOf(
     SuiteRow(
         toolId = "burner-aliases",
         title = "Email Tag & Domain Aliases",
-        subtitle = "Gmail +tag & custom-domain alias tracker",
+        subtitle = "Track sign-up email tags",
         icon = SuiteIcon.MAIL,
         accent = SolWhaleColors.AccentEmerald,
         tierBadge = "Shield",
@@ -279,7 +280,7 @@ val utilityRows = listOf(
     SuiteRow(
         toolId = "photo-gps-xray",
         title = "Photo GPS X-Ray",
-        subtitle = "Inspect photo GPS & camera tags, strip cleanly",
+        subtitle = "Inspect & strip photo GPS",
         icon = SuiteIcon.PHOTO,
         accent = SolWhaleColors.AccentEmerald,
         tierBadge = "Core",
@@ -289,12 +290,23 @@ val utilityRows = listOf(
 
 val securitySuiteRows = protectionRows + utilityRows
 
+internal fun visibleToolLockBadge(tierBadge: String?, activeTier: PlanTier): String? {
+    val req = when (tierBadge?.lowercase()) {
+        "shield" -> PlanTier.SHIELD
+        "command" -> PlanTier.COMMAND
+        "apex" -> PlanTier.APEX
+        else -> PlanTier.CORE
+    }
+    return if (req.rank > activeTier.rank) tierBadge else null
+}
+
 @Composable
 fun AppsScreen(
     scamShieldActive: Boolean,
     onOpenApp: (ToolEntry) -> Unit,
     onOpenShadowMap: () -> Unit,
     onOpenX: () -> Unit,
+    activeTier: PlanTier = PlanTier.CORE,
     scrollState: ScrollState = rememberScrollState(),
 ) {
     Column(
@@ -324,7 +336,7 @@ fun AppsScreen(
                         accent = row.accent,
                         title = row.title,
                         subtitle = row.subtitle,
-                        tierBadge = row.tierBadge,
+                        tierBadge = visibleToolLockBadge(row.tierBadge, activeTier),
                         tileColor = row.tileColor,
                         tileBorder = row.tileColor,
                         tileCornerRadius = 12.dp,
@@ -350,7 +362,7 @@ fun AppsScreen(
                         accent = row.accent,
                         title = row.title,
                         subtitle = row.subtitle,
-                        tierBadge = row.tierBadge,
+                        tierBadge = visibleToolLockBadge(row.tierBadge, activeTier),
                         tileColor = row.tileColor,
                         tileBorder = row.tileColor,
                         tileCornerRadius = 12.dp,

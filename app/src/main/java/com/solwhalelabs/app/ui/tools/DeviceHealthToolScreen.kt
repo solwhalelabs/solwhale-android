@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +44,11 @@ import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.solwhalelabs.app.tools.health.DeviceHealthEngine
@@ -88,6 +94,9 @@ private fun openSettings(context: Context, target: SettingsTarget) {
 @Composable
 fun DeviceHealthToolScreen(onClose: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var checkedLabel by remember { mutableStateOf<String?>(null) }
     var rows by remember { mutableStateOf(readHealth(context)) }
     val actions = DeviceHealthEngine.actionCount(rows)
 
@@ -100,12 +109,9 @@ fun DeviceHealthToolScreen(onClose: () -> Unit) {
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(
-                text = "Reads phone security settings on this device only. Nothing is sent anywhere.",
-                color = SolWhaleColors.TextMuted,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-            )
+            checkedLabel?.let { lbl ->
+                Text(lbl, color = Color(0xFF3DD6C0), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel(if (actions == 0) "All checks look good" else "$actions item${if (actions == 1) "" else "s"} to review")
                 Text(
@@ -115,7 +121,16 @@ fun DeviceHealthToolScreen(onClose: () -> Unit) {
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .clickable { rows = readHealth(context) }
+                        .clickable {
+                            if (!checking) {
+                                scope.launch {
+                                    checking = true
+                                    rows = withContext(Dispatchers.Default) { readHealth(context) }
+                                    checkedLabel = "Checked just now"
+                                    checking = false
+                                }
+                            }
+                        }
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 )
             }

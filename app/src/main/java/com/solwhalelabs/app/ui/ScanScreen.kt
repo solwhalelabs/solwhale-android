@@ -1,4 +1,6 @@
 package com.solwhalelabs.app.ui
+
+import com.solwhalelabs.app.ui.tools.SolWhaleSwitch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -518,16 +520,9 @@ internal fun WifiChecklistCard(
                     )
                 }
                 Spacer(modifier = Modifier.width(10.dp))
-                Switch(
+                SolWhaleSwitch(
                     checked = checked,
                     onCheckedChange = { onToggle(q.id, it) },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = SolWhaleColors.ButtonPrimaryFg,
-                        checkedTrackColor = SolWhaleColors.ButtonPrimaryBg,
-                        uncheckedThumbColor = SolWhaleColors.TextMuted,
-                        uncheckedTrackColor = SolWhaleColors.Canvas,
-                        uncheckedBorderColor = SolWhaleColors.HairlineStrong,
-                    ),
                 )
             }
         }
