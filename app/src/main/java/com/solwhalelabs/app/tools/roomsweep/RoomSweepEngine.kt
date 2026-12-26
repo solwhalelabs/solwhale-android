@@ -32,6 +32,14 @@ data class RoomDevice(
     val isGateway: Boolean,
 )
 
+data class RoomSweepProgress(
+    val stage: String,
+    val probed: Int,
+    val total: Int,
+    val devicesFound: Int,
+    val liveDevices: List<RoomDevice>,
+)
+
 data class RoomSweepResult(
     val subnet: String?,
     val devicesChecked: Int,
@@ -48,7 +56,7 @@ object RoomSweepEngine {
     const val VERDICT_REVIEW = "Review flagged devices"
 
     /** Camera and streaming ports checked on every device found on the local network. */
-    val CAMERA_PORTS: List<Int> = listOf(554, 8554, 8000, 37777, 80, 8080, 8081)
+    val CAMERA_PORTS: List<Int> = listOf(554, 8554, 8000, 8080, 80, 443, 8899, 37777, 8081)
 
     /** Ports that strongly suggest a video stream or camera control service. */
     val STREAM_PORTS: Set<Int> = setOf(554, 8554, 37777)
@@ -61,6 +69,8 @@ object RoomSweepEngine {
         80 -> "80 web page"
         8080 -> "8080 web page"
         8081 -> "8081 web page"
+        443 -> "443 HTTPS web page"
+        8899 -> "8899 ONVIF camera control"
         else -> port.toString()
     }
 
@@ -163,16 +173,70 @@ object RoomSweepEngine {
         context: Context,
         snapshot: NetworkSnapshot,
         onProgress: (Int, Int) -> Unit,
+    ): RoomSweepResult = sweepLive(context, snapshot) { prog ->
+        onProgress(prog.probed, prog.total)
+    }
+
+    /** Full /24 sweep with live per-stage, per-host, and per-port telemetry. */
+    suspend fun sweepLive(
+        context: Context,
+        snapshot: NetworkSnapshot,
+        onProgress: (RoomSweepProgress) -> Unit,
     ): RoomSweepResult = withContext(Dispatchers.IO) {
+        val totalHosts = 254
+        onProgress(RoomSweepProgress("Checking gateway & subnet", 0, totalHosts, 0, emptyList()))
         val scanner = LanScannerEngine(context)
-        val found: List<DiscoveredDevice> = scanner.scanLocalSubnet(snapshot) { scanned, total, _ ->
-            onProgress(scanned, total)
+        onProgress(RoomSweepProgress("Running SSDP & mDNS discovery", 0, totalHosts, 0, emptyList()))
+        val found: List<DiscoveredDevice> = scanner.scanLocalSubnet(snapshot) { scanned, total, partialDevices ->
+            val preview = partialDevices.map { d ->
+                classify(
+                    ip = d.ip,
+                    mac = d.macAddress,
+                    hostname = d.hostname ?: d.ssdpBanner,
+                    openPorts = d.openQuickPorts,
+                    isSelf = d.isSelf,
+                    isGateway = d.isGateway,
+                    knownVendor = d.vendor?.let { v -> if (v.contains("Axis")) "Axis" else null },
+                )
+            }
+            onProgress(
+                RoomSweepProgress(
+                    stage = "Probing local hosts",
+                    probed = scanned,
+                    total = total.coerceAtLeast(1),
+                    devicesFound = preview.count { !it.isSelf },
+                    liveDevices = preview.filterNot { it.isSelf },
+                ),
+            )
         }
+
+        val liveLock = Any()
+        val probedDevices = mutableListOf<RoomDevice>()
+        onProgress(
+            RoomSweepProgress(
+                stage = "Checking camera ports (RTSP/HTTP)",
+                probed = totalHosts,
+                total = totalHosts,
+                devicesFound = found.count { !it.isSelf },
+                liveDevices = found.filterNot { it.isSelf }.map { d ->
+                    classify(
+                        ip = d.ip,
+                        mac = d.macAddress,
+                        hostname = d.hostname ?: d.ssdpBanner,
+                        openPorts = d.openQuickPorts,
+                        isSelf = d.isSelf,
+                        isGateway = d.isGateway,
+                        knownVendor = d.vendor?.let { v -> if (v.contains("Axis")) "Axis" else null },
+                    )
+                },
+            ),
+        )
+
         val devices = coroutineScope {
             found.map { d ->
                 async {
                     val ports = if (d.isSelf) emptyList() else probeCameraPorts(d.ip)
-                    classify(
+                    val classified = classify(
                         ip = d.ip,
                         mac = d.macAddress,
                         hostname = d.hostname ?: d.ssdpBanner,
@@ -181,9 +245,32 @@ object RoomSweepEngine {
                         isGateway = d.isGateway,
                         knownVendor = d.vendor?.let { v -> if (v.contains("Axis")) "Axis" else null },
                     )
+                    val snapList = synchronized(liveLock) {
+                        probedDevices += classified
+                        probedDevices.filterNot { it.isSelf }.sortedBy { LanValidator.ipSortKey(it.ip) }
+                    }
+                    onProgress(
+                        RoomSweepProgress(
+                            stage = "Checking camera ports (RTSP/HTTP)",
+                            probed = totalHosts,
+                            total = totalHosts,
+                            devicesFound = snapList.size,
+                            liveDevices = snapList,
+                        ),
+                    )
+                    classified
                 }
             }.awaitAll()
         }
+        onProgress(
+            RoomSweepProgress(
+                stage = "Matching device vendors",
+                probed = totalHosts,
+                total = totalHosts,
+                devicesFound = devices.count { !it.isSelf },
+                liveDevices = devices.filterNot { it.isSelf },
+            ),
+        )
         buildResult(snapshot.subnetCidr, devices)
     }
 

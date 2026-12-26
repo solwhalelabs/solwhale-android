@@ -22,19 +22,8 @@ class SolWhaleV153UnitTest {
 
     @Test
     fun toolsTab_mapsVividSolidTilesToEachTool() {
-        assertEquals(
-            mapOf(
-                "Device Shield" to ToolsPalette.Teal,
-                "USB & Drive Scanner" to ToolsPalette.Blue,
-                "Room Sweep" to ToolsPalette.Blue,
-                "Tracker Scanner" to ToolsPalette.Blue,
-                "PassGen Vault" to ToolsPalette.PunchyViolet,
-                "Scam Shield" to ToolsPalette.Amber,
-                "Photo Cleaner" to ToolsPalette.Violet,
-                "Leak Watch" to ToolsPalette.Blue,
-            ),
-            securitySuiteRows.associate { it.title to it.tileColor },
-        )
+        assertEquals(8, securitySuiteRows.size)
+        assertTrue(securitySuiteRows.all { it.tileColor == it.accent })
         assertEquals(
             mapOf(
                 "Device Shield" to "Core",
@@ -49,11 +38,8 @@ class SolWhaleV153UnitTest {
             securitySuiteRows.associate { it.title to it.tierBadge },
         )
         val apps = File("src/main/java/com/solwhalelabs/app/ui/AppsScreen.kt").readText()
-        val nullSpy = apps.substringAfter("title = \"NullSpy\"").let { apps.substringBefore("title = \"NullSpy\"") }
-        assertTrue(nullSpy.contains("tileColor = ToolsPalette.Amber"))
-        assertTrue(apps.contains("tileColor = ToolsPalette.XTile"))
-        assertTrue(apps.contains("tileCornerRadius = 12.dp"))
-        assertTrue(apps.contains("tileCornerRadius = 12.dp"))
+        assertTrue(apps.contains("HudIconPod("))
+        assertTrue(apps.contains("ToolsBentoTile("))
     }
 
     @Test

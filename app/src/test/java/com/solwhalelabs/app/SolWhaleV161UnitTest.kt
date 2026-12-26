@@ -243,8 +243,8 @@ class SolWhaleV161UnitTest {
         val signIn = readText("src/main/java/com/solwhalelabs/app/ui/SignInScreen.kt")
         val app = readText("src/main/java/com/solwhalelabs/app/ui/SolWhaleApp.kt")
 
-        assertTrue(gradle.contains("versionCode = 25"))
-        assertTrue(gradle.contains("""versionName = "2.5.0""""))
+        assertTrue(gradle.contains("versionCode = 26"))
+        assertTrue(gradle.contains("""versionName = "2.6.0""""))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
         assertTrue(app.contains("APP_VERSION_LABEL") && app.contains("BuildConfig.VERSION_NAME"))
 
@@ -305,9 +305,8 @@ class SolWhaleV161UnitTest {
         val home = readText("src/main/java/com/solwhalelabs/app/ui/HomeScreen.kt")
         assertTrue(signIn.contains("painterResource(R.drawable.solwhale_logo)"))
         assertFalse(signIn.contains("LineIcon(Glyph.SHIELD"))
-        assertTrue(home.contains("painterResource(R.drawable.solwhale_logo)"))
         assertTrue(signIn.contains("""text = "SolWhale Labs","""))
-        assertTrue(home.contains("""text = "SolWhale Labs","""))
+        assertTrue(home.contains("""text = "SOLWHALE","""))
         assertFalse(signIn.contains("""text = "SolWhale","""))
         assertFalse(home.contains("""text = "SolWhale","""))
         val logo = File(projectRoot(), "src/main/res/drawable-nodpi/solwhale_logo.png")

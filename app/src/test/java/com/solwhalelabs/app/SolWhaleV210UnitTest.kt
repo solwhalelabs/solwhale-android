@@ -20,7 +20,7 @@ class SolWhaleV210UnitTest {
 
     @Test
     fun versionLabelIs210() {
-        assertEquals("2.5.0", APP_VERSION_LABEL)
+        assertEquals("2.6.0", APP_VERSION_LABEL)
     }
 
     @Test

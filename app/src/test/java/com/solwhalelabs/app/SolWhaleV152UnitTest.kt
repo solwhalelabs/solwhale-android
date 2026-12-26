@@ -39,8 +39,7 @@ class SolWhaleV152UnitTest {
         assertEquals(TierBadgeTone.COMMAND, tierBadgeTone("Command"))
         assertEquals(TierBadgeTone.CORE, tierBadgeTone("Core"))
         val apps = File("src/main/java/com/solwhalelabs/app/ui/AppsScreen.kt").readText()
-        val more = apps.substringAfter("More from SolWhale")
-        assertTrue(!more.contains("tierBadge"))
+        assertTrue(apps.contains("visibleToolLockBadge(row.tierBadge, activeTier)"))
     }
 
     @Test

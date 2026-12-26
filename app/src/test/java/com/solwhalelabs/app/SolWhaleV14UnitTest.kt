@@ -55,7 +55,7 @@ class SolWhaleV14UnitTest {
 
     @Test
     fun cameraPorts_andClassification() {
-        assertEquals(listOf(554, 8554, 8000, 37777, 80, 8080, 8081), RoomSweepEngine.CAMERA_PORTS)
+        assertEquals(listOf(554, 8554, 8000, 8080, 80, 443, 8899, 37777, 8081), RoomSweepEngine.CAMERA_PORTS)
         assertEquals(setOf(554, 8554, 37777), RoomSweepEngine.STREAM_PORTS)
 
         val rtsp = RoomSweepEngine.classify("192.168.1.20", null, null, listOf(554))
@@ -208,9 +208,9 @@ class SolWhaleV14UnitTest {
         assertEquals(4, protectionRows.size)
         assertEquals(4, utilityRows.size)
         assertEquals("Device Shield", protectionRows[0].title)
-        assertEquals("Hardening & Settings checks", protectionRows[0].subtitle)
+        assertEquals("Lock down settings", protectionRows[0].subtitle)
         assertEquals("USB & Drive Scanner", protectionRows[1].title)
-        assertEquals("USB-C devices & drive check", protectionRows[1].subtitle)
+        assertEquals("Inspect plugged devices", protectionRows[1].subtitle)
         assertEquals("Scam Shield", utilityRows[1].title)
         assertTrue(utilityRows[1].showsLiveStatus)
         assertEquals(47, ToolDirectory.entries.size)
@@ -247,7 +247,7 @@ class SolWhaleV14UnitTest {
         assertTrue(scan.contains("\"Clear\""))
         assertTrue(home.contains("\"Clear\""))
         assertTrue(scan.contains("\"Remove recent check\""))
-        assertTrue(home.contains("\"Remove recent check\""))
+        assertTrue(home.contains("RECENT SCANS"))
     }
 
     // ── Banned words across user-facing strings ─────────────────────────────

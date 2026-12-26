@@ -56,12 +56,12 @@ class SolWhaleDeviceShieldUnitTest {
     @Test
     fun fullyLockedPhone_isHundredAndLocked() {
         val report = DeviceHardeningScanner.evaluate(locked())
-        assertEquals(8, report.rows.size)
+        assertEquals(10, report.rows.size)
         assertEquals(ShieldCheck.entries.toList(), report.rows.map { it.check })
         assertEquals(100, report.level)
         assertEquals(ShieldLevel.LOCKED, report.status)
         assertEquals(0, report.attentionCount)
-        assertEquals(8, report.lockedCount)
+        assertEquals(10, report.lockedCount)
         assertEquals(ShieldPill.LOCKED, row(locked(), ShieldCheck.USB_DEBUGGING).pill)
         assertEquals(ShieldPill.NONE, row(locked(), ShieldCheck.USER_CERTIFICATES).pill)
         assertEquals(ShieldPill.NONE, row(locked(), ShieldCheck.VPN).pill)
@@ -140,7 +140,7 @@ class SolWhaleDeviceShieldUnitTest {
     @Test
     fun unreadableValues_areUnknownAndDoNotPenalise() {
         val report = DeviceHardeningScanner.evaluate(
-            DeviceShieldInput(null, null, null, null, null, null, null, null),
+            DeviceShieldInput(null, null, null, null, null, null, null, null, null, null),
         )
         assertTrue(report.rows.all { it.pill == ShieldPill.UNKNOWN })
         assertEquals(100, report.level)
@@ -172,7 +172,7 @@ class SolWhaleDeviceShieldUnitTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val input = DeviceHardeningScanner.read(context)
         val report = DeviceHardeningScanner.evaluate(input)
-        assertEquals(8, report.rows.size)
+        assertEquals(10, report.rows.size)
         assertTrue(report.level in 0..100)
     }
 
@@ -231,7 +231,7 @@ class SolWhaleDeviceShieldUnitTest {
         rule.onNodeWithText("Device admins").assertExists()
         rule.onNodeWithText("Lockdown checklist").assertExists()
         rule.onNodeWithText("Revoke USB debugging keys").assertExists()
-        assertTrue(rule.onAllNodesWithText("Checks").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(rule.onAllNodesWithText("On-device checks").fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test

@@ -52,8 +52,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solwhalelabs.app.tools.roomsweep.CameraFlagLevel
 import com.solwhalelabs.app.tools.roomsweep.RoomDevice
+import androidx.compose.ui.text.font.FontFamily
 import com.solwhalelabs.app.tools.roomsweep.RoomSweepEngine
+import com.solwhalelabs.app.tools.roomsweep.RoomSweepProgress
 import com.solwhalelabs.app.tools.roomsweep.RoomSweepResult
+import com.solwhalelabs.app.ui.Glyph
+import com.solwhalelabs.app.ui.HudGlassCard
+import com.solwhalelabs.app.ui.HudMonoChip
+import com.solwhalelabs.app.ui.HudPulsingDot
+import com.solwhalelabs.app.ui.OrbitalRadarCore
+import kotlinx.coroutines.Job
 import com.solwhalelabs.app.tools.roomsweep.SpikeLevel
 import com.solwhalelabs.app.tools.wifiradar.LanValidator
 import com.solwhalelabs.app.ui.GroupDivider
@@ -109,16 +117,30 @@ private fun CameraAndRouterPanel(
     val initialSnapshot = remember { RoomSweepEngine.inspectNetwork(context) }
     val scope = rememberCoroutineScope()
     var scanning by remember { mutableStateOf(false) }
-    var progress by remember { mutableStateOf(0f) }
+    var liveProgress by remember { mutableStateOf<RoomSweepProgress?>(null) }
     var result by remember { mutableStateOf<RoomSweepResult?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var sweepJob by remember { mutableStateOf<Job?>(null) }
+
+    fun stopSweep() {
+        sweepJob?.cancel()
+        sweepJob = null
+        scanning = false
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { stopSweep() }
+    }
 
     fun start() {
         if (!hasShieldAccess) {
             onRequireShield("Room Sweep")
             return
         }
-        if (scanning) return
+        if (scanning) {
+            stopSweep()
+            return
+        }
         error = null
         val snapshot = RoomSweepEngine.inspectNetwork(context)
         val ip = snapshot.localIp
@@ -128,43 +150,116 @@ private fun CameraAndRouterPanel(
             return
         }
         scanning = true
-        progress = 0f
+        liveProgress = RoomSweepProgress("Checking gateway & subnet", 0, 254, 0, emptyList())
         result = null
-        scope.launch {
+        sweepJob = scope.launch {
             runCatching {
                 val mainHandler = Handler(Looper.getMainLooper())
-                RoomSweepEngine.sweep(context, snapshot) { scanned, total ->
-                    val frac = if (total > 0) scanned.toFloat() / total else 0f
-                    mainHandler.post { progress = frac }
+                RoomSweepEngine.sweepLive(context, snapshot) { prog ->
+                    mainHandler.post { liveProgress = prog }
                 }
-            }.onSuccess { result = it }
-                .onFailure { error = "The sweep could not finish. Check the Wi-Fi connection and try again." }
+            }.onSuccess { res ->
+                result = res
+            }.onFailure { t ->
+                if (t !is kotlinx.coroutines.CancellationException) {
+                    error = "The sweep could not finish. Check the Wi-Fi connection and try again."
+                }
+            }
             scanning = false
         }
     }
 
-    Text(
-        text = "Looks for cameras and smart devices on the Wi-Fi network you are connected to. Nothing leaves your phone.",
-        color = SolWhaleColors.TextMuted,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-    )
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HudMonoChip(
+            text = initialSnapshot.subnetCidr ?: "LOCAL WI-FI",
+            accent = SolWhaleColors.HudSky,
+        )
         CompactAction(
-            label = if (result == null) "Start sweep" else "Sweep again",
-            enabled = !scanning,
-            loading = scanning,
+            label = when {
+                scanning -> "Stop"
+                result == null -> "Start sweep"
+                else -> "Sweep again"
+            },
+            enabled = true,
+            loading = false,
             onClick = { start() },
         )
     }
     if (scanning) {
-        LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-            color = SolWhaleColors.AccentTeal,
-            trackColor = SolWhaleColors.GroupSurface,
-        )
-        Text("Checking devices on this Wi-Fi network…", color = SolWhaleColors.TextMuted, fontSize = 13.sp)
+        val prog = liveProgress
+        val probed = prog?.probed ?: 0
+        val total = (prog?.total ?: 254).coerceAtLeast(1)
+        val frac = (probed.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+        val foundCount = prog?.devicesFound ?: 0
+        HudGlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = 22.dp,
+            accent = SolWhaleColors.HudSky,
+            borderAlpha = 0.30f,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        HudPulsingDot(color = SolWhaleColors.HudSky, size = 6.dp)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = (prog?.stage ?: "Probing local hosts").uppercase(),
+                            color = SolWhaleColors.HudSky,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 0.8.sp,
+                        )
+                    }
+                    HudMonoChip(text = "$probed/$total", accent = SolWhaleColors.HudCyan)
+                }
+                OrbitalRadarCore(
+                    accent = SolWhaleColors.HudSky,
+                    diameter = 124.dp,
+                    sweepDurationMs = 2400,
+                    centerGlyph = Glyph.SCAN,
+                )
+                LinearProgressIndicator(
+                    progress = { frac },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(999.dp)),
+                    color = SolWhaleColors.HudCyan,
+                    trackColor = SolWhaleColors.SurfaceElevated,
+                )
+                Text(
+                    text = "$probed / $total addresses probed · $foundCount device${if (foundCount == 1) "" else "s"} found",
+                    color = SolWhaleColors.TextSecondary,
+                    fontSize = 12.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                )
+            }
+        }
+        val liveDevices = prog?.liveDevices.orEmpty()
+        if (liveDevices.isNotEmpty()) {
+            SectionLabel("Live hosts responding")
+            GroupedContainer {
+                liveDevices.forEachIndexed { i, d ->
+                    if (i > 0) GroupDivider(inset = 18.dp)
+                    DeviceBlock(d)
+                }
+            }
+        }
     }
     error?.let { Text(it, color = SolWhaleColors.BadgeHighFg, fontSize = 13.sp, lineHeight = 18.sp) }
 

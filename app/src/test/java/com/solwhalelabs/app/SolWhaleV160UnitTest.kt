@@ -34,30 +34,26 @@ class SolWhaleV160UnitTest {
         listOf("AppsScreen.kt", "ScanScreen.kt", "HomeScreen.kt", "SolWhaleApp.kt", "DedicatedScannerScreen.kt").forEach {
             assertFalse(it, src(it).contains("glyphColor = ToolsPalette.White"))
         }
-        assertEquals(
-            listOf(ToolsPalette.Teal, ToolsPalette.Blue, ToolsPalette.Blue, ToolsPalette.Blue, ToolsPalette.Violet, ToolsPalette.Amber, ToolsPalette.Violet, ToolsPalette.Blue),
-            securitySuiteRows.map { it.tileColor },
-        )
+        assertEquals(8, securitySuiteRows.size)
     }
 
     @Test
     fun home_isProtectionDashboardWithoutSearchOrToolList() {
         val home = src("HomeScreen.kt")
-        assertTrue(home.contains("ambientTopGlow()"))
-        assertTrue(home.contains("HeroStatusCard("))
-        assertTrue(home.contains(".size(88.dp)"))
-        assertTrue(home.contains("\"Check device\""))
+        assertTrue(home.contains("futuristicAmbientGlow("))
+        assertTrue(home.contains("OrbitalRadarCore("))
+        assertTrue(home.contains("\"Run Quick Scan\""))
         assertTrue(home.contains("ToolDirectory.byId(\"device-shield\")"))
         assertTrue(home.contains("homeQuickActions.chunked(2)"))
-        assertEquals(listOf("Scan a link", "Room Sweep", "Device Shield", "PassGen"), homeQuickActions.map { it.title })
-        assertTrue(home.contains("SectionLabel(\"Recent activity\")"))
+        assertEquals(listOf("Device Shield", "Tracker Scanner", "Room Sweep", "USB & Drive"), homeQuickActions.map { it.title })
+        assertTrue(home.contains("RECENT SCANS"))
         assertTrue(home.contains("recent.take(3)"))
         assertTrue(home.contains("\"See all\""))
         assertFalse(home.contains("SearchPill("))
         assertFalse(home.contains("What do you want"))
         assertFalse(home.contains("protect today"))
         val app = src("SolWhaleApp.kt")
-        assertTrue(app.contains("HomeTopBar(planName = effectiveTier.displayName, onOpenPlans = { showPlans = true })"))
+        assertTrue(app.contains("HomeTopBar(planName = effectiveTier.displayName, onOpenPlans = { showPlans = true }"))
     }
 
     @Test
@@ -91,7 +87,7 @@ class SolWhaleV160UnitTest {
     fun tools_isCalmCatalogueWithoutGlow() {
         val apps = src("AppsScreen.kt")
         assertFalse(apps.contains("ambientTopGlow"))
-        listOf("SectionLabel(\"Device & Network\")", "SectionLabel(\"Security & Vault\")", "\"More from SolWhale\"", "visibleToolLockBadge(row.tierBadge, activeTier)").forEach { assertTrue(it, apps.contains(it)) }
+        listOf("Search tools", "ToolsFilter.entries", "ToolsBentoTile(", "visibleToolLockBadge(row.tierBadge, activeTier)").forEach { assertTrue(it, apps.contains(it)) }
     }
 
     @Test

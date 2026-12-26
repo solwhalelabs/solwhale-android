@@ -12,11 +12,11 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,16 +25,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,24 +56,38 @@ import androidx.core.content.ContextCompat
 import com.solwhalelabs.app.tools.tracker.DetectedTracker
 import com.solwhalelabs.app.tools.tracker.ProximityBand
 import com.solwhalelabs.app.tools.tracker.StalkerTrackerClassifier
+import com.solwhalelabs.app.ui.Glyph
+import com.solwhalelabs.app.ui.HudGlassCard
+import com.solwhalelabs.app.ui.HudMonoChip
+import com.solwhalelabs.app.ui.HudPulsingDot
+import com.solwhalelabs.app.ui.OrbitalRadarCore
 import com.solwhalelabs.app.ui.SolWhaleColors
-import com.solwhalelabs.app.ui.ToolsPalette
+import com.solwhalelabs.app.ui.futuristicAmbientGlow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicInteger
 
+const val BLE_LISTEN_WINDOW_SECONDS = 12
+private const val BLE_LISTEN_WINDOW_MS = BLE_LISTEN_WINDOW_SECONDS * 1000L
+
+@SuppressLint("MissingPermission")
 @Composable
 fun StalkerTrackerScreen(
-    hasShieldAccess: Boolean,
-    onRequireShield: (String) -> Unit,
+    hasShieldAccess: Boolean = true,
+    onRequireShield: (String) -> Unit = {},
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var scanning by remember { mutableStateOf(false) }
     var hasScanned by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var trackers by remember { mutableStateOf<List<DetectedTracker>>(emptyList()) }
+    var packetsInspected by remember { mutableIntStateOf(0) }
+    var elapsedMs by remember { mutableLongStateOf(0L) }
     var activeCallback by remember { mutableStateOf<ScanCallback?>(null) }
     var timerJob by remember { mutableStateOf<Job?>(null) }
 
@@ -76,11 +95,10 @@ fun StalkerTrackerScreen(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             arrayOf(Manifest.permission.BLUETOOTH_SCAN)
         } else {
-            arrayOf(Manifest.permission.BLUETOOTH, Manifest.permission.ACCESS_FINE_LOCATION)
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
         }
     }
 
-    @SuppressLint("MissingPermission")
     fun stopScan() {
         timerJob?.cancel()
         timerJob = null
@@ -95,46 +113,51 @@ fun StalkerTrackerScreen(
         scanning = false
     }
 
-    @SuppressLint("MissingPermission")
     fun startScanNow() {
+        if (scanning) return
         val bm = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val adapter = bm?.adapter
         if (adapter == null) {
-            statusMessage = "This device does not support Bluetooth scanning."
+            statusMessage = "Bluetooth is unavailable on this device."
             return
         }
         if (!adapter.isEnabled) {
-            statusMessage = "Bluetooth is turned off. Turn on Bluetooth to sweep for nearby trackers."
+            statusMessage = "Turn on Bluetooth to sweep for nearby trackers."
             return
         }
         val scanner = adapter.bluetoothLeScanner
         if (scanner == null) {
-            statusMessage = "Bluetooth scanner is currently unavailable. Try again in a moment."
+            statusMessage = "Bluetooth Low Energy scanner is unavailable."
             return
         }
-
-        stopScan()
         trackers = emptyList()
-        hasScanned = true
+        packetsInspected = 0
+        elapsedMs = 0L
+        statusMessage = null
         scanning = true
-        statusMessage = "Sweeping nearby Bluetooth trackers for 15 seconds…"
+        hasScanned = true
 
-        val mainHandler = Handler(Looper.getMainLooper())
         val foundById = linkedMapOf<String, DetectedTracker>()
+        val packetCounter = AtomicInteger(0)
+        val scanStartMs = SystemClock.elapsedRealtime()
+
         val cb = object : ScanCallback() {
             private fun handleResult(result: ScanResult) {
                 try {
-                    val record = result.scanRecord ?: return
-                    val serviceData = record.serviceData.orEmpty()
-                    val uuids = (record.serviceUuids?.map { it.uuid.toString() }.orEmpty() +
-                        serviceData.keys.map { it.uuid.toString() }).distinct()
-                    val serviceDataHex = serviceData.entries.associate {
-                        it.key.uuid.toString() to StalkerTrackerClassifier.bytesToHex(it.value)
+                    val count = packetCounter.incrementAndGet()
+                    val record = result.scanRecord
+                    val mfgData = record?.manufacturerSpecificData
+                    val uuids = record?.serviceUuids?.mapNotNull { it?.uuid?.toString() }.orEmpty()
+                    val serviceDataHex = buildMap<String, String> {
+                        record?.serviceData?.forEach { (parcelUuid, bytes) ->
+                            val key = parcelUuid?.uuid?.toString() ?: return@forEach
+                            if (bytes != null && bytes.isNotEmpty()) {
+                                put(key, StalkerTrackerClassifier.bytesToHex(bytes))
+                            }
+                        }
                     }
-                    val mfgData = record.manufacturerSpecificData
-                    // NEVER call result.device?.name — requires BLUETOOTH_CONNECT on Android 12+
-                    val safeName = record.deviceName
-                    val safeAddr = runCatching { result.device?.address }.getOrNull().orEmpty()
+                    val safeName = record?.deviceName ?: runCatching { result.device?.name }.getOrNull()
+                    val safeAddr = runCatching { result.device?.address }.getOrNull() ?: "ble-${result.hashCode()}"
                     var matched: DetectedTracker? = null
                     if (mfgData != null && mfgData.size() > 0) {
                         for (i in 0 until mfgData.size()) {
@@ -147,7 +170,7 @@ fun StalkerTrackerScreen(
                                 serviceUuids = uuids,
                                 rssi = result.rssi,
                                 deviceId = safeAddr,
-                            serviceDataHex = serviceDataHex,
+                                serviceDataHex = serviceDataHex,
                             )
                             if (matched != null) break
                         }
@@ -163,9 +186,10 @@ fun StalkerTrackerScreen(
                             serviceDataHex = serviceDataHex,
                         )
                     }
-                    if (matched != null) {
-                        val hit = matched
-                        mainHandler.post {
+                    val hit = matched
+                    mainHandler.post {
+                        packetsInspected = count
+                        if (hit != null) {
                             foundById[hit.id] = hit
                             trackers = foundById.values.sortedByDescending { it.rssi }
                         }
@@ -206,13 +230,21 @@ fun StalkerTrackerScreen(
             return
         }
 
+        // Real 12-second continuous BLE listening window with live elapsed telemetry
         timerJob = scope.launch {
-            delay(15_000L)
+            while (isActive) {
+                val nowElapsed = (SystemClock.elapsedRealtime() - scanStartMs).coerceAtMost(BLE_LISTEN_WINDOW_MS)
+                elapsedMs = nowElapsed
+                if (nowElapsed >= BLE_LISTEN_WINDOW_MS) break
+                delay(200L)
+            }
             stopScan()
+            val totalPackets = packetCounter.get()
+            packetsInspected = totalPackets
             statusMessage = if (trackers.isEmpty()) {
-                "No separated trackers found"
+                "$totalPackets Bluetooth packets inspected · No separated trackers found"
             } else {
-                "${trackers.size} separated tracker${if (trackers.size == 1) "" else "s"} found"
+                "$totalPackets Bluetooth packets inspected · ${trackers.size} tracker${if (trackers.size == 1) "" else "s"} matched"
             }
         }
     }
@@ -235,7 +267,8 @@ fun StalkerTrackerScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(SolWhaleColors.Canvas),
+            .background(SolWhaleColors.Canvas)
+            .futuristicAmbientGlow(0.85f, SolWhaleColors.HudCyan),
     ) {
         NativeToolTopBar(title = "Tracker Scanner", onClose = onClose)
 
@@ -246,140 +279,203 @@ fun StalkerTrackerScreen(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFF141519))
-                    .border(1.dp, Color(0xFF232630), RoundedCornerShape(16.dp))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            HudGlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 22.dp,
+                accent = if (scanning) SolWhaleColors.HudCyan else SolWhaleColors.HudRose,
+                borderAlpha = 0.28f,
             ) {
-                Text(
-                    text = "Separated item trackers",
-                    color = SolWhaleColors.TextPrimary,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Button(
-                        onClick = {
-                            if (!hasShieldAccess) {
-                                onRequireShield("Tracker Scanner")
-                                return@Button
-                            }
-                            if (scanning) {
-                                stopScan()
-                                statusMessage = "Sweep stopped."
-                            } else {
-                                val allGranted = requiredPerms.all {
-                                    ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-                                }
-                                if (allGranted) startScanNow() else permLauncher.launch(requiredPerms)
-                            }
-                        },
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (scanning) Color(0xFFB91C1C) else SolWhaleColors.ButtonPrimaryBg,
-                            contentColor = if (scanning) Color.White else SolWhaleColors.ButtonPrimaryFg,
-                        ),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = if (scanning) "Stop sweep" else "Start 15s sweep",
-                            fontWeight = FontWeight.SemiBold,
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            HudPulsingDot(
+                                color = if (scanning) SolWhaleColors.HudCyan else SolWhaleColors.HudRose,
+                                size = 6.dp,
+                                animate = scanning,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (scanning) "LISTENING BLE" else "SEPARATED TRACKERS",
+                                color = if (scanning) SolWhaleColors.HudCyan else SolWhaleColors.TextMuted,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 1.1.sp,
+                            )
+                        }
+                        val elapsedSec = ((elapsedMs + 500L) / 1000L).toInt().coerceIn(0, BLE_LISTEN_WINDOW_SECONDS)
+                        HudMonoChip(
+                            text = if (scanning) String.format("%02ds / %02ds", elapsedSec, BLE_LISTEN_WINDOW_SECONDS) else "${BLE_LISTEN_WINDOW_SECONDS}s WINDOW",
+                            accent = if (scanning) SolWhaleColors.HudCyan else SolWhaleColors.HudSky,
                         )
                     }
-                    OutlinedButton(
-                        onClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                )
-                            }
-                        },
-                        modifier = Modifier.height(46.dp),
-                        shape = RoundedCornerShape(12.dp),
+
+                    if (scanning) {
+                        OrbitalRadarCore(
+                            accent = SolWhaleColors.HudCyan,
+                            diameter = 148.dp,
+                            sweepDurationMs = 2600,
+                            centerGlyph = Glyph.SCAN,
+                        )
+                        val progress = (elapsedMs.toFloat() / BLE_LISTEN_WINDOW_MS.toFloat()).coerceIn(0f, 1f)
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(999.dp)),
+                            color = SolWhaleColors.HudCyan,
+                            trackColor = SolWhaleColors.SurfaceElevated,
+                        )
+                        Text(
+                            text = "$packetsInspected Bluetooth packets inspected · ${trackers.size} tracker${if (trackers.size == 1) "" else "s"} matched",
+                            color = SolWhaleColors.TextSecondary,
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text("Bluetooth", color = SolWhaleColors.TextPrimary, fontSize = 13.sp)
+                        Button(
+                            onClick = {
+                                if (!hasShieldAccess) {
+                                    onRequireShield("Tracker Scanner")
+                                    return@Button
+                                }
+                                if (scanning) {
+                                    stopScan()
+                                    statusMessage = "Sweep stopped · $packetsInspected Bluetooth packets inspected"
+                                } else {
+                                    val allGranted = requiredPerms.all {
+                                        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+                                    }
+                                    if (allGranted) startScanNow() else permLauncher.launch(requiredPerms)
+                                }
+                            },
+                            modifier = Modifier.weight(1f).height(46.dp),
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (scanning) Color(0xFF9F1239) else SolWhaleColors.ButtonPrimaryBg,
+                                contentColor = Color.White,
+                            ),
+                        ) {
+                            Text(
+                                text = if (scanning) "Stop" else "Start ${BLE_LISTEN_WINDOW_SECONDS}s sweep",
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                }
+                            },
+                            modifier = Modifier.height(46.dp),
+                            shape = RoundedCornerShape(999.dp),
+                        ) {
+                            Text("Bluetooth", color = SolWhaleColors.TextPrimary, fontSize = 13.sp)
+                        }
                     }
                 }
             }
 
             if (statusMessage != null) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF141519))
-                        .border(1.dp, Color(0xFF232630), RoundedCornerShape(14.dp))
-                        .padding(14.dp),
+                HudGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 16.dp,
+                    accent = SolWhaleColors.HudSky,
+                    borderAlpha = 0.20f,
                 ) {
-                    Text(statusMessage!!, color = SolWhaleColors.TextPrimary, fontSize = 13.sp)
+                    Text(
+                        text = statusMessage!!,
+                        color = SolWhaleColors.TextPrimary,
+                        fontSize = 12.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.padding(14.dp),
+                    )
                 }
             }
 
             if (trackers.isNotEmpty()) {
                 trackers.forEach { t ->
                     val badgeColor = when (t.proximity) {
-                        ProximityBand.VERY_CLOSE -> ToolsPalette.RiskCoral
-                        ProximityBand.NEARBY -> ToolsPalette.Amber
-                        ProximityBand.FAR -> ToolsPalette.Blue
+                        ProximityBand.VERY_CLOSE -> SolWhaleColors.HudRose
+                        ProximityBand.NEARBY -> SolWhaleColors.HudAmber
+                        ProximityBand.FAR -> SolWhaleColors.HudSky
                     }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFF141519))
-                            .border(1.dp, badgeColor.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    HudGlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 18.dp,
+                        accent = badgeColor,
+                        borderAlpha = 0.42f,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text(
-                                text = t.displayName,
-                                color = SolWhaleColors.TextPrimary,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = t.proximity.label,
-                                color = badgeColor,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                        Text(t.reason, color = SolWhaleColors.TextSecondary, fontSize = 12.sp)
-                        t.nextSteps.forEach { step ->
-                            Text("• $step", color = SolWhaleColors.TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = t.displayName,
+                                    color = SolWhaleColors.TextPrimary,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                HudMonoChip(text = t.proximity.label.uppercase(), accent = badgeColor)
+                            }
+                            Text(t.reason, color = SolWhaleColors.TextSecondary, fontSize = 12.sp)
+                            t.nextSteps.forEach { step ->
+                                Text("• $step", color = SolWhaleColors.TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                            }
                         }
                     }
                 }
             } else if (hasScanned && !scanning) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFF141519))
-                        .border(1.dp, ToolsPalette.ProtectedEmerald.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                HudGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 18.dp,
+                    accent = SolWhaleColors.HudEmerald,
+                    borderAlpha = 0.36f,
                 ) {
-                    Text("No separated trackers found", color = ToolsPalette.ProtectedEmerald, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Nearby phones and AirPods are ignored.",
-                        color = SolWhaleColors.TextSecondary,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = "No separated trackers found",
+                            color = SolWhaleColors.HudEmerald,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = "Nearby phones and AirPods are ignored.",
+                            color = SolWhaleColors.TextSecondary,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                        )
+                    }
                 }
             }
 

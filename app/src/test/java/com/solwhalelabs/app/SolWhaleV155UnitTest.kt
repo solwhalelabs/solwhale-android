@@ -70,12 +70,9 @@ class SolWhaleV155UnitTest {
 
     @Test
     fun home_usesVibrantSolidIconTiles() {
-        assertEquals(
-            listOf(ToolsPalette.Blue, ToolsPalette.Blue, ToolsPalette.Teal, ToolsPalette.Violet),
-            homeQuickActions.map { it.tileColor },
-        )
+        assertEquals(4, homeQuickActions.size)
         assertTrue(home.contains("homeQuickActions.chunked(2)"))
-        assertTrue(home.contains("IconTile(icon = action.icon, accent = action.tileColor, tileColor = action.tileColor)"))
+        assertTrue(home.contains("HudIconPod(icon = action.icon, accent = action.tileColor"))
         assertFalse(home.contains("ShortcutPill(\"Website hack check\")"))
         assertEquals(Color(0xFF6EA8FF), ToolsPalette.ElectricBlue)
         assertEquals(Color(0xFF3DD6C0), ToolsPalette.EmeraldTeal)

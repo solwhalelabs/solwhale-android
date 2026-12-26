@@ -604,6 +604,10 @@ private fun SolWhaleAppContent(
                 )
                 NativeToolKind.DEVICE_SHIELD -> DeviceShieldToolScreen(
                     onClose = { activeNativeTool = null },
+                    onCompleted = { exposures ->
+                        actions.saveLastDeviceExposure(exposures)
+                        lastDeviceExposure = exposures
+                    },
                 )
                 NativeToolKind.USB_DRIVE_SCANNER -> UsbDriveScannerToolScreen(
                     onClose = { activeNativeTool = null },
@@ -991,7 +995,7 @@ private fun SolWhaleAppContent(
                 .statusBarsPadding(),
         ) {
             if (activeTab == AppTab.HOME) {
-                HomeTopBar(planName = effectiveTier.displayName, onOpenPlans = { showPlans = true })
+                HomeTopBar(planName = effectiveTier.displayName, onOpenPlans = { showPlans = true }, lastDeviceExposure = lastDeviceExposure)
             }
             Box(modifier = Modifier.weight(1f)) {
                 when (activeTab) {
@@ -1094,17 +1098,18 @@ private fun BottomNavBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             AppTab.entries.forEach { tab ->
                 val selected = tab == activeTab
-                val tint = if (selected) Color.White else SolWhaleColors.NavInactive
+                val iconTint = if (selected) SolWhaleColors.HudCyan else SolWhaleColors.NavInactive
+                val labelTint = if (selected) SolWhaleColors.TextPrimary else SolWhaleColors.NavInactive
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 56.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .clickable { onSelect(tab) }
                         .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -1113,17 +1118,26 @@ private fun BottomNavBar(
                     Box(
                         modifier = Modifier
                             .width(56.dp)
-                            .height(34.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (selected) SolWhaleColors.NavPill else Color.Transparent),
+                            .height(32.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(
+                                if (selected) SolWhaleColors.HudCyan.copy(alpha = 0.14f)
+                                else Color.Transparent,
+                            )
+                            .border(
+                                1.dp,
+                                if (selected) SolWhaleColors.HudCyan.copy(alpha = 0.36f)
+                                else Color.Transparent,
+                                RoundedCornerShape(999.dp),
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        LineIcon(tab.glyph, tint, size = 22.dp, strokeWidth = 1.6.dp)
+                        LineIcon(tab.glyph, iconTint, size = 21.dp, strokeWidth = 1.65.dp)
                     }
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
                         text = when (tab) { AppTab.HOME -> strings.navHome; AppTab.SCAN -> strings.navScan; AppTab.APPS -> strings.navTools; AppTab.ACCOUNT -> strings.navAccount },
-                        color = tint,
+                        color = labelTint,
                         fontSize = 11.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     )

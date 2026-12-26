@@ -1,13 +1,19 @@
 package com.solwhalelabs.app.tools.deviceshield
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.KeyguardManager
 import android.app.admin.DevicePolicyManager
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.security.KeyStore
 
 /** Where a row sends the user to change the setting. */
@@ -28,15 +34,18 @@ enum class ShieldCheck(
     val id: String,
     val label: String,
     val settings: ShieldSettings,
+    val scanLabel: String,
 ) {
-    USB_DEBUGGING("adb", "USB debugging", ShieldSettings.DEVELOPER),
-    WIRELESS_DEBUGGING("adb_wifi", "Wireless debugging", ShieldSettings.DEVELOPER),
-    DEVELOPER_OPTIONS("dev", "Developer options", ShieldSettings.DEVELOPER),
-    SCREEN_LOCK("lock", "Screen lock", ShieldSettings.SECURITY),
-    USER_CERTIFICATES("certs", "User certificates", ShieldSettings.SECURITY),
-    DEVICE_ADMINS("admins", "Device admins", ShieldSettings.SECURITY),
-    ACCESSIBILITY("a11y", "Accessibility services", ShieldSettings.ACCESSIBILITY),
-    VPN("vpn", "VPN tunnel", ShieldSettings.VPN),
+    USB_DEBUGGING("adb", "USB debugging", ShieldSettings.DEVELOPER, "Checking USB debugging"),
+    WIRELESS_DEBUGGING("adb_wifi", "Wireless debugging", ShieldSettings.DEVELOPER, "Checking wireless debugging"),
+    DEVELOPER_OPTIONS("dev", "Developer options", ShieldSettings.DEVELOPER, "Checking developer options"),
+    SCREEN_LOCK("lock", "Screen lock", ShieldSettings.SECURITY, "Checking screen lock"),
+    USER_CERTIFICATES("certs", "User certificates", ShieldSettings.SECURITY, "Inspecting CA certificate store"),
+    DEVICE_ADMINS("admins", "Device admins", ShieldSettings.SECURITY, "Checking active device admins"),
+    ACCESSIBILITY("a11y", "Accessibility services", ShieldSettings.ACCESSIBILITY, "Checking accessibility services"),
+    VPN("vpn", "VPN tunnel", ShieldSettings.VPN, "Checking active VPN tunnel"),
+    ENCRYPTED_DNS("dns", "Encrypted DNS", ShieldSettings.SECURITY, "Checking DNS over TLS"),
+    RISKY_APPS("apps", "App overlay & install", ShieldSettings.SECURITY, "Inspecting installed apps"),
 }
 
 /** Raw values read from the phone. Null means the value could not be read. */
@@ -52,6 +61,10 @@ data class DeviceShieldInput(
     /** Labels of enabled accessibility services, or null if unreadable. */
     val accessibilityServices: List<String>?,
     val vpnActive: Boolean?,
+    /** Encrypted DNS mode string ("off", "opportunistic", "hostname"), or null if unreadable. */
+    val encryptedDnsMode: String? = "opportunistic",
+    /** Non-system apps declaring overlay or unknown-source install permissions. */
+    val riskyCapabilityApps: List<String>? = emptyList(),
 )
 
 data class ShieldRow(
@@ -61,7 +74,7 @@ data class ShieldRow(
     val tone: ShieldTone,
     /** Weight removed from the hardening level when this row needs attention. */
     val weight: Int,
-    /** Names behind the row (admins, services), shown only when the row is expanded. */
+    /** Names behind the row (admins, services, apps), shown only when the row is expanded. */
     val items: List<String> = emptyList(),
 ) {
     val needsAttention: Boolean get() = tone == ShieldTone.ATTENTION || tone == ShieldTone.INFO
@@ -83,13 +96,30 @@ data class DeviceShieldReport(
     val lockedCount: Int get() = rows.count { it.tone == ShieldTone.GOOD }
 }
 
+/** Real per-step telemetry emitted as Device Shield runs each on-device check. */
+data class ShieldStepResult(
+    val check: ShieldCheck,
+    val label: String,
+    val tone: ShieldTone,
+    val pill: ShieldPill,
+    val durationMs: Long,
+)
+
+data class DeviceShieldStepProgress(
+    val stepIndex: Int,
+    val totalSteps: Int,
+    val currentLabel: String,
+    val completed: List<ShieldStepResult>,
+)
+
 /**
- * Pure on-device posture evaluation for Device Shield. No Android framework calls here,
+ * Pure on-device posture evaluation for Device Shield. No Android framework calls in [evaluate],
  * so every rule is covered by JVM unit tests. Nothing is sent off the phone.
  */
 object DeviceHardeningScanner {
 
     const val WIRELESS_DEBUGGING_KEY = "adb_wifi_enabled"
+    private const val DNS_MODE_SETTING_KEY = "private_dns_mode"
 
     fun userCertificateAliases(aliases: List<String>): List<String> =
         aliases.filter { it.trim().startsWith("user:") }
@@ -102,42 +132,36 @@ object DeviceHardeningScanner {
 
     private fun plural(n: Int, one: String, many: String) = if (n == 1) "1 $one" else "$n $many"
 
-    fun evaluate(input: DeviceShieldInput): DeviceShieldReport {
-        val rows = mutableListOf<ShieldRow>()
-
-        rows += when (input.adbEnabled) {
-            null -> ShieldRow(ShieldCheck.USB_DEBUGGING, "Could not read", ShieldPill.UNKNOWN, ShieldTone.UNKNOWN, 0)
-            0 -> ShieldRow(ShieldCheck.USB_DEBUGGING, "Debugging is off", ShieldPill.LOCKED, ShieldTone.GOOD, 0)
-            else -> ShieldRow(ShieldCheck.USB_DEBUGGING, "Computer can control phone", ShieldPill.EXPOSED, ShieldTone.ATTENTION, 20)
+    fun evaluateRow(check: ShieldCheck, input: DeviceShieldInput): ShieldRow = when (check) {
+        ShieldCheck.USB_DEBUGGING -> when (input.adbEnabled) {
+            null -> ShieldRow(check, "Could not read", ShieldPill.UNKNOWN, ShieldTone.UNKNOWN, 0)
+            0 -> ShieldRow(check, "Debugging is off", ShieldPill.LOCKED, ShieldTone.GOOD, 0)
+            else -> ShieldRow(check, "Computer can control phone", ShieldPill.EXPOSED, ShieldTone.ATTENTION, 20)
         }
-
-        rows += when (input.wirelessDebugging) {
-            null -> ShieldRow(ShieldCheck.WIRELESS_DEBUGGING, "Could not read", ShieldPill.UNKNOWN, ShieldTone.UNKNOWN, 0)
-            0 -> ShieldRow(ShieldCheck.WIRELESS_DEBUGGING, "Wireless debugging off", ShieldPill.LOCKED, ShieldTone.GOOD, 0)
-            else -> ShieldRow(ShieldCheck.WIRELESS_DEBUGGING, "Open over Wi-Fi", ShieldPill.EXPOSED, ShieldTone.ATTENTION, 20)
+        ShieldCheck.WIRELESS_DEBUGGING -> when (input.wirelessDebugging) {
+            null -> ShieldRow(check, "Could not read", ShieldPill.UNKNOWN, ShieldTone.UNKNOWN, 0)
+            0 -> ShieldRow(check, "Wireless debugging off", ShieldPill.LOCKED, ShieldTone.GOOD, 0)
+            else -> ShieldRow(check, "Open over Wi-Fi", ShieldPill.EXPOSED, ShieldTone.ATTENTION, 20)
         }
-
-        rows += when (input.developerOptions) {
-            null -> ShieldRow(ShieldCheck.DEVELOPER_OPTIONS, "Could not read", ShieldPill.UNKNOWN, ShieldTone.UNKNOWN, 0)
-            0 -> ShieldRow(ShieldCheck.DEVELOPER_OPTIONS, "Developer options off", ShieldPill.LOCKED, ShieldTone.GOOD, 0)
-            else -> ShieldRow(ShieldCheck.DEVELOPER_OPTIONS, "Developer options on", ShieldPill.EXPOSED, ShieldTone.ATTENTION, 8)
+        ShieldCheck.DEVELOPER_OPTIONS -> when (input.developerOptions) {
+            null -> ShieldRow(check, "Could not read", ShieldPill.UNKNOWN, ShieldTone.UNKNOWN, 0)
+            0 -> ShieldRow(check, "Developer options off", ShieldPill.LOCKED, ShieldTone.GOOD, 0)
+            else -> ShieldRow(check, "Developer options on", ShieldPill.EXPOSED, ShieldTone.ATTENTION, 8)
         }
-
-        rows += when (input.screenLockSet) {
-            null -> ShieldRow(ShieldCheck.SCREEN_LOCK, "Could not read", ShieldPill.UNKNOWN, ShieldTone.UNKNOWN, 0)
-            true -> ShieldRow(ShieldCheck.SCREEN_LOCK, "Screen lock is on", ShieldPill.LOCKED, ShieldTone.GOOD, 0)
-            false -> ShieldRow(ShieldCheck.SCREEN_LOCK, "No screen lock", ShieldPill.EXPOSED, ShieldTone.ATTENTION, 25)
+        ShieldCheck.SCREEN_LOCK -> when (input.screenLockSet) {
+            null -> ShieldRow(check, "Could not read", ShieldPill.UNKNOWN, ShieldTone.UNKNOWN, 0)
+            true -> ShieldRow(check, "Screen lock is on", ShieldPill.LOCKED, ShieldTone.GOOD, 0)
+            false -> ShieldRow(check, "No screen lock", ShieldPill.EXPOSED, ShieldTone.ATTENTION, 25)
         }
-
-        rows += when {
-            input.caAliases == null -> ShieldRow(ShieldCheck.USER_CERTIFICATES, "Could not read", ShieldPill.UNKNOWN, ShieldTone.UNKNOWN, 0)
+        ShieldCheck.USER_CERTIFICATES -> when {
+            input.caAliases == null -> ShieldRow(check, "Could not read", ShieldPill.UNKNOWN, ShieldTone.UNKNOWN, 0)
             else -> {
                 val user = userCertificateAliases(input.caAliases)
                 if (user.isEmpty()) {
-                    ShieldRow(ShieldCheck.USER_CERTIFICATES, "No added certificates", ShieldPill.NONE, ShieldTone.GOOD, 0)
+                    ShieldRow(check, "No added certificates", ShieldPill.NONE, ShieldTone.GOOD, 0)
                 } else {
                     ShieldRow(
-                        ShieldCheck.USER_CERTIFICATES,
+                        check,
                         plural(user.size, "added certificate", "added certificates"),
                         ShieldPill.EXPOSED,
                         ShieldTone.ATTENTION,
@@ -147,12 +171,11 @@ object DeviceHardeningScanner {
                 }
             }
         }
-
-        rows += when {
-            input.deviceAdmins == null -> ShieldRow(ShieldCheck.DEVICE_ADMINS, "Could not read", ShieldPill.UNKNOWN, ShieldTone.UNKNOWN, 0)
-            input.deviceAdmins.isEmpty() -> ShieldRow(ShieldCheck.DEVICE_ADMINS, "No device admins", ShieldPill.NONE, ShieldTone.GOOD, 0)
+        ShieldCheck.DEVICE_ADMINS -> when {
+            input.deviceAdmins == null -> ShieldRow(check, "Could not read", ShieldPill.UNKNOWN, ShieldTone.UNKNOWN, 0)
+            input.deviceAdmins.isEmpty() -> ShieldRow(check, "No device admins", ShieldPill.NONE, ShieldTone.GOOD, 0)
             else -> ShieldRow(
-                ShieldCheck.DEVICE_ADMINS,
+                check,
                 plural(input.deviceAdmins.size, "admin app", "admin apps"),
                 ShieldPill.ACTIVE,
                 ShieldTone.INFO,
@@ -160,12 +183,11 @@ object DeviceHardeningScanner {
                 input.deviceAdmins,
             )
         }
-
-        rows += when {
-            input.accessibilityServices == null -> ShieldRow(ShieldCheck.ACCESSIBILITY, "Could not read", ShieldPill.UNKNOWN, ShieldTone.UNKNOWN, 0)
-            input.accessibilityServices.isEmpty() -> ShieldRow(ShieldCheck.ACCESSIBILITY, "No services enabled", ShieldPill.NONE, ShieldTone.GOOD, 0)
+        ShieldCheck.ACCESSIBILITY -> when {
+            input.accessibilityServices == null -> ShieldRow(check, "Could not read", ShieldPill.UNKNOWN, ShieldTone.UNKNOWN, 0)
+            input.accessibilityServices.isEmpty() -> ShieldRow(check, "No services enabled", ShieldPill.NONE, ShieldTone.GOOD, 0)
             else -> ShieldRow(
-                ShieldCheck.ACCESSIBILITY,
+                check,
                 plural(input.accessibilityServices.size, "service enabled", "services enabled"),
                 ShieldPill.ACTIVE,
                 ShieldTone.INFO,
@@ -173,98 +195,251 @@ object DeviceHardeningScanner {
                 input.accessibilityServices,
             )
         }
-
-        rows += when (input.vpnActive) {
-            null -> ShieldRow(ShieldCheck.VPN, "Could not read", ShieldPill.UNKNOWN, ShieldTone.UNKNOWN, 0)
-            false -> ShieldRow(ShieldCheck.VPN, "No VPN active", ShieldPill.NONE, ShieldTone.GOOD, 0)
-            true -> ShieldRow(ShieldCheck.VPN, "Traffic goes through VPN", ShieldPill.ACTIVE, ShieldTone.INFO, 3)
+        ShieldCheck.VPN -> when (input.vpnActive) {
+            null -> ShieldRow(check, "Could not read", ShieldPill.UNKNOWN, ShieldTone.UNKNOWN, 0)
+            false -> ShieldRow(check, "No VPN active", ShieldPill.NONE, ShieldTone.GOOD, 0)
+            true -> ShieldRow(check, "Traffic goes through VPN", ShieldPill.ACTIVE, ShieldTone.INFO, 3)
         }
+        ShieldCheck.ENCRYPTED_DNS -> when (input.encryptedDnsMode?.lowercase()?.trim()) {
+            null -> ShieldRow(check, "Could not read", ShieldPill.UNKNOWN, ShieldTone.UNKNOWN, 0)
+            "off" -> ShieldRow(check, "Encrypted DNS is off", ShieldPill.EXPOSED, ShieldTone.ATTENTION, 6)
+            "hostname" -> ShieldRow(check, "Custom DNS over TLS", ShieldPill.LOCKED, ShieldTone.GOOD, 0)
+            else -> ShieldRow(check, "Automatic DNS encryption", ShieldPill.LOCKED, ShieldTone.GOOD, 0)
+        }
+        ShieldCheck.RISKY_APPS -> when {
+            input.riskyCapabilityApps == null -> ShieldRow(check, "Could not read", ShieldPill.UNKNOWN, ShieldTone.UNKNOWN, 0)
+            input.riskyCapabilityApps.isEmpty() -> ShieldRow(check, "No risky overlay apps", ShieldPill.NONE, ShieldTone.GOOD, 0)
+            else -> ShieldRow(
+                check,
+                plural(input.riskyCapabilityApps.size, "app with overlay/install", "apps with overlay/install"),
+                ShieldPill.ACTIVE,
+                ShieldTone.INFO,
+                5,
+                input.riskyCapabilityApps,
+            )
+        }
+    }
 
+    fun evaluate(input: DeviceShieldInput): DeviceShieldReport {
+        val rows = ShieldCheck.entries.map { evaluateRow(it, input) }
         val level = (100 - rows.sumOf { it.weight }).coerceIn(0, 100)
         val attention = rows.count { it.needsAttention }
         val unknown = rows.count { it.tone == ShieldTone.UNKNOWN }
         return DeviceShieldReport(rows, level, statusFor(level, attention, unknown))
     }
 
+    private fun readGlobalInt(context: Context, key: String): Int? = try {
+        Settings.Global.getInt(context.contentResolver, key, 0)
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun readScreenLock(context: Context): Boolean? = try {
+        (context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isDeviceSecure
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun readCaAliases(): List<String>? = try {
+        val ks = KeyStore.getInstance("AndroidCAStore")
+        ks.load(null)
+        ks.aliases()?.toList() ?: emptyList()
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun readDeviceAdmins(context: Context): List<String>? = try {
+        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
+        if (dpm == null) null else dpm.activeAdmins.orEmpty().map { it.packageName }.distinct()
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun readAccessibilityServices(context: Context): List<String>? = try {
+        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+        am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)?.map { info ->
+            val label = try {
+                info.resolveInfo?.loadLabel(context.packageManager)?.toString()
+            } catch (_: Exception) {
+                null
+            }
+            label?.takeIf { it.isNotBlank() }
+                ?: try { info.resolveInfo?.serviceInfo?.packageName } catch (_: Exception) { null }
+                ?: info.id
+                ?: "Unknown service"
+        }?.distinct()
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun readVpnActive(context: Context): Boolean? = try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        if (cm == null) {
+            null
+        } else {
+            val active = cm.activeNetwork
+            val activeVpn = active != null &&
+                cm.getNetworkCapabilities(active)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+            activeVpn || cm.allNetworks.any { n ->
+                try {
+                    cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+                } catch (_: Exception) {
+                    false
+                }
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun readEncryptedDnsMode(context: Context): String? = try {
+        Settings.Global.getString(context.contentResolver, DNS_MODE_SETTING_KEY) ?: "opportunistic"
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * Inspects installed non-system packages visible to PackageManager on Android 14-16
+     * without extra dangerous permissions, flagging apps that request overlay or APK-install permissions.
+     */
+    private fun readRiskyCapabilityApps(context: Context): List<String>? = try {
+        val pm = context.packageManager
+        val selfPkg = context.packageName
+        val pkgs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
+        }
+        val flagged = mutableListOf<String>()
+        for (pkg in pkgs) {
+            if (pkg.packageName == selfPkg) continue
+            val appInfo = pkg.applicationInfo ?: continue
+            val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+            if (isSystem) continue
+            val perms = pkg.requestedPermissions ?: continue
+            val hasRisky = perms.any {
+                it == Manifest.permission.SYSTEM_ALERT_WINDOW ||
+                    it == Manifest.permission.REQUEST_INSTALL_PACKAGES
+            }
+            if (hasRisky) {
+                val label = runCatching { pm.getApplicationLabel(appInfo).toString() }.getOrNull()
+                    ?.takeIf { it.isNotBlank() } ?: pkg.packageName
+                flagged += label
+            }
+        }
+        flagged.distinct().sorted()
+    } catch (_: Exception) {
+        null
+    }
+
     /** Reads every value locally. Each system call is isolated so one OEM quirk cannot break the rest. */
     fun read(context: Context): DeviceShieldInput {
         val app = context.applicationContext ?: context
-        val cr = app.contentResolver
-
-        fun globalInt(key: String): Int? = try {
-            Settings.Global.getInt(cr, key, 0)
-        } catch (e: Exception) {
-            null
-        }
-
-        val lock: Boolean? = try {
-            (app.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isDeviceSecure
-        } catch (e: Exception) {
-            null
-        }
-
-        val aliases: List<String>? = try {
-            val ks = KeyStore.getInstance("AndroidCAStore")
-            ks.load(null)
-            ks.aliases()?.toList() ?: emptyList()
-        } catch (e: Exception) {
-            null
-        }
-
-        val admins: List<String>? = try {
-            val dpm = app.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
-            if (dpm == null) null else dpm.activeAdmins.orEmpty().map { it.packageName }.distinct()
-        } catch (e: Exception) {
-            null
-        }
-
-        val services: List<String>? = try {
-            val am = app.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
-            am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)?.map { info ->
-                val label = try {
-                    info.resolveInfo?.loadLabel(app.packageManager)?.toString()
-                } catch (e: Exception) {
-                    null
-                }
-                label?.takeIf { it.isNotBlank() }
-                    ?: try { info.resolveInfo?.serviceInfo?.packageName } catch (e: Exception) { null }
-                    ?: info.id
-                    ?: "Unknown service"
-            }?.distinct()
-        } catch (e: Exception) {
-            null
-        }
-
-        val vpn: Boolean? = try {
-            val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            if (cm == null) {
-                null
-            } else {
-                val active = cm.activeNetwork
-                val activeVpn = active != null &&
-                    cm.getNetworkCapabilities(active)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
-                activeVpn || cm.allNetworks.any { n ->
-                    try {
-                        cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
-                    } catch (e: Exception) {
-                        false
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            null
-        }
-
         return DeviceShieldInput(
-            adbEnabled = globalInt(Settings.Global.ADB_ENABLED),
-            wirelessDebugging = globalInt(WIRELESS_DEBUGGING_KEY),
-            developerOptions = globalInt(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED),
-            screenLockSet = lock,
-            caAliases = aliases,
-            deviceAdmins = admins,
-            accessibilityServices = services,
-            vpnActive = vpn,
+            adbEnabled = readGlobalInt(app, Settings.Global.ADB_ENABLED),
+            wirelessDebugging = readGlobalInt(app, WIRELESS_DEBUGGING_KEY),
+            developerOptions = readGlobalInt(app, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED),
+            screenLockSet = readScreenLock(app),
+            caAliases = readCaAliases(),
+            deviceAdmins = readDeviceAdmins(app),
+            accessibilityServices = readAccessibilityServices(app),
+            vpnActive = readVpnActive(app),
+            encryptedDnsMode = readEncryptedDnsMode(app),
+            riskyCapabilityApps = readRiskyCapabilityApps(app),
         )
+    }
+
+    /**
+     * Runs each of the 10 real on-device checks sequentially on Dispatchers.IO,
+     * measuring real execution time and streaming per-step progress to [onStep].
+     */
+    suspend fun scanStepByStep(
+        context: Context,
+        onStep: (DeviceShieldStepProgress) -> Unit,
+    ): DeviceShieldReport = withContext(Dispatchers.IO) {
+        val app = context.applicationContext ?: context
+        val checks = ShieldCheck.entries
+        val total = checks.size
+        val completed = mutableListOf<ShieldStepResult>()
+
+        var adbEnabled: Int? = null
+        var wirelessDebugging: Int? = null
+        var developerOptions: Int? = null
+        var screenLockSet: Boolean? = null
+        var caAliases: List<String>? = null
+        var deviceAdmins: List<String>? = null
+        var accessibilityServices: List<String>? = null
+        var vpnActive: Boolean? = null
+        var encryptedDnsMode: String? = null
+        var riskyCapabilityApps: List<String>? = null
+
+        checks.forEachIndexed { idx, check ->
+            onStep(
+                DeviceShieldStepProgress(
+                    stepIndex = idx + 1,
+                    totalSteps = total,
+                    currentLabel = check.scanLabel,
+                    completed = completed.toList(),
+                ),
+            )
+            val t0 = System.nanoTime()
+            when (check) {
+                ShieldCheck.USB_DEBUGGING -> adbEnabled = readGlobalInt(app, Settings.Global.ADB_ENABLED)
+                ShieldCheck.WIRELESS_DEBUGGING -> wirelessDebugging = readGlobalInt(app, WIRELESS_DEBUGGING_KEY)
+                ShieldCheck.DEVELOPER_OPTIONS -> developerOptions = readGlobalInt(app, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED)
+                ShieldCheck.SCREEN_LOCK -> screenLockSet = readScreenLock(app)
+                ShieldCheck.USER_CERTIFICATES -> caAliases = readCaAliases()
+                ShieldCheck.DEVICE_ADMINS -> deviceAdmins = readDeviceAdmins(app)
+                ShieldCheck.ACCESSIBILITY -> accessibilityServices = readAccessibilityServices(app)
+                ShieldCheck.VPN -> vpnActive = readVpnActive(app)
+                ShieldCheck.ENCRYPTED_DNS -> encryptedDnsMode = readEncryptedDnsMode(app)
+                ShieldCheck.RISKY_APPS -> riskyCapabilityApps = readRiskyCapabilityApps(app)
+            }
+            val elapsedMs = ((System.nanoTime() - t0) / 1_000_000L).coerceAtLeast(1L)
+            val partialInput = DeviceShieldInput(
+                adbEnabled = adbEnabled,
+                wirelessDebugging = wirelessDebugging,
+                developerOptions = developerOptions,
+                screenLockSet = screenLockSet,
+                caAliases = caAliases,
+                deviceAdmins = deviceAdmins,
+                accessibilityServices = accessibilityServices,
+                vpnActive = vpnActive,
+                encryptedDnsMode = encryptedDnsMode,
+                riskyCapabilityApps = riskyCapabilityApps,
+            )
+            val row = evaluateRow(check, partialInput)
+            completed += ShieldStepResult(
+                check = check,
+                label = check.label,
+                tone = row.tone,
+                pill = row.pill,
+                durationMs = elapsedMs,
+            )
+            onStep(
+                DeviceShieldStepProgress(
+                    stepIndex = idx + 1,
+                    totalSteps = total,
+                    currentLabel = check.scanLabel,
+                    completed = completed.toList(),
+                ),
+            )
+        }
+
+        val finalInput = DeviceShieldInput(
+            adbEnabled = adbEnabled,
+            wirelessDebugging = wirelessDebugging,
+            developerOptions = developerOptions,
+            screenLockSet = screenLockSet,
+            caAliases = caAliases,
+            deviceAdmins = deviceAdmins,
+            accessibilityServices = accessibilityServices,
+            vpnActive = vpnActive,
+            encryptedDnsMode = encryptedDnsMode,
+            riskyCapabilityApps = riskyCapabilityApps,
+        )
+        evaluate(finalInput)
     }
 }
 

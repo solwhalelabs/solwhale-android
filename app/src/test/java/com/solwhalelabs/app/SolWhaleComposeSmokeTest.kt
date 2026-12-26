@@ -75,7 +75,7 @@ class SolWhaleComposeSmokeTest {
             }
         }
         rule.waitForIdle()
-        rule.onNodeWithText("Quick actions").assertExists()
+        rule.onNodeWithText("QUICK LAUNCH").assertExists()
     }
 
     @Test

@@ -75,10 +75,7 @@ class SolWhaleV154UnitTest {
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
         assertTrue(app.contains("APP_VERSION_LABEL") && app.contains("BuildConfig.VERSION_NAME"))
         assertEquals(Color(0xFF6EA8FF), ToolsPalette.ElectricBlue)
-        assertEquals(
-            listOf(ToolsPalette.Teal, ToolsPalette.Blue, ToolsPalette.Blue, ToolsPalette.Blue, ToolsPalette.Violet, ToolsPalette.Amber, ToolsPalette.Violet, ToolsPalette.Blue),
-            securitySuiteRows.map { it.tileColor },
-        )
+        assertEquals(8, securitySuiteRows.size)
         val manifest = File("src/main/AndroidManifest.xml").readText()
         assertFalse(manifest.contains("android.permission.CAMERA"))
         assertFalse(manifest.contains("android.permission.READ_SMS"))

@@ -94,6 +94,7 @@ class LanScannerEngine(private val context: Context) {
 
         val arpMap = readLocalArpTableCleanly()
         val ssdpMap = discoverSsdpDevices(timeoutMs = 1400)
+        val mdnsMap = discoverMdnsDevices(timeoutMs = 900)
 
         val semaphore = Semaphore(36)
         val scannedCounter = AtomicInteger(0)
@@ -108,6 +109,7 @@ class LanScannerEngine(private val context: Context) {
                         val isSelf = ip == localIp
                         val isGateway = ip == snapshot.gatewayIp
                         val ssdpInfo = ssdpMap[ip]
+                        val mdnsName = mdnsMap[ip]
                         val mac = arpMap[ip]
 
                         val openQuickPorts = if (isSelf) {
@@ -116,12 +118,12 @@ class LanScannerEngine(private val context: Context) {
                             probeQuickPorts(ip, timeoutMs = 170)
                         }
 
-                        val reachable = isSelf || isGateway || ssdpInfo != null || mac != null ||
+                        val reachable = isSelf || isGateway || ssdpInfo != null || mdnsName != null || mac != null ||
                             openQuickPorts.isNotEmpty() || isHostReachable(ip, timeoutMs = 170)
 
                         if (reachable) {
                             val ouiEntry = OuiVendorDb.lookup(mac)
-                            val hostname = resolveReverseHostname(ip)
+                            val hostname = resolveReverseHostname(ip) ?: mdnsName
                             val category = PortRiskCatalog.classifyDeviceCategory(
                                 isGateway = isGateway,
                                 openPorts = openQuickPorts,
@@ -263,6 +265,50 @@ class LanScannerEngine(private val context: Context) {
                         }
                     } catch (_: Exception) {
                         // Socket timeout slice; continue until deadline
+                    }
+                }
+            }
+        }
+        return discovered
+    }
+
+    /** Lightweight mDNS PTR query (224.0.0.251:5353) to discover local Wi-Fi cameras and IoT hosts. */
+    private fun discoverMdnsDevices(timeoutMs: Int): Map<String, String> {
+        val discovered = HashMap<String, String>()
+        runCatching {
+            DatagramSocket().use { socket ->
+                socket.soTimeout = 250
+                // Standard DNS query for _services._dns-sd._udp.local (PTR)
+                val query = byteArrayOf(
+                    0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                    0x09, '_'.code.toByte(), 's'.code.toByte(), 'e'.code.toByte(), 'r'.code.toByte(),
+                    'v'.code.toByte(), 'i'.code.toByte(), 'c'.code.toByte(), 'e'.code.toByte(), 's'.code.toByte(),
+                    0x07, '_'.code.toByte(), 'd'.code.toByte(), 'n'.code.toByte(), 's'.code.toByte(),
+                    '-'.code.toByte(), 's'.code.toByte(), 'd'.code.toByte(),
+                    0x04, '_'.code.toByte(), 'u'.code.toByte(), 'd'.code.toByte(), 'p'.code.toByte(),
+                    0x05, 'l'.code.toByte(), 'o'.code.toByte(), 'c'.code.toByte(), 'a'.code.toByte(), 'l'.code.toByte(),
+                    0x00, 0x00, 0x0c, 0x00, 0x01,
+                )
+                val group = InetAddress.getByName("224.0.0.251")
+                socket.send(DatagramPacket(query, query.size, group, 5353))
+                val deadline = System.currentTimeMillis() + timeoutMs
+                val buffer = ByteArray(1536)
+                while (System.currentTimeMillis() < deadline) {
+                    val packet = DatagramPacket(buffer, buffer.size)
+                    try {
+                        socket.receive(packet)
+                        val senderIp = packet.address?.hostAddress ?: continue
+                        if (!LanValidator.isRfc1918LanIp(senderIp)) continue
+                        if (!discovered.containsKey(senderIp)) {
+                            val ascii = String(packet.data, 0, packet.length, Charsets.ISO_8859_1)
+                                .replace(Regex("[^A-Za-z0-9._-]"), " ")
+                                .trim()
+                            val token = ascii.split(Regex("\\s+"))
+                                .firstOrNull { it.length >= 4 && (it.contains(".local") || it.contains("_tcp") || it.contains("cam", true)) }
+                            discovered[senderIp] = token?.take(42) ?: "mDNS device"
+                        }
+                    } catch (_: Exception) {
+                        // Timeout slice; continue until deadline
                     }
                 }
             }
