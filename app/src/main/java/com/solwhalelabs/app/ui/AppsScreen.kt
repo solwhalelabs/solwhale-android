@@ -122,6 +122,15 @@ val protectionRows = listOf(
         tileColor = ToolsPalette.Teal,
     ),
     SuiteRow(
+        toolId = "device-shield",
+        title = "Device Shield",
+        subtitle = "Lock down USB, debug & admin access",
+        icon = SuiteIcon.SHIELD_EYE,
+        accent = SolWhaleColors.AccentTeal,
+        tierBadge = "Core",
+        tileColor = ToolsPalette.Teal,
+    ),
+    SuiteRow(
         toolId = "usb-guard",
         title = "USB Juice-Jacking Guard",
         subtitle = "Spot USB chargers asking for data access",

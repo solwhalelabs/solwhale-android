@@ -21,10 +21,10 @@ class SolWhaleV220UnitTest {
 
     @Test
     fun versionAndManifestContract_v220() {
-        assertEquals("2.2.0", APP_VERSION_LABEL)
+        assertEquals("2.3.0", APP_VERSION_LABEL)
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 22"))
-        assertTrue(gradle.contains("""versionName = "2.2.0""""))
+        assertTrue(gradle.contains("versionCode = 23"))
+        assertTrue(gradle.contains("""versionName = "2.3.0""""))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
 
         val manifest = File("src/main/AndroidManifest.xml").readText()

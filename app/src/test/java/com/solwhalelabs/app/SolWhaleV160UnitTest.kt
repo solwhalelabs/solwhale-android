@@ -35,7 +35,7 @@ class SolWhaleV160UnitTest {
             assertFalse(it, src(it).contains("glyphColor = ToolsPalette.White"))
         }
         assertEquals(
-            listOf(ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Blue, ToolsPalette.Teal, ToolsPalette.Amber, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Blue, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Violet, ToolsPalette.Blue, ToolsPalette.Teal),
+            listOf(ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Blue, ToolsPalette.Teal, ToolsPalette.Amber, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Teal, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Blue, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Violet, ToolsPalette.Blue, ToolsPalette.Teal),
             securitySuiteRows.map { it.tileColor },
         )
     }

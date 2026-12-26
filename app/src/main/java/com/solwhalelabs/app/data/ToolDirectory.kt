@@ -37,6 +37,7 @@ enum class NativeToolKind(val id: String, val title: String) {
     PHOTO_GPS_XRAY("photo-gps-xray", "Photo GPS X-Ray"),
     SPOOF_CEO("spoof-ceo", "Spoof-a-CEO Simulator"),
     LIVE_LEAK_XRAY("live-leak-xray", "Live Leak X-Ray"),
+    DEVICE_SHIELD("device-shield", "Device Shield"),
 }
 
 /** Where a directory entry takes the user. */
@@ -515,6 +516,18 @@ object ToolDirectory {
             categories = setOf(ToolCategory.PERSONAL),
             keywords = listOf("leak", "breach", "password", "email", "xray", "pwned", "exposure"),
             target = ToolTarget.NativeTool(NativeToolKind.LIVE_LEAK_XRAY),
+        ),
+        ToolEntry(
+            id = "device-shield",
+            title = "Device Shield",
+            subtitle = "Lock down USB, debug & admin access",
+            categories = setOf(ToolCategory.PERSONAL, ToolCategory.APPS),
+            keywords = listOf(
+                "device", "shield", "hardening", "harden", "lockdown", "usb", "usb debugging", "adb",
+                "wireless debugging", "developer options", "screen lock", "certificate", "certificates",
+                "device admin", "accessibility", "vpn", "extraction", "phone",
+            ),
+            target = ToolTarget.NativeTool(NativeToolKind.DEVICE_SHIELD),
         ),
     )
 

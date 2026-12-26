@@ -79,7 +79,7 @@ class SolWhaleV170UnitTest {
 
     @Test
     fun versionLabelIsV170AndAll8ToolsWired() {
-        assertEquals("2.2.0", APP_VERSION_LABEL)
+        assertEquals("2.3.0", APP_VERSION_LABEL)
         val shadow = ToolDirectory.byId("shadow-map")
         assertNotNull(shadow)
         assertEquals(ToolTarget.NativeTool(NativeToolKind.SHADOW_MAP), shadow!!.target)

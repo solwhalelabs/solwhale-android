@@ -37,6 +37,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         history = LocalHistoryStore(this)
         authStore = AuthSessionStore(this)
+        com.solwhalelabs.app.auth.OAuthPkceStore.attach(this)
         billingManager = BillingManager(this)
         billingManager.startConnection()
         handleAuthIntent(intent)

@@ -43,13 +43,76 @@ sealed class AuthCallbackResult {
     data object Ignored : AuthCallbackResult()
 }
 
-/** Ephemeral in-memory PKCE + state store for OAuth sign-in flows. */
+/**
+ * PKCE + state store for OAuth sign-in flows.
+ *
+ * Kept in memory and mirrored to app-private storage so the Google/GitHub callback still
+ * matches after Android recreates the Activity or kills the process while the browser
+ * Custom Tab is in front. The pending pair expires after [MAX_AGE_MS] and is consumed once.
+ */
 object OAuthPkceStore {
     private val rng = SecureRandom()
     @Volatile private var pendingState: String? = null
     @Volatile private var pendingVerifier: String? = null
+    @Volatile private var pendingCreatedAt: Long = 0L
+    @Volatile private var prefs: android.content.SharedPreferences? = null
+
+    private const val PREFS = "solwhale_oauth_pkce"
+    private const val KEY_STATE = "pending_state"
+    private const val KEY_VERIFIER = "pending_verifier"
+    private const val KEY_CREATED = "pending_created_at"
+    const val MAX_AGE_MS: Long = 15 * 60 * 1000L
 
     data class PkceParams(val state: String, val codeVerifier: String, val codeChallenge: String)
+
+    /** Binds app-private storage. Call once from Activity.onCreate before handling any callback. */
+    fun attach(context: android.content.Context) {
+        try {
+            val app = context.applicationContext ?: context
+            prefs = app.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+        } catch (e: Exception) {
+            prefs = null
+        }
+        restore()
+    }
+
+    private fun restore() {
+        if (pendingState != null && pendingVerifier != null) return
+        val p = prefs ?: return
+        try {
+            val st = p.getString(KEY_STATE, null)
+            val vf = p.getString(KEY_VERIFIER, null)
+            val at = p.getLong(KEY_CREATED, 0L)
+            if (!st.isNullOrEmpty() && !vf.isNullOrEmpty()) {
+                pendingState = st
+                pendingVerifier = vf
+                pendingCreatedAt = at
+            }
+        } catch (e: Exception) {
+            // Ignore unreadable storage; the in-memory values still apply.
+        }
+    }
+
+    private fun persist() {
+        val p = prefs ?: return
+        try {
+            val e = p.edit()
+            val st = pendingState
+            val vf = pendingVerifier
+            if (st == null || vf == null) {
+                e.remove(KEY_STATE).remove(KEY_VERIFIER).remove(KEY_CREATED)
+            } else {
+                e.putString(KEY_STATE, st).putString(KEY_VERIFIER, vf).putLong(KEY_CREATED, pendingCreatedAt)
+            }
+            // commit() so the values are on disk before the browser takes over the screen.
+            e.commit()
+        } catch (ex: Exception) {
+            // Storage failure must never break sign-in.
+        }
+    }
+
+    private fun expired(now: Long): Boolean =
+        pendingCreatedAt > 0L && (now - pendingCreatedAt > MAX_AGE_MS || now < pendingCreatedAt - MAX_AGE_MS)
 
     fun createChallenge(): PkceParams {
         val stateBytes = ByteArray(32).also { rng.nextBytes(it) }
@@ -61,24 +124,41 @@ object OAuthPkceStore {
         val challenge = enc.encodeToString(digest)
         pendingState = state
         pendingVerifier = verifier
+        pendingCreatedAt = System.currentTimeMillis()
+        persist()
         return PkceParams(state, verifier, challenge)
     }
 
     /** Validates callback state in constant time and consumes the stored PKCE verifier once. */
-    fun consumeVerifier(returnedState: String): String? {
+    fun consumeVerifier(returnedState: String): String? = consumeVerifier(returnedState, System.currentTimeMillis())
+
+    internal fun consumeVerifier(returnedState: String, now: Long): String? {
+        restore()
         val expected = pendingState ?: return null
         val verifier = pendingVerifier ?: return null
+        if (expired(now)) {
+            clear()
+            return null
+        }
         if (!MessageDigest.isEqual(expected.toByteArray(Charsets.UTF_8), returnedState.toByteArray(Charsets.UTF_8))) {
             return null
         }
-        pendingState = null
-        pendingVerifier = null
+        clear()
         return verifier
     }
 
     fun clear() {
         pendingState = null
         pendingVerifier = null
+        pendingCreatedAt = 0L
+        persist()
+    }
+
+    /** Test hook: drops the in-memory copy only, simulating Activity/process recreation. */
+    internal fun dropMemoryForTest() {
+        pendingState = null
+        pendingVerifier = null
+        pendingCreatedAt = 0L
     }
 }
 

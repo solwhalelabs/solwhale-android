@@ -511,16 +511,36 @@ internal fun RouterHardeningChecklistCard(gatewayIp: String?) {
         )
     }
     val scope = rememberCoroutineScope()
+    var scanStatus by remember { mutableStateOf<String?>(null) }
+    var scanCount by remember { mutableIntStateOf(0) }
 
     fun runLiveNetworkScan() {
         if (scanning) return
+        scanning = true
+        scanStatus = null
         scope.launch {
-            scanning = true
             try {
                 val snap = withContext(Dispatchers.IO) {
                     com.solwhalelabs.app.tools.wifiradar.WifiRouterCheckEngine.captureLiveSnapshot(context)
                 }
                 report = com.solwhalelabs.app.tools.wifiradar.WifiRouterCheckEngine.evaluate(snap)
+
+                // Also sweep the local subnet so the tap always produces a visible result.
+                val lan = LanScannerEngine(context)
+                val net = withContext(Dispatchers.IO) { lan.inspectCurrentNetwork() }
+                val ip = net.localIp
+                scanStatus = if (!net.isWifiConnected || ip == null || !LanValidator.isRfc1918LanIp(ip)) {
+                    "Connect to Wi-Fi, then scan"
+                } else {
+                    val devices = lan.scanLocalSubnet(net) { _, _, _ -> }
+                    scanCount++
+                    val n = devices.size
+                    (if (n == 1) "1 device found" else "$n devices found") + " \u00B7 scan $scanCount"
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                scanStatus = "Scan could not finish. Try again"
             } finally {
                 scanning = false
             }
@@ -569,6 +589,14 @@ internal fun RouterHardeningChecklistCard(gatewayIp: String?) {
                 modifier = Modifier.fillMaxWidth(),
                 onClick = ::runLiveNetworkScan,
             )
+            scanStatus?.let { status ->
+                Text(
+                    text = status,
+                    color = SolWhaleColors.TextSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
         }
 
         // Grouped NordVPN-style live result rows (ZERO manual checkboxes)

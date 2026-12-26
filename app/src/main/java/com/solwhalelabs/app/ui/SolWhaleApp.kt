@@ -128,6 +128,7 @@ import com.solwhalelabs.app.ui.tools.WifiRadarToolScreen
 import com.solwhalelabs.app.ui.tools.PasswordLeakToolScreen
 import com.solwhalelabs.app.ui.tools.FakeEmailToolScreen
 import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
+import com.solwhalelabs.app.ui.tools.DeviceShieldToolScreen
 import com.solwhalelabs.app.ui.tools.RoomSweepToolScreen
 import com.solwhalelabs.app.ui.tools.WiretapCheckToolScreen
 
@@ -667,6 +668,9 @@ private fun SolWhaleAppContent(
                     hasShieldAccess = hasCommandAccess,
                     onRequireShield = { upgradeFeature = it to PlanTier.COMMAND },
                     onCopyText = actions.onCopySensitive,
+                    onClose = { activeNativeTool = null },
+                )
+                NativeToolKind.DEVICE_SHIELD -> DeviceShieldToolScreen(
                     onClose = { activeNativeTool = null },
                 )
                 NativeToolKind.USB_GUARD -> UsbGuardScreen(
