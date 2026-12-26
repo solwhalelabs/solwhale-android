@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solwhalelabs.app.ui.Glyph
 import com.solwhalelabs.app.ui.LineIcon
+import com.solwhalelabs.app.ui.LocalIsTabletPane
 import com.solwhalelabs.app.ui.SolWhaleColors
 
 @Composable
@@ -41,41 +42,60 @@ fun NativeToolTopBar(
     onClose: () -> Unit,
     onShare: (() -> Unit)? = null,
 ) {
+    val isTabletPane = LocalIsTabletPane.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(SolWhaleColors.Canvas)
-            .statusBarsPadding(),
+            .then(if (isTabletPane) Modifier else Modifier.statusBarsPadding()),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = if (isTabletPane) 16.dp else 12.dp, vertical = if (isTabletPane) 12.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(SolWhaleColors.SurfaceLow)
-                    .border(1.dp, SolWhaleColors.Hairline, CircleShape)
-                    .clickable(onClick = onClose)
-                    .semantics { contentDescription = "Back" },
-                contentAlignment = Alignment.Center,
-            ) {
-                LineIcon(Glyph.BACK, SolWhaleColors.TextPrimary, size = 20.dp, strokeWidth = 2.dp)
+            if (!isTabletPane) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(SolWhaleColors.SurfaceLow)
+                        .border(1.dp, SolWhaleColors.Hairline, CircleShape)
+                        .clickable(onClick = onClose)
+                        .semantics { contentDescription = "Back" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LineIcon(Glyph.BACK, SolWhaleColors.TextPrimary, size = 20.dp, strokeWidth = 2.dp)
+                }
+                Spacer(modifier = Modifier.width(12.dp))
             }
-            Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = title,
                 color = SolWhaleColors.TextPrimary,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = if (isTabletPane) 20.sp else 16.sp,
+                fontWeight = if (isTabletPane) FontWeight.Bold else FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (isTabletPane && onShare == null) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(SolWhaleColors.SurfaceLow)
+                        .border(1.dp, SolWhaleColors.Hairline, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = "On-Device",
+                        color = SolWhaleColors.TextMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
             if (onShare != null) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Box(

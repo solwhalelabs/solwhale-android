@@ -131,6 +131,15 @@ val protectionRows = listOf(
         tileColor = ToolsPalette.Teal,
     ),
     SuiteRow(
+        toolId = "usb-drive-scanner",
+        title = "USB & Drive Scanner",
+        subtitle = "Scan USB-C drives, cables & backups",
+        icon = SuiteIcon.USB,
+        accent = SolWhaleColors.AccentSky,
+        tierBadge = "Core",
+        tileColor = ToolsPalette.Blue,
+    ),
+    SuiteRow(
         toolId = "usb-guard",
         title = "USB Juice-Jacking Guard",
         subtitle = "Spot USB chargers asking for data access",

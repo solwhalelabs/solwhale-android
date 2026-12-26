@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.solwhalelabs.app.auth.AuthApiClient
 import com.solwhalelabs.app.auth.EntitlementTier
@@ -129,6 +130,7 @@ import com.solwhalelabs.app.ui.tools.PasswordLeakToolScreen
 import com.solwhalelabs.app.ui.tools.FakeEmailToolScreen
 import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 import com.solwhalelabs.app.ui.tools.DeviceShieldToolScreen
+import com.solwhalelabs.app.ui.tools.UsbDriveScannerToolScreen
 import com.solwhalelabs.app.ui.tools.RoomSweepToolScreen
 import com.solwhalelabs.app.ui.tools.WiretapCheckToolScreen
 
@@ -430,78 +432,8 @@ private fun SolWhaleAppContent(
         }
     }
 
-    if (showPlans) {
-        BackHandler { showPlans = false }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(SolWhaleColors.Canvas)
-                .navigationBarsPadding(),
-        ) {
-            PlansScreen(
-                billingState = billingState.copy(activeTier = effectiveTier),
-                onSubscribe = actions.onSubscribe,
-                onRestorePurchases = actions.onRestorePurchases,
-                onManageInGooglePlay = { actions.onOpenExternal(BillingProducts.PLAY_SUBSCRIPTIONS_URL) },
-                onClose = {
-                    actions.onClearBillingStatus()
-                    showPlans = false
-                },
-            )
-        }
-        return
-    }
-
-    val scanner = activeScanner
-    if (scanner != null) {
-        BackHandler { activeScanner = null }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(SolWhaleColors.Canvas)
-                .navigationBarsPadding(),
-        ) {
-            DedicatedScannerScreen(
-                launch = scanner,
-                api = api,
-                onClose = { activeScanner = null },
-                onOpenUrl = { url ->
-                    activeScanner = null
-                    if (staysInApp(url)) openWeb("SolWhale", url) else actions.onOpenExternal(url)
-                },
-                onNavigatePlans = {
-                    activeScanner = null
-                    showPlans = true
-                },
-                onCheckCompleted = { check, target ->
-                    val stored = if (check == CheckType.BREACH) target.trim().lowercase() else target.trim()
-                    if (stored.isNotBlank() && !InputGuard.looksLikeWalletSecret(stored)) {
-                        val (r, c) = actions.recordCheck(check.id, stored)
-                        recent = r
-                        checksRun = c
-                    }
-                },
-                onScanRisk = { check, target, risk -> noteRisk(check, target, risk) },
-                onShareResult = { result ->
-                    actions.onShare(
-                        result.checkType.title,
-                        ShareText.buildResult(result.checkType.title, result.target, result.headline),
-                    )
-                },
-            )
-        }
-        return
-    }
-
-    val nativeTool = activeNativeTool
-    if (nativeTool != null) {
-        BackHandler { activeNativeTool = null }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(SolWhaleColors.Canvas)
-                .navigationBarsPadding(),
-        ) {
+    @Composable
+    fun RenderNativeTool(nativeTool: NativeToolKind) {
             when (nativeTool) {
                 NativeToolKind.PASSGEN -> PassGenToolScreen(
                     words = actions.passgenWords,
@@ -673,6 +605,9 @@ private fun SolWhaleAppContent(
                 NativeToolKind.DEVICE_SHIELD -> DeviceShieldToolScreen(
                     onClose = { activeNativeTool = null },
                 )
+                NativeToolKind.USB_DRIVE_SCANNER -> UsbDriveScannerToolScreen(
+                    onClose = { activeNativeTool = null },
+                )
                 NativeToolKind.USB_GUARD -> UsbGuardScreen(
                     hasShieldAccess = hasCommandAccess,
                     onRequireShield = { upgradeFeature = it to PlanTier.COMMAND },
@@ -720,6 +655,278 @@ private fun SolWhaleAppContent(
                     onClose = { activeNativeTool = null },
                 )
             }
+    }
+
+    @Composable
+    fun RenderTabBody(tab: AppTab) {
+                when (tab) {
+                    AppTab.HOME -> HomeScreen(
+                        recent = recent,
+                        checksRun = checksRun,
+                        onOpenTool = ::openTool,
+                        onScanDomain = { domain -> openScanner(ScanInputDetector.detect(domain).check, domain, true, ScanInputDetector.detect(domain).walletChain) },
+                        onOpenRecent = ::openRecent,
+                        onRemoveRecent = { entry -> recent = actions.removeRecentCheck(entry) },
+                        onClearRecent = { actions.clearRecentChecks(); recent = emptyList(); recentRisks = emptyMap(); lastScanRisk = false },
+                        onOpenAppsTab = { activeTab = AppTab.APPS },
+                        onOpenX = { actions.onOpenExternal(ShareText.X_URL) },
+                        scamShieldOn = hasShieldAccess && scamShieldActive,
+                        lastDeviceExposure = lastDeviceExposure,
+                        recentRisk = recentRisks,
+                        onOpenScanTab = { activeTab = AppTab.SCAN },
+                        onScanLink = { openScanner(CheckType.WEBSITE) },
+                        onQuickCheck = { activeNativeTool = NativeToolKind.QUICK_CHECK },
+                        scrollState = homeScrollState,
+                    )
+                    AppTab.SCAN -> ScanScreen(
+                        api = api,
+                        onOpenUrl = { url ->
+                            if (staysInApp(url)) openWeb("SolWhale", url) else actions.onOpenExternal(url)
+                        },
+                        onNavigatePlans = { showPlans = true },
+                        launch = scanLaunch,
+                        onLaunchHandled = { scanLaunch = null },
+                        onCheckCompleted = { check, target ->
+                            val stored = if (check == CheckType.BREACH) target.trim().lowercase() else target.trim()
+                            if (stored.isNotBlank() && !InputGuard.looksLikeWalletSecret(stored)) {
+                                val (r, c) = actions.recordCheck(check.id, stored)
+                                recent = r
+                                checksRun = c
+                            }
+                        },
+                        onScanRisk = { check, target, risk -> noteRisk(check, target, risk) },
+                        onShareResult = { result ->
+                            actions.onShare(
+                                result.checkType.title,
+                                ShareText.buildResult(result.checkType.title, result.target, result.headline),
+                            )
+                        },
+                        recent = recent,
+                        onOpenRecent = ::openRecent,
+                        onRemoveRecent = { entry -> recent = actions.removeRecentCheck(entry) },
+                        onClearRecent = { actions.clearRecentChecks(); recent = emptyList(); recentRisks = emptyMap(); lastScanRisk = false },
+                        onOpenScanner = { check -> openScanner(check) },
+                        recentRisk = recentRisks,
+                    )
+                    AppTab.APPS -> AppsScreen(
+                        scamShieldActive = hasShieldAccess && scamShieldActive,
+                        activeTier = effectiveTier,
+                        onOpenApp = ::openTool,
+                        onOpenShadowMap = { activeNativeTool = NativeToolKind.SHADOW_MAP },
+                        onOpenX = { actions.onOpenExternal(ShareText.X_URL) },
+                        scrollState = appsScrollState,
+                    )
+                    AppTab.ACCOUNT -> AccountScreen(
+                        authSession = signedIn,
+                        authClient = actions.authClient,
+                        onSessionUpdated = { updated ->
+                            actions.saveAuthSession(updated)
+                            authSession = updated
+                        },
+                        onSignOut = ::signOut,
+                        currentPlanName = effectiveTier.displayName,
+                        authClientForPasskey = actions.authClient,
+                        onOpenPlans = { showPlans = true },
+                        onOpenWeb = ::openWeb,
+                        onOpenExternal = actions.onOpenExternal,
+                        onOpenEmail = actions.onOpenEmail,
+                        onManageInGooglePlay = { actions.onOpenExternal(BillingProducts.PLAY_SUBSCRIPTIONS_URL) },
+                        onRestorePurchases = actions.onRestorePurchases,
+                        restoring = billingState.isLoading,
+                        currentLanguage = appLanguage,
+                        onOpenLanguagePicker = onOpenLanguagePicker,
+                        scrollState = accountScrollState,
+                    )
+                }
+    }
+
+    val isTablet = isTabletLayout(LocalConfiguration.current.screenWidthDp)
+    if (isTablet) {
+        BackHandler(enabled = showPlans || activeScanner != null || activeNativeTool != null || webTarget != null || activeTab != AppTab.HOME) {
+            when {
+                showPlans -> showPlans = false
+                activeScanner != null -> activeScanner = null
+                activeNativeTool != null -> activeNativeTool = null
+                webTarget != null -> webTarget = null
+                else -> activeTab = AppTab.HOME
+            }
+        }
+        TabletTwoPaneShell(
+            planName = effectiveTier.displayName,
+            activeSidebarId = resolveActiveSidebarId(activeTab, activeNativeTool, showPlans),
+            onSelectDestination = { dest ->
+                activeScanner = null
+                webTarget = null
+                when (dest) {
+                    is TabletDestination.Tab -> {
+                        showPlans = false
+                        activeNativeTool = null
+                        activeTab = dest.tab
+                    }
+                    is TabletDestination.Tool -> {
+                        showPlans = false
+                        activeNativeTool = dest.tool
+                    }
+                    TabletDestination.Plans -> {
+                        activeNativeTool = null
+                        showPlans = true
+                    }
+                }
+            },
+            onOpenAccount = {
+                showPlans = false
+                activeNativeTool = null
+                activeScanner = null
+                webTarget = null
+                activeTab = AppTab.ACCOUNT
+            },
+        ) {
+            val scanner = activeScanner
+            val nativeTool = activeNativeTool
+            val web = webTarget
+            when {
+                showPlans -> PlansScreen(
+                    billingState = billingState.copy(activeTier = effectiveTier),
+                    onSubscribe = actions.onSubscribe,
+                    onRestorePurchases = actions.onRestorePurchases,
+                    onManageInGooglePlay = { actions.onOpenExternal(BillingProducts.PLAY_SUBSCRIPTIONS_URL) },
+                    onClose = {
+                        actions.onClearBillingStatus()
+                        showPlans = false
+                    },
+                )
+                scanner != null -> DedicatedScannerScreen(
+                    launch = scanner,
+                    api = api,
+                    onClose = { activeScanner = null },
+                    onOpenUrl = { url ->
+                        activeScanner = null
+                        if (staysInApp(url)) openWeb("SolWhale", url) else actions.onOpenExternal(url)
+                    },
+                    onNavigatePlans = {
+                        activeScanner = null
+                        showPlans = true
+                    },
+                    onCheckCompleted = { check, target ->
+                        val stored = if (check == CheckType.BREACH) target.trim().lowercase() else target.trim()
+                        if (stored.isNotBlank() && !InputGuard.looksLikeWalletSecret(stored)) {
+                            val (r, c) = actions.recordCheck(check.id, stored)
+                            recent = r
+                            checksRun = c
+                        }
+                    },
+                    onScanRisk = { check, target, risk -> noteRisk(check, target, risk) },
+                    onShareResult = { result ->
+                        actions.onShare(
+                            result.checkType.title,
+                            ShareText.buildResult(result.checkType.title, result.target, result.headline),
+                        )
+                    },
+                )
+                nativeTool != null -> RenderNativeTool(nativeTool)
+                web != null -> InAppToolView(
+                    target = web,
+                    onClose = { webTarget = null },
+                    onShare = actions.onShare,
+                    onOpenExternal = actions.onOpenExternal,
+                )
+                else -> RenderTabBody(activeTab)
+            }
+        }
+        upgradeFeature?.let { (feature, reqTier) ->
+            UpgradeBottomSheet(
+                featureName = feature,
+                billingState = billingState,
+                requiredTier = reqTier,
+                onSubscribeShield = { actions.onSubscribe(reqTier.productId ?: BillingProducts.SHIELD_MONTHLY) },
+                onComparePlans = {
+                    upgradeFeature = null
+                    activeNativeTool = null
+                    showPlans = true
+                },
+                onRestorePurchases = actions.onRestorePurchases,
+                onDismiss = {
+                    actions.onClearBillingStatus()
+                    upgradeFeature = null
+                },
+            )
+        }
+        return
+    }
+
+    if (showPlans) {
+        BackHandler { showPlans = false }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(SolWhaleColors.Canvas)
+                .navigationBarsPadding(),
+        ) {
+            PlansScreen(
+                billingState = billingState.copy(activeTier = effectiveTier),
+                onSubscribe = actions.onSubscribe,
+                onRestorePurchases = actions.onRestorePurchases,
+                onManageInGooglePlay = { actions.onOpenExternal(BillingProducts.PLAY_SUBSCRIPTIONS_URL) },
+                onClose = {
+                    actions.onClearBillingStatus()
+                    showPlans = false
+                },
+            )
+        }
+        return
+    }
+
+    val scanner = activeScanner
+    if (scanner != null) {
+        BackHandler { activeScanner = null }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(SolWhaleColors.Canvas)
+                .navigationBarsPadding(),
+        ) {
+            DedicatedScannerScreen(
+                launch = scanner,
+                api = api,
+                onClose = { activeScanner = null },
+                onOpenUrl = { url ->
+                    activeScanner = null
+                    if (staysInApp(url)) openWeb("SolWhale", url) else actions.onOpenExternal(url)
+                },
+                onNavigatePlans = {
+                    activeScanner = null
+                    showPlans = true
+                },
+                onCheckCompleted = { check, target ->
+                    val stored = if (check == CheckType.BREACH) target.trim().lowercase() else target.trim()
+                    if (stored.isNotBlank() && !InputGuard.looksLikeWalletSecret(stored)) {
+                        val (r, c) = actions.recordCheck(check.id, stored)
+                        recent = r
+                        checksRun = c
+                    }
+                },
+                onScanRisk = { check, target, risk -> noteRisk(check, target, risk) },
+                onShareResult = { result ->
+                    actions.onShare(
+                        result.checkType.title,
+                        ShareText.buildResult(result.checkType.title, result.target, result.headline),
+                    )
+                },
+            )
+        }
+        return
+    }
+
+    val nativeTool = activeNativeTool
+    if (nativeTool != null) {
+        BackHandler { activeNativeTool = null }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(SolWhaleColors.Canvas)
+                .navigationBarsPadding(),
+        ) {
+            RenderNativeTool(nativeTool)
         }
         upgradeFeature?.let { (feature, reqTier) ->
             UpgradeBottomSheet(

@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-enum class SuiteIcon { ROOM, TAP, SCAM, WIFI, KEY, QR, PHOTO, MAP, LEAK, MAIL, PHONE, SHIELD_EYE, X_MARK, CLOCK, LINK, USER, DOC, LIFEBUOY }
+enum class SuiteIcon { ROOM, TAP, SCAM, WIFI, KEY, QR, PHOTO, MAP, LEAK, MAIL, PHONE, SHIELD_EYE, X_MARK, CLOCK, LINK, USER, DOC, LIFEBUOY, USB }
 
 enum class StatusTone { GREEN, SLATE, EMERALD }
 
@@ -372,6 +372,16 @@ fun SuiteGlyph(icon: SuiteIcon, color: Color, size: Dp, strokeDp: Dp? = null) {
                 line(0.77f, 0.23f, 0.62f, 0.38f)
                 line(0.23f, 0.77f, 0.38f, 0.62f)
                 line(0.77f, 0.77f, 0.62f, 0.62f)
+            }
+            SuiteIcon.USB -> {
+                line(0.5f, 0.86f, 0.5f, 0.16f)
+                line(0.4f, 0.26f, 0.5f, 0.14f)
+                line(0.6f, 0.26f, 0.5f, 0.14f)
+                line(0.5f, 0.64f, 0.26f, 0.44f)
+                drawCircle(color, w * 0.06f, p(0.24f, 0.40f))
+                line(0.5f, 0.54f, 0.74f, 0.38f)
+                drawRoundRect(color, p(0.68f, 0.30f), Size(w * 0.12f, h * 0.12f), CornerRadius(w * 0.02f), stroke)
+                drawCircle(color, w * 0.07f, p(0.5f, 0.86f))
             }
         }
     }

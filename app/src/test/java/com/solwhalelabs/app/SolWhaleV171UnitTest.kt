@@ -21,10 +21,10 @@ import java.io.File
 class SolWhaleV171UnitTest {
     @Test
     fun versionIsV171() {
-        assertEquals("2.3.0", APP_VERSION_LABEL)
+        assertEquals("2.4.0", APP_VERSION_LABEL)
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 23"))
-        assertTrue(gradle.contains("""versionName = "2.3.0""""))
+        assertTrue(gradle.contains("versionCode = 24"))
+        assertTrue(gradle.contains("""versionName = "2.4.0""""))
         assertTrue(gradle.contains("androidx.credentials:credentials:1.3.0"))
         assertTrue(gradle.contains("androidx.credentials:credentials-play-services-auth:1.3.0"))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))

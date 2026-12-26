@@ -27,6 +27,7 @@ class SolWhaleV152UnitTest {
                 "Evil-Twin Wi-Fi Trap" to "Command",
                 "Mic & Camera Tripwire" to "Shield",
                 "Device Shield" to "Core",
+                "USB & Drive Scanner" to "Core",
                 "USB Juice-Jacking Guard" to "Shield",
                 "Fake-Vault Intruder Log" to "Command",
                 "Ghost Radar" to "Command",
@@ -48,7 +49,7 @@ class SolWhaleV152UnitTest {
             ),
             securitySuiteRows.associate { it.title to it.tierBadge },
         )
-        assertEquals(16, protectionRows.size)
+        assertEquals(17, protectionRows.size)
         assertEquals(13, utilityRows.size)
         assertEquals(1, securitySuiteRows.count { it.showsLiveStatus })
         assertEquals("Shield", securitySuiteRows.first { it.showsLiveStatus }.tierBadge)

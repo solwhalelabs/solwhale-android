@@ -19,8 +19,8 @@ class SolWhaleV11UnitTest {
 
     @Test
     fun directory_hasAllEighteenToolsWithAntiHackingSubtitles() {
-        assertEquals(46, ToolDirectory.entries.size)
-        assertEquals(46, ToolDirectory.entries.map { it.id }.toSet().size)
+        assertEquals(47, ToolDirectory.entries.size)
+        assertEquals(47, ToolDirectory.entries.map { it.id }.toSet().size)
         ToolDirectory.entries.forEach {
             assertTrue(it.title.isNotBlank())
             assertTrue(it.subtitle.isNotBlank())
@@ -68,18 +68,18 @@ class SolWhaleV11UnitTest {
 
     @Test
     fun search_blankReturnsAllAndUnknownReturnsEmpty() {
-        assertEquals(46, ToolDirectory.search("").size)
-        assertEquals(46, ToolDirectory.search("   ").size)
+        assertEquals(47, ToolDirectory.search("").size)
+        assertEquals(47, ToolDirectory.search("   ").size)
         assertTrue(ToolDirectory.search("zzqxv").isEmpty())
     }
 
     @Test
     fun categoryFiltering_returnsOnlyToolsInThatCategory() {
-        assertEquals(46, ToolDirectory.inCategory(ToolCategory.ALL).size)
+        assertEquals(47, ToolDirectory.inCategory(ToolCategory.ALL).size)
         val crypto = ToolDirectory.inCategory(ToolCategory.CRYPTO).map { it.id }
         assertEquals(listOf("wallet-drainer-check", "totp-auth", "drainer-sim"), crypto)
         val apps = ToolDirectory.inCategory(ToolCategory.APPS).map { it.id }
-        assertEquals(setOf("nullspy", "passgen", "wifi-radar", "scam-scanner", "qr-detonator", "exif-stripper", "password-leak-check", "device-health-check", "room-sweep", "wiretap-check", "device-shield"), apps.toSet())
+        assertEquals(setOf("nullspy", "passgen", "wifi-radar", "scam-scanner", "qr-detonator", "exif-stripper", "password-leak-check", "device-health-check", "room-sweep", "wiretap-check", "device-shield", "usb-drive-scanner"), apps.toSet())
         val personal = ToolDirectory.inCategory(ToolCategory.PERSONAL).map { it.id }
         assertTrue(personal.containsAll(listOf("nullspy", "wifi-router-check", "breach-check")))
         assertFalse(personal.contains("agency-scanner"))

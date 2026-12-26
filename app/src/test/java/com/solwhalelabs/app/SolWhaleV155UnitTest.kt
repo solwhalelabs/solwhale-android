@@ -64,7 +64,7 @@ class SolWhaleV155UnitTest {
         // Plans overlay and native tool overlay no longer pad the status bar themselves.
         val plansBlock = app.substringAfter("if (showPlans) {").substringBefore("PlansScreen(")
         assertFalse(plansBlock.contains("statusBarsPadding()"))
-        val toolBlock = app.substringAfter("val nativeTool = activeNativeTool").substringBefore("when (nativeTool) {")
+        val toolBlock = app.substringAfterLast("val nativeTool = activeNativeTool").substringBefore("RenderNativeTool(nativeTool)")
         assertFalse(toolBlock.contains("statusBarsPadding()"))
     }
 

@@ -38,6 +38,7 @@ enum class NativeToolKind(val id: String, val title: String) {
     SPOOF_CEO("spoof-ceo", "Spoof-a-CEO Simulator"),
     LIVE_LEAK_XRAY("live-leak-xray", "Live Leak X-Ray"),
     DEVICE_SHIELD("device-shield", "Device Shield"),
+    USB_DRIVE_SCANNER("usb-drive-scanner", "USB & Drive Scanner"),
 }
 
 /** Where a directory entry takes the user. */
@@ -528,6 +529,17 @@ object ToolDirectory {
                 "device admin", "accessibility", "vpn", "extraction", "phone",
             ),
             target = ToolTarget.NativeTool(NativeToolKind.DEVICE_SHIELD),
+        ),
+        ToolEntry(
+            id = "usb-drive-scanner",
+            title = "USB & Drive Scanner",
+            subtitle = "Scan USB-C drives, cables & backups",
+            categories = setOf(ToolCategory.PERSONAL, ToolCategory.APPS),
+            keywords = listOf(
+                "usb", "otg", "usb-c", "drive", "flash", "cable", "hardware", "hid",
+                "badusb", "keyboard", "backup", "iphone", "manifest", "ndjson", "tablet", "scan",
+            ),
+            target = ToolTarget.NativeTool(NativeToolKind.USB_DRIVE_SCANNER),
         ),
     )
 
