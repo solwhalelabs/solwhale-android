@@ -243,8 +243,8 @@ class SolWhaleV161UnitTest {
         val signIn = readText("src/main/java/com/solwhalelabs/app/ui/SignInScreen.kt")
         val app = readText("src/main/java/com/solwhalelabs/app/ui/SolWhaleApp.kt")
 
-        assertTrue(gradle.contains("versionCode = 24"))
-        assertTrue(gradle.contains("""versionName = "2.4.0""""))
+        assertTrue(gradle.contains("versionCode = 25"))
+        assertTrue(gradle.contains("""versionName = "2.5.0""""))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
         assertTrue(app.contains("APP_VERSION_LABEL") && app.contains("BuildConfig.VERSION_NAME"))
 

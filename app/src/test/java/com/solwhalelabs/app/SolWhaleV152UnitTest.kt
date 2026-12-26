@@ -16,41 +16,19 @@ class SolWhaleV152UnitTest {
     fun toolsTab_showsExactTierBadgeBesideEachToolName() {
         assertEquals(
             mapOf(
-                "Room Sweep" to "Shield",
-                "Phone Wiretap Check" to "Core",
-                "Scam Shield" to "Shield",
-                "Shadow Map" to "Command",
-                "Leak Watch" to "Shield",
-                "Data-Broker Takedown" to "Shield",
-                "Panic Wipe" to "Shield",
-                "Stalker Tracker Sweep" to "Shield",
-                "Evil-Twin Wi-Fi Trap" to "Command",
-                "Mic & Camera Tripwire" to "Shield",
                 "Device Shield" to "Core",
                 "USB & Drive Scanner" to "Core",
-                "USB Juice-Jacking Guard" to "Shield",
-                "Fake-Vault Intruder Log" to "Command",
-                "Ghost Radar" to "Command",
-                "Spoof-a-CEO Simulator" to "Command",
-                "Live Leak X-Ray" to "Shield",
+                "Room Sweep" to "Shield",
+                "Tracker Scanner" to "Shield",
                 "PassGen Vault" to "Core",
-                "2FA Authenticator" to "Core",
-                "App Permission Spy" to "Core",
-                "Link Unshortener" to "Core",
+                "Scam Shield" to "Shield",
                 "Photo Cleaner" to "Core",
-                "Hacker's-Eye Dossier" to "Command",
-                "Canary Trap Link" to "Command",
-                "Disguise Mode" to "Command",
-                "Email Tag & Domain Aliases" to "Shield",
-                "Wallet Drainer Simulator" to "Command",
-                "Secret Dead-Drop" to "Command",
-                "Username Ghost Hunter" to "Shield",
-                "Photo GPS X-Ray" to "Core",
+                "Leak Watch" to "Shield",
             ),
             securitySuiteRows.associate { it.title to it.tierBadge },
         )
-        assertEquals(17, protectionRows.size)
-        assertEquals(13, utilityRows.size)
+        assertEquals(4, protectionRows.size)
+        assertEquals(4, utilityRows.size)
         assertEquals(1, securitySuiteRows.count { it.showsLiveStatus })
         assertEquals("Shield", securitySuiteRows.first { it.showsLiveStatus }.tierBadge)
     }

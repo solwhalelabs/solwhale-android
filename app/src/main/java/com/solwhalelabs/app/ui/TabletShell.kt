@@ -70,12 +70,12 @@ data class TabletSidebarSection(
 
 val tabletSidebarSections: List<TabletSidebarSection> = listOf(
     TabletSidebarSection(
-        title = "PROTECTION",
+        title = "HOME",
         items = listOf(
             TabletSidebarItem(
                 id = "tab-home",
                 title = "Overview",
-                subtitle = "Device posture & quick scan",
+                subtitle = "Status & quick actions",
                 icon = SuiteIcon.SHIELD_EYE,
                 destination = TabletDestination.Tab(AppTab.HOME),
             ),
@@ -86,92 +86,71 @@ val tabletSidebarSections: List<TabletSidebarSection> = listOf(
                 icon = SuiteIcon.MAP,
                 destination = TabletDestination.Tab(AppTab.SCAN),
             ),
+        ),
+    ),
+    TabletSidebarSection(
+        title = "DEVICE & NETWORK",
+        items = listOf(
             TabletSidebarItem(
                 id = "device-shield",
                 title = "Device Shield",
-                subtitle = "USB, debug & admin posture",
+                subtitle = "Hardening & Settings checks",
                 icon = SuiteIcon.PHONE,
                 destination = TabletDestination.Tool(NativeToolKind.DEVICE_SHIELD),
             ),
             TabletSidebarItem(
-                id = "wiretap-check",
-                title = "Wiretap Check",
-                subtitle = "Spyware & risky settings",
-                icon = SuiteIcon.TAP,
-                destination = TabletDestination.Tool(NativeToolKind.WIRETAP_CHECK),
-            ),
-            TabletSidebarItem(
-                id = "scam-scanner",
-                title = "Scam Shield",
-                subtitle = "Messages, QR & links",
-                icon = SuiteIcon.SCAM,
-                destination = TabletDestination.Tool(NativeToolKind.SCAM_SCANNER),
-            ),
-        ),
-    ),
-    TabletSidebarSection(
-        title = "USB & NETWORK",
-        items = listOf(
-            TabletSidebarItem(
                 id = "usb-drive-scanner",
                 title = "USB & Drive Scanner",
-                subtitle = "USB-C hardware & drives",
+                subtitle = "USB-C devices & drive check",
                 icon = SuiteIcon.USB,
                 destination = TabletDestination.Tool(NativeToolKind.USB_DRIVE_SCANNER),
             ),
             TabletSidebarItem(
                 id = "room-sweep",
                 title = "Room Sweep",
-                subtitle = "LAN devices & cameras",
+                subtitle = "Local Wi-Fi devices & ports",
                 icon = SuiteIcon.ROOM,
                 destination = TabletDestination.Tool(NativeToolKind.ROOM_SWEEP),
             ),
             TabletSidebarItem(
-                id = "wifi-radar",
-                title = "Wi-Fi Radar",
-                subtitle = "Nearby networks & risk",
-                icon = SuiteIcon.WIFI,
-                destination = TabletDestination.Tool(NativeToolKind.WIFI_RADAR),
-            ),
-            TabletSidebarItem(
-                id = "usb-guard",
-                title = "USB Guard",
-                subtitle = "Charging data access",
-                icon = SuiteIcon.PHONE,
-                destination = TabletDestination.Tool(NativeToolKind.USB_GUARD),
+                id = "stalker-tracker",
+                title = "Tracker Scanner",
+                subtitle = "Separated AirTag & tag sweep",
+                icon = SuiteIcon.CLOCK,
+                destination = TabletDestination.Tool(NativeToolKind.STALKER_TRACKER),
             ),
         ),
     ),
     TabletSidebarSection(
-        title = "VAULT & TOOLS",
+        title = "SECURITY & VAULT",
         items = listOf(
             TabletSidebarItem(
                 id = "passgen",
                 title = "PassGen Vault",
-                subtitle = "Passwords & encrypted vault",
+                subtitle = "Local passwords & 2FA codes",
                 icon = SuiteIcon.KEY,
                 destination = TabletDestination.Tool(NativeToolKind.PASSGEN),
             ),
             TabletSidebarItem(
-                id = "totp-auth",
-                title = "2FA Authenticator",
-                subtitle = "Offline 6-digit codes",
-                icon = SuiteIcon.CLOCK,
-                destination = TabletDestination.Tool(NativeToolKind.TOTP_AUTH),
+                id = "scam-scanner",
+                title = "Scam Shield",
+                subtitle = "Check links, texts & QR codes",
+                icon = SuiteIcon.SCAM,
+                destination = TabletDestination.Tool(NativeToolKind.SCAM_SCANNER),
             ),
             TabletSidebarItem(
                 id = "exif-stripper",
                 title = "Photo Cleaner",
-                subtitle = "Strip EXIF & GPS data",
+                subtitle = "Strip EXIF & GPS metadata",
                 icon = SuiteIcon.PHOTO,
                 destination = TabletDestination.Tool(NativeToolKind.EXIF_STRIPPER),
             ),
             TabletSidebarItem(
-                id = "tab-apps",
-                title = "All Tools",
-                subtitle = "Full on-device toolkit",
-                icon = SuiteIcon.DOC,
-                destination = TabletDestination.Tab(AppTab.APPS),
+                id = "leak-watch",
+                title = "Leak Watch",
+                subtitle = "Check exposed emails & leaks",
+                icon = SuiteIcon.LEAK,
+                destination = TabletDestination.Tool(NativeToolKind.LEAK_WATCH),
             ),
         ),
     ),
@@ -205,12 +184,12 @@ fun resolveActiveSidebarId(
     if (activeNativeTool != null) {
         val direct = tabletSidebarSections.flatMap { it.items }
             .firstOrNull { (it.destination as? TabletDestination.Tool)?.tool == activeNativeTool }
-        return direct?.id ?: "tab-apps"
+        return direct?.id ?: ""
     }
     return when (activeTab) {
         AppTab.HOME -> "tab-home"
         AppTab.SCAN -> "tab-scan"
-        AppTab.APPS -> "tab-apps"
+        AppTab.APPS -> ""
         AppTab.ACCOUNT -> "tab-account"
     }
 }

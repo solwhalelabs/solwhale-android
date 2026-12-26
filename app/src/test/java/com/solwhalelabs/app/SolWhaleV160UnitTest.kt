@@ -35,7 +35,7 @@ class SolWhaleV160UnitTest {
             assertFalse(it, src(it).contains("glyphColor = ToolsPalette.White"))
         }
         assertEquals(
-            listOf(ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Blue, ToolsPalette.Teal, ToolsPalette.Amber, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Teal, ToolsPalette.Blue, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Blue, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Violet, ToolsPalette.Blue, ToolsPalette.Teal),
+            listOf(ToolsPalette.Teal, ToolsPalette.Blue, ToolsPalette.Blue, ToolsPalette.Blue, ToolsPalette.Violet, ToolsPalette.Amber, ToolsPalette.Violet, ToolsPalette.Blue),
             securitySuiteRows.map { it.tileColor },
         )
     }
@@ -46,10 +46,10 @@ class SolWhaleV160UnitTest {
         assertTrue(home.contains("ambientTopGlow()"))
         assertTrue(home.contains("HeroStatusCard("))
         assertTrue(home.contains(".size(88.dp)"))
-        assertTrue(home.contains("\"Run Quick Check\""))
-        assertTrue(home.contains("ToolDirectory.byId(\"wiretap-check\")"))
+        assertTrue(home.contains("\"Check device\""))
+        assertTrue(home.contains("ToolDirectory.byId(\"device-shield\")"))
         assertTrue(home.contains("homeQuickActions.chunked(2)"))
-        assertEquals(listOf("Scan a link", "Room Sweep", "Wiretap Check", "PassGen"), homeQuickActions.map { it.title })
+        assertEquals(listOf("Scan a link", "Room Sweep", "Device Shield", "PassGen"), homeQuickActions.map { it.title })
         assertTrue(home.contains("SectionLabel(\"Recent activity\")"))
         assertTrue(home.contains("recent.take(3)"))
         assertTrue(home.contains("\"See all\""))
@@ -91,7 +91,7 @@ class SolWhaleV160UnitTest {
     fun tools_isCalmCatalogueWithoutGlow() {
         val apps = src("AppsScreen.kt")
         assertFalse(apps.contains("ambientTopGlow"))
-        listOf("strings.toolsProtectionGroup", "strings.toolsUtilitiesGroup", "\"More from SolWhale\"", "visibleToolLockBadge(row.tierBadge, activeTier)").forEach { assertTrue(it, apps.contains(it)) }
+        listOf("SectionLabel(\"Device & Network\")", "SectionLabel(\"Security & Vault\")", "\"More from SolWhale\"", "visibleToolLockBadge(row.tierBadge, activeTier)").forEach { assertTrue(it, apps.contains(it)) }
     }
 
     @Test

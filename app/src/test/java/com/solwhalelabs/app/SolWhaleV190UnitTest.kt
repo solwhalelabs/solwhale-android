@@ -45,10 +45,10 @@ class SolWhaleV190UnitTest {
 
     @Test
     fun versionManifestAliasesAndDirectoryConfiguredForV190() {
-        assertEquals("2.4.0", APP_VERSION_LABEL)
+        assertEquals("2.5.0", APP_VERSION_LABEL)
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 24"))
-        assertTrue(gradle.contains("""versionName = "2.4.0""""))
+        assertTrue(gradle.contains("versionCode = 25"))
+        assertTrue(gradle.contains("""versionName = "2.5.0""""))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
 
         val manifest = File("src/main/AndroidManifest.xml").readText()
@@ -66,7 +66,7 @@ class SolWhaleV190UnitTest {
 
         val allIds = (protectionRows + utilityRows).map { it.toolId }.toSet()
         listOf("disguise-mode", "burner-aliases", "usb-guard", "intruder-log", "drainer-sim").forEach { id ->
-            assertTrue("Missing Tools row: $id", id in allIds)
+            assertNotNull("Missing directory entry: $id", ToolDirectory.byId(id))
             assertNotNull("Missing ToolDirectory entry: $id", ToolDirectory.byId(id))
         }
         assertTrue(

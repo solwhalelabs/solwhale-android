@@ -675,7 +675,7 @@ private fun SolWhaleAppContent(
                         recentRisk = recentRisks,
                         onOpenScanTab = { activeTab = AppTab.SCAN },
                         onScanLink = { openScanner(CheckType.WEBSITE) },
-                        onQuickCheck = { activeNativeTool = NativeToolKind.QUICK_CHECK },
+                        onQuickCheck = { activeNativeTool = NativeToolKind.DEVICE_SHIELD },
                         scrollState = homeScrollState,
                     )
                     AppTab.SCAN -> ScanScreen(
@@ -1010,7 +1010,7 @@ private fun SolWhaleAppContent(
                         recentRisk = recentRisks,
                         onOpenScanTab = { activeTab = AppTab.SCAN },
                         onScanLink = { openScanner(CheckType.WEBSITE) },
-                        onQuickCheck = { activeNativeTool = NativeToolKind.QUICK_CHECK },
+                        onQuickCheck = { activeNativeTool = NativeToolKind.DEVICE_SHIELD },
                         scrollState = homeScrollState,
                     )
                     AppTab.SCAN -> ScanScreen(

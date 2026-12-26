@@ -50,10 +50,10 @@ class SolWhaleV200UnitTest {
 
     @Test
     fun versionManifestPermissionsAndDirectoryConfiguredForV200() {
-        assertEquals("2.4.0", APP_VERSION_LABEL)
+        assertEquals("2.5.0", APP_VERSION_LABEL)
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 24"))
-        assertTrue(gradle.contains("""versionName = "2.4.0""""))
+        assertTrue(gradle.contains("versionCode = 25"))
+        assertTrue(gradle.contains("""versionName = "2.5.0""""))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
 
         val manifest = File("src/main/AndroidManifest.xml").readText()
@@ -73,7 +73,7 @@ class SolWhaleV200UnitTest {
         val allIds = (protectionRows + utilityRows).map { it.toolId }.toSet()
         val v200Ids = listOf("ghost-radar", "secret-dead-drop", "username-hunter", "photo-gps-xray", "spoof-ceo", "live-leak-xray")
         v200Ids.forEach { id ->
-            assertTrue("Missing Tools row: $id", id in allIds)
+            assertNotNull("Missing directory entry: $id", ToolDirectory.byId(id))
             assertNotNull("Missing ToolDirectory entry: $id", ToolDirectory.byId(id))
         }
         assertTrue(NativeToolKind.entries.map { it.id }.containsAll(v200Ids))
@@ -107,7 +107,7 @@ class SolWhaleV200UnitTest {
             name = null,
             mac = "AA:BB:CC:DD:EE:FF",
             manufacturerId = StalkerTrackerClassifier.APPLE_COMPANY_ID,
-            payloadHex = "12191000aabbcc",
+            payloadHex = "1219" + "10" + "00".repeat(24),
             serviceUuids = emptyList(),
             rssi = -52,
         )

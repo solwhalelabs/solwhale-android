@@ -125,7 +125,12 @@ fun StalkerTrackerScreen(
             private fun handleResult(result: ScanResult) {
                 try {
                     val record = result.scanRecord ?: return
-                    val uuids = record.serviceUuids?.map { it.uuid.toString() }.orEmpty()
+                    val serviceData = record.serviceData.orEmpty()
+                    val uuids = (record.serviceUuids?.map { it.uuid.toString() }.orEmpty() +
+                        serviceData.keys.map { it.uuid.toString() }).distinct()
+                    val serviceDataHex = serviceData.entries.associate {
+                        it.key.uuid.toString() to StalkerTrackerClassifier.bytesToHex(it.value)
+                    }
                     val mfgData = record.manufacturerSpecificData
                     // NEVER call result.device?.name — requires BLUETOOTH_CONNECT on Android 12+
                     val safeName = record.deviceName
@@ -142,6 +147,7 @@ fun StalkerTrackerScreen(
                                 serviceUuids = uuids,
                                 rssi = result.rssi,
                                 deviceId = safeAddr,
+                            serviceDataHex = serviceDataHex,
                             )
                             if (matched != null) break
                         }
@@ -154,6 +160,7 @@ fun StalkerTrackerScreen(
                             serviceUuids = uuids,
                             rssi = result.rssi,
                             deviceId = safeAddr,
+                            serviceDataHex = serviceDataHex,
                         )
                     }
                     if (matched != null) {
@@ -203,9 +210,9 @@ fun StalkerTrackerScreen(
             delay(15_000L)
             stopScan()
             statusMessage = if (trackers.isEmpty()) {
-                "Sweep complete. No nearby Bluetooth trackers were spotted."
+                "No separated trackers found"
             } else {
-                "Sweep complete. Spotted ${trackers.size} nearby Bluetooth tracker${if (trackers.size == 1) "" else "s"}."
+                "${trackers.size} separated tracker${if (trackers.size == 1) "" else "s"} found"
             }
         }
     }
@@ -230,7 +237,7 @@ fun StalkerTrackerScreen(
             .fillMaxSize()
             .background(SolWhaleColors.Canvas),
     ) {
-        NativeToolTopBar(title = "Stalker Tracker Sweep", onClose = onClose)
+        NativeToolTopBar(title = "Tracker Scanner", onClose = onClose)
 
         Column(
             modifier = Modifier
@@ -249,16 +256,10 @@ fun StalkerTrackerScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "Nearby Bluetooth trackers",
+                    text = "Separated item trackers",
                     color = SolWhaleColors.TextPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = "Sweeps on-device for AirTag, SmartTag, Tile, Chipolo, Pebblebee, and Google Find My trackers around you. Nothing leaves your phone.",
-                    color = SolWhaleColors.TextSecondary,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
                 )
                 Spacer(Modifier.height(4.dp))
                 Row(
@@ -268,7 +269,7 @@ fun StalkerTrackerScreen(
                     Button(
                         onClick = {
                             if (!hasShieldAccess) {
-                                onRequireShield("Stalker Tracker Sweep")
+                                onRequireShield("Tracker Scanner")
                                 return@Button
                             }
                             if (scanning) {
@@ -372,9 +373,9 @@ fun StalkerTrackerScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text("All clear in this sweep", color = ToolsPalette.ProtectedEmerald, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("No separated trackers found", color = ToolsPalette.ProtectedEmerald, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "No nearby AirTag, SmartTag, Tile, Chipolo, Pebblebee, or Google Find My trackers responded. If you feel followed, move to a second location and run another sweep.",
+                        "Nearby phones and AirPods are ignored.",
                         color = SolWhaleColors.TextSecondary,
                         fontSize = 13.sp,
                         lineHeight = 18.sp,

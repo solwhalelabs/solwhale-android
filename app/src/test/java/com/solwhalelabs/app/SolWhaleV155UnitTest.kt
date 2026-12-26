@@ -71,7 +71,7 @@ class SolWhaleV155UnitTest {
     @Test
     fun home_usesVibrantSolidIconTiles() {
         assertEquals(
-            listOf(ToolsPalette.Blue, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Violet),
+            listOf(ToolsPalette.Blue, ToolsPalette.Blue, ToolsPalette.Teal, ToolsPalette.Violet),
             homeQuickActions.map { it.tileColor },
         )
         assertTrue(home.contains("homeQuickActions.chunked(2)"))

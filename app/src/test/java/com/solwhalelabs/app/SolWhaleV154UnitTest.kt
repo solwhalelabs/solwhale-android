@@ -76,7 +76,7 @@ class SolWhaleV154UnitTest {
         assertTrue(app.contains("APP_VERSION_LABEL") && app.contains("BuildConfig.VERSION_NAME"))
         assertEquals(Color(0xFF6EA8FF), ToolsPalette.ElectricBlue)
         assertEquals(
-            listOf(ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Blue, ToolsPalette.Teal, ToolsPalette.Amber, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Teal, ToolsPalette.Blue, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Blue, ToolsPalette.Amber, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Blue, ToolsPalette.Teal, ToolsPalette.Violet, ToolsPalette.Violet, ToolsPalette.Blue, ToolsPalette.Teal),
+            listOf(ToolsPalette.Teal, ToolsPalette.Blue, ToolsPalette.Blue, ToolsPalette.Blue, ToolsPalette.Violet, ToolsPalette.Amber, ToolsPalette.Violet, ToolsPalette.Blue),
             securitySuiteRows.map { it.tileColor },
         )
         val manifest = File("src/main/AndroidManifest.xml").readText()

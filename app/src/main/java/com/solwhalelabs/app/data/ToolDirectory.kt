@@ -392,8 +392,8 @@ object ToolDirectory {
         ),
         ToolEntry(
             id = "stalker-tracker",
-            title = "Stalker Tracker Sweep",
-            subtitle = "Spot nearby AirTags, SmartTags & Tile trackers",
+            title = "Tracker Scanner",
+            subtitle = "Separated AirTag & tag sweep",
             categories = setOf(ToolCategory.PERSONAL),
             keywords = listOf("tracker", "airtag", "smarttag", "tile", "chipolo", "bluetooth", "stalker"),
             target = ToolTarget.NativeTool(NativeToolKind.STALKER_TRACKER),
@@ -550,10 +550,27 @@ object ToolDirectory {
         "Try: check if my email leaked\u2026",
     )
 
+    /** The Core 8 tools shown on the Tools tab, search sheet, and tablet sidebar (v2.5.0). */
+    val coreToolIds: List<String> = listOf(
+        "device-shield",
+        "usb-drive-scanner",
+        "room-sweep",
+        "stalker-tracker",
+        "passgen",
+        "scam-scanner",
+        "exif-stripper",
+        "leak-watch",
+    )
+
+    val listedEntries: List<ToolEntry> = coreToolIds.mapNotNull { id -> entries.firstOrNull { it.id == id } }
+
     fun byId(id: String): ToolEntry? = entries.firstOrNull { it.id == id }
 
     fun inCategory(category: ToolCategory): List<ToolEntry> =
         if (category == ToolCategory.ALL) entries else entries.filter { category in it.categories }
+
+    fun listedInCategory(category: ToolCategory): List<ToolEntry> =
+        if (category == ToolCategory.ALL) listedEntries else listedEntries.filter { category in it.categories }
 
     private fun normalise(text: String): String =
         text.lowercase().replace('\u2019', '\'').trim().replace(Regex("\\s+"), " ")

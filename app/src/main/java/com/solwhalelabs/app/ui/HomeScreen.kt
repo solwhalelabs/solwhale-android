@@ -177,7 +177,7 @@ fun HomeScreen(
     recentRisk: Map<String, Boolean> = emptyMap(),
     onOpenScanTab: () -> Unit = {},
     onScanLink: () -> Unit = {},
-    onQuickCheck: () -> Unit = { ToolDirectory.byId("wiretap-check")?.let(onOpenTool) },
+    onQuickCheck: () -> Unit = { ToolDirectory.byId("device-shield")?.let(onOpenTool) },
     scrollState: ScrollState = rememberScrollState(),
 ) {
     val state = homeProtectionState(scamShieldOn, lastDeviceExposure)
@@ -370,7 +370,7 @@ private fun HeroStatusCard(
                 .clickable(onClick = onQuickCheck),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Run Quick Check", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("Check device", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -637,7 +637,7 @@ private fun ToolSheet(
                         Spacer(modifier = Modifier.height(6.dp))
                     }
                 }
-                items(ToolDirectory.inCategory(category), key = { it.id }) { tool ->
+                items(ToolDirectory.listedInCategory(category), key = { it.id }) { tool ->
                     ToolCard(tool = tool, onClick = { onOpenTool(tool) })
                 }
             }
@@ -657,6 +657,6 @@ internal data class HomeQuickAction(
 internal val homeQuickActions: List<HomeQuickAction> = listOf(
     HomeQuickAction(null, "Scan a link", "Websites, email & wallets", SuiteIcon.LINK, ToolsPalette.Blue),
     HomeQuickAction("room-sweep", "Room Sweep", "Hidden cameras & Wi-Fi", SuiteIcon.ROOM, ToolsPalette.Blue),
-    HomeQuickAction("wiretap-check", "Wiretap Check", "Taps, spyware & settings", SuiteIcon.TAP, ToolsPalette.Amber),
+    HomeQuickAction("device-shield", "Device Shield", "Hardening & Settings checks", SuiteIcon.SHIELD_EYE, ToolsPalette.Teal),
     HomeQuickAction("passgen", "PassGen", "Passwords & leak check", SuiteIcon.KEY, ToolsPalette.Violet),
 )

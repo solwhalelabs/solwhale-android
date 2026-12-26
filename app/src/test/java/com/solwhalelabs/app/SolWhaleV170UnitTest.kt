@@ -79,13 +79,13 @@ class SolWhaleV170UnitTest {
 
     @Test
     fun versionLabelIsV170AndAll8ToolsWired() {
-        assertEquals("2.4.0", APP_VERSION_LABEL)
+        assertEquals("2.5.0", APP_VERSION_LABEL)
         val shadow = ToolDirectory.byId("shadow-map")
         assertNotNull(shadow)
         assertEquals(ToolTarget.NativeTool(NativeToolKind.SHADOW_MAP), shadow!!.target)
         val allIds = (protectionRows + utilityRows).map { it.toolId }.toSet()
         for (id in listOf("shadow-map", "passgen", "leak-watch", "panic-wipe", "permission-spy", "totp-auth", "link-unshortener", "data-brokers")) {
-            assertTrue("Missing tool row: $id", id in allIds)
+            assertNotNull("Missing directory entry: $id", ToolDirectory.byId(id))
             assertNotNull("Missing ToolDirectory entry: $id", ToolDirectory.byId(id))
         }
     }

@@ -70,10 +70,10 @@ class SolWhaleV141UnitTest {
 
     @Test
     fun toolsTab_isCleanFourTwoTwoWithLivePillOnlyOnScamShield() {
-        assertEquals(17, protectionRows.size)
-        assertEquals(listOf("Room Sweep", "Phone Wiretap Check", "Scam Shield", "Shadow Map", "Leak Watch", "Data-Broker Takedown", "Panic Wipe", "Stalker Tracker Sweep", "Evil-Twin Wi-Fi Trap", "Mic & Camera Tripwire", "Device Shield", "USB & Drive Scanner", "USB Juice-Jacking Guard", "Fake-Vault Intruder Log", "Ghost Radar", "Spoof-a-CEO Simulator", "Live Leak X-Ray"), protectionRows.map { it.title })
-        assertEquals(13, utilityRows.size)
-        assertEquals(listOf("PassGen Vault", "2FA Authenticator", "App Permission Spy", "Link Unshortener", "Photo Cleaner", "Hacker's-Eye Dossier", "Canary Trap Link", "Disguise Mode", "Email Tag & Domain Aliases", "Wallet Drainer Simulator", "Secret Dead-Drop", "Username Ghost Hunter", "Photo GPS X-Ray"), utilityRows.map { it.title })
+        assertEquals(4, protectionRows.size)
+        assertEquals(listOf("Device Shield", "USB & Drive Scanner", "Room Sweep", "Tracker Scanner"), protectionRows.map { it.title })
+        assertEquals(4, utilityRows.size)
+        assertEquals(listOf("PassGen Vault", "Scam Shield", "Photo Cleaner", "Leak Watch"), utilityRows.map { it.title })
         assertEquals(1, securitySuiteRows.count { it.showsLiveStatus })
         assertEquals("scam-scanner", securitySuiteRows.first { it.showsLiveStatus }.toolId)
 

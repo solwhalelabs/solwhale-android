@@ -177,7 +177,7 @@ class SolWhaleV240UnitTest {
         assertTrue(isTabletLayout(840))
         assertTrue(isTabletLayout(1280))
 
-        assertEquals(listOf("PROTECTION", "USB & NETWORK", "VAULT & TOOLS", "ACCOUNT"), tabletSidebarSections.map { it.title })
+        assertEquals(listOf("HOME", "DEVICE & NETWORK", "SECURITY & VAULT", "ACCOUNT"), tabletSidebarSections.map { it.title })
         val allIds = tabletSidebarSections.flatMap { it.items }.map { it.id }
         assertEquals(allIds.size, allIds.toSet().size)
         assertTrue("usb-drive-scanner" in allIds)
@@ -185,16 +185,16 @@ class SolWhaleV240UnitTest {
 
         assertEquals("tab-home", resolveActiveSidebarId(AppTab.HOME, null, false))
         assertEquals("usb-drive-scanner", resolveActiveSidebarId(AppTab.HOME, NativeToolKind.USB_DRIVE_SCANNER, false))
-        assertEquals("tab-apps", resolveActiveSidebarId(AppTab.HOME, NativeToolKind.GHOST_RADAR, false))
+        assertEquals("", resolveActiveSidebarId(AppTab.HOME, NativeToolKind.GHOST_RADAR, false))
         assertEquals("plans", resolveActiveSidebarId(AppTab.HOME, null, true))
     }
 
     @Test
     fun v240_manifestDirectoryAndVersionAreWired() {
-        assertEquals("2.4.0", APP_VERSION_LABEL)
+        assertEquals("2.5.0", APP_VERSION_LABEL)
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 24"))
-        assertTrue(gradle.contains("""versionName = "2.4.0""""))
+        assertTrue(gradle.contains("versionCode = 25"))
+        assertTrue(gradle.contains("""versionName = "2.5.0""""))
 
         val manifest = File("src/main/AndroidManifest.xml").readText()
         assertTrue(manifest.contains("""android.hardware.usb.host""""))
