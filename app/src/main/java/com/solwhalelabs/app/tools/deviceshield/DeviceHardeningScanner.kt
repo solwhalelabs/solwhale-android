@@ -444,18 +444,58 @@ object DeviceHardeningScanner {
 }
 
 /** Short manual steps the user ticks off. Stored only on this phone. */
-data class LockdownItem(val id: String, val label: String, val settings: ShieldSettings)
+data class LockdownItem(
+    val id: String,
+    val label: String,
+    val settings: ShieldSettings,
+    val toggleGuide: String = "",
+)
 
 object LockdownChecklist {
     val items: List<LockdownItem> = listOf(
-        LockdownItem("usb_locked", "Block USB while locked", ShieldSettings.SECURITY),
-        LockdownItem("revoke_debug", "Revoke USB debugging keys", ShieldSettings.DEVELOPER),
-        LockdownItem("backup_encrypted", "Encrypt computer backups", ShieldSettings.NONE),
-        LockdownItem("review_admins", "Remove unknown admin apps", ShieldSettings.SECURITY),
+        LockdownItem(
+            id = "usb_locked",
+            label = "Block USB while locked",
+            settings = ShieldSettings.SECURITY,
+            toggleGuide = "USB preferences → Charging only",
+        ),
+        LockdownItem(
+            id = "revoke_debug",
+            label = "Revoke USB debugging keys",
+            settings = ShieldSettings.DEVELOPER,
+            toggleGuide = "Developer options → Revoke USB debugging",
+        ),
+        LockdownItem(
+            id = "backup_encrypted",
+            label = "Encrypt computer backups",
+            settings = ShieldSettings.NONE,
+            toggleGuide = "Finder/iTunes → Encrypt local backup",
+        ),
+        LockdownItem(
+            id = "review_admins",
+            label = "Remove unknown admin apps",
+            settings = ShieldSettings.SECURITY,
+            toggleGuide = "Device admin apps → Disable unknown",
+        ),
     )
 
     fun progressLabel(done: Set<String>): String {
         val n = items.count { it.id in done }
         return "$n of ${items.size} done"
+    }
+
+    /** Returns checklist IDs whose real on-device state is now locked/resolved. */
+    fun autoResolvedIds(report: DeviceShieldReport): Set<String> {
+        val byCheck = report.rows.associateBy { it.check }
+        val resolved = linkedSetOf<String>()
+        val usbOk = byCheck[ShieldCheck.USB_DEBUGGING]?.tone == ShieldTone.GOOD
+        val wifiDebugOk = byCheck[ShieldCheck.WIRELESS_DEBUGGING]?.tone == ShieldTone.GOOD
+        if (usbOk && wifiDebugOk) {
+            resolved += "revoke_debug"
+        }
+        if (byCheck[ShieldCheck.DEVICE_ADMINS]?.tone == ShieldTone.GOOD) {
+            resolved += "review_admins"
+        }
+        return resolved
     }
 }

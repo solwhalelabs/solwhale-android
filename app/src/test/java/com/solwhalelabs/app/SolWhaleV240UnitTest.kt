@@ -191,10 +191,10 @@ class SolWhaleV240UnitTest {
 
     @Test
     fun v240_manifestDirectoryAndVersionAreWired() {
-        assertEquals("2.6.0", APP_VERSION_LABEL)
+        assertEquals("2.7.0", APP_VERSION_LABEL)
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 26"))
-        assertTrue(gradle.contains("""versionName = "2.6.0""""))
+        assertTrue(gradle.contains("versionCode = 27"))
+        assertTrue(gradle.contains("""versionName = "2.7.0""""))
 
         val manifest = File("src/main/AndroidManifest.xml").readText()
         assertTrue(manifest.contains("""android.hardware.usb.host""""))

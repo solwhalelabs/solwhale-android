@@ -255,4 +255,63 @@ class SolWhaleDeviceShieldUnitTest {
             }
         }
     }
+
+    @Test
+    fun lockdownChecklist_autoResolvesWhenDebuggingAndAdminsLocked() {
+        val clean = DeviceHardeningScanner.evaluate(
+            DeviceShieldInput(
+                adbEnabled = 0,
+                wirelessDebugging = 0,
+                developerOptions = 0,
+                screenLockSet = true,
+                caAliases = emptyList(),
+                deviceAdmins = emptyList(),
+                accessibilityServices = emptyList(),
+                vpnActive = true,
+            ),
+        )
+        val resolved = LockdownChecklist.autoResolvedIds(clean)
+        assertTrue("revoke_debug" in resolved)
+        assertTrue("review_admins" in resolved)
+        assertFalse("backup_encrypted" in resolved)
+
+        val exposed = DeviceHardeningScanner.evaluate(
+            DeviceShieldInput(
+                adbEnabled = 1,
+                wirelessDebugging = 0,
+                developerOptions = 1,
+                screenLockSet = true,
+                caAliases = emptyList(),
+                deviceAdmins = listOf("com.example.admin"),
+                accessibilityServices = emptyList(),
+                vpnActive = false,
+            ),
+        )
+        assertTrue(LockdownChecklist.autoResolvedIds(exposed).isEmpty())
+    }
+
+    @Test
+    fun lockdownChecklist_everyItemHasShortToggleGuideAndMarkDoneIsIdempotent() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = LockdownChecklistPrefs(ctx)
+        for (item in LockdownChecklist.items) {
+            assertTrue("Missing toggle guide for ${item.id}", item.toggleGuide.isNotBlank())
+        }
+        val first = prefs.markDone("backup_encrypted")
+        val second = prefs.markDone("backup_encrypted")
+        assertTrue("backup_encrypted" in first)
+        assertEquals(first, second)
+    }
+
+    @Test
+    fun deviceShieldScreen_showsFixAllAndFixPills() {
+        rule.setContent {
+            SolWhaleTheme {
+                DeviceShieldToolScreen(onClose = {})
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("Fix All").assertExists()
+        assertTrue(rule.onAllNodesWithText("Fix").fetchSemanticsNodes().size >= 4)
+    }
 }

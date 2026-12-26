@@ -63,7 +63,9 @@ import com.solwhalelabs.app.ui.HudPulsingDot
 import com.solwhalelabs.app.ui.OrbitalRadarCore
 import kotlinx.coroutines.Job
 import com.solwhalelabs.app.tools.roomsweep.SpikeLevel
+import androidx.compose.ui.text.style.TextOverflow
 import com.solwhalelabs.app.tools.wifiradar.LanValidator
+import com.solwhalelabs.app.tools.wifiradar.WifiRouterCheckEngine
 import com.solwhalelabs.app.ui.GroupDivider
 import com.solwhalelabs.app.ui.GroupedContainer
 import com.solwhalelabs.app.ui.SectionLabel
@@ -115,6 +117,7 @@ private fun CameraAndRouterPanel(
 ) {
     val context = LocalContext.current
     val initialSnapshot = remember { RoomSweepEngine.inspectNetwork(context) }
+    var wifiSnap by remember { mutableStateOf(WifiRouterCheckEngine.captureLiveSnapshot(context)) }
     val scope = rememberCoroutineScope()
     var scanning by remember { mutableStateOf(false) }
     var liveProgress by remember { mutableStateOf<RoomSweepProgress?>(null) }
@@ -142,6 +145,7 @@ private fun CameraAndRouterPanel(
             return
         }
         error = null
+        wifiSnap = WifiRouterCheckEngine.captureLiveSnapshot(context)
         val snapshot = RoomSweepEngine.inspectNetwork(context)
         val ip = snapshot.localIp
         if (ip == null || !LanValidator.isRfc1918LanIp(ip)) {
@@ -169,6 +173,53 @@ private fun CameraAndRouterPanel(
         }
     }
 
+    val ssidLabel = wifiSnap.ssid
+        ?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+        ?: if (wifiSnap.isWifi) "Wi-Fi" else "Offline"
+    val encryptionLabel = if (wifiSnap.isWifi) wifiSnap.securityLabel else "No Wi-Fi"
+    val encryptionAccent = if (wifiSnap.isWifi && !wifiSnap.isOpenOrWeak) {
+        SolWhaleColors.HudEmerald
+    } else if (wifiSnap.isOpenOrWeak) {
+        SolWhaleColors.HudRose
+    } else {
+        SolWhaleColors.HudAmber
+    }
+    val gatewayLabel = (wifiSnap.gatewayIp ?: initialSnapshot.gatewayIp)
+        ?.takeIf { it.isNotBlank() }
+        ?.let { "GW $it" }
+        ?: "No GW"
+
+    HudGlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 16.dp,
+        accent = SolWhaleColors.HudSky,
+        borderAlpha = 0.24f,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HudPulsingDot(
+                color = if (wifiSnap.isWifi) SolWhaleColors.HudEmerald else SolWhaleColors.HudAmber,
+                size = 6.dp,
+            )
+            Text(
+                text = ssidLabel,
+                color = SolWhaleColors.TextPrimary,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            HudMonoChip(text = encryptionLabel, accent = encryptionAccent)
+            HudMonoChip(text = gatewayLabel, accent = SolWhaleColors.HudSky)
+        }
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -179,11 +230,7 @@ private fun CameraAndRouterPanel(
             accent = SolWhaleColors.HudSky,
         )
         CompactAction(
-            label = when {
-                scanning -> "Stop"
-                result == null -> "Start sweep"
-                else -> "Sweep again"
-            },
+            label = if (scanning) "Stop" else "Run Room Sweep",
             enabled = true,
             loading = false,
             onClick = { start() },
@@ -295,7 +342,6 @@ private fun CameraAndRouterPanel(
             }
         }
     }
-    RouterHardeningChecklistCard(gatewayIp = initialSnapshot.gatewayIp)
 }
 
 @Composable

@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Thin monochrome line icons drawn on Canvas (no icon dependency needed). */
-enum class Glyph { PLUS, ARROW_UP, ARROW_RIGHT, BACK, RELOAD, SHARE, HOME, SCAN, APPS, ACCOUNT, SHIELD, CLOSE, X_LOGO }
+enum class Glyph { PLUS, ARROW_UP, ARROW_RIGHT, BACK, RELOAD, SHARE, HOME, SCAN, APPS, ACCOUNT, SHIELD, CLOSE, X_LOGO, SOUND, STOP }
 
 @Composable
 fun LineIcon(
@@ -146,6 +146,45 @@ fun LineIcon(
             Glyph.X_LOGO -> {
                 drawLine(tint, p(0.16f, 0.12f), p(0.84f, 0.88f), sw * 1.3f, StrokeCap.Butt)
                 drawLine(tint, p(0.84f, 0.12f), p(0.16f, 0.88f), sw * 1.3f, StrokeCap.Butt)
+            }
+            Glyph.SOUND -> {
+                val cone = Path().apply {
+                    moveTo(w * 0.14f, h * 0.38f)
+                    lineTo(w * 0.30f, h * 0.38f)
+                    lineTo(w * 0.50f, h * 0.20f)
+                    lineTo(w * 0.50f, h * 0.80f)
+                    lineTo(w * 0.30f, h * 0.62f)
+                    lineTo(w * 0.14f, h * 0.62f)
+                    close()
+                }
+                drawPath(cone, tint, style = stroke)
+                drawArc(
+                    color = tint,
+                    startAngle = -42f,
+                    sweepAngle = 84f,
+                    useCenter = false,
+                    topLeft = p(0.46f, 0.30f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.26f, h * 0.40f),
+                    style = stroke,
+                )
+                drawArc(
+                    color = tint,
+                    startAngle = -45f,
+                    sweepAngle = 90f,
+                    useCenter = false,
+                    topLeft = p(0.54f, 0.16f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.36f, h * 0.68f),
+                    style = stroke,
+                )
+            }
+            Glyph.STOP -> {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = p(0.24f, 0.24f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.52f, h * 0.52f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.12f, h * 0.12f),
+                    style = stroke,
+                )
             }
         }
     }

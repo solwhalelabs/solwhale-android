@@ -192,7 +192,8 @@ class SolWhaleComposeSmokeTest {
             }
         }
         rule.waitForIdle()
-        rule.onNodeWithText("Scan network").assertExists()
+        rule.onNodeWithText("Run Room Sweep").assertExists()
+        rule.onNodeWithText("Scan network").assertDoesNotExist()
     }
 
     @Test

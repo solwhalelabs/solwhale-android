@@ -109,6 +109,21 @@ internal fun openShieldSettings(context: Context, target: ShieldSettings) {
     }
 }
 
+private fun openLockdownItemSettings(context: Context, item: LockdownItem) {
+    if (item.id == "review_admins") {
+        val openedAdmin = try {
+            context.startActivity(
+                Intent("android.settings.DEVICE_ADMIN_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            true
+        } catch (_: Exception) {
+            false
+        }
+        if (openedAdmin) return
+    }
+    openShieldSettings(context, item.settings)
+}
+
 private fun iconFor(check: ShieldCheck): Pair<SuiteIcon, Color> = when (check) {
     ShieldCheck.USB_DEBUGGING -> SuiteIcon.PHONE to SolWhaleColors.HudCyan
     ShieldCheck.WIRELESS_DEBUGGING -> SuiteIcon.WIFI to SolWhaleColors.HudSky
@@ -151,6 +166,9 @@ fun DeviceShieldToolScreen(
     val checklistPrefs = remember { LockdownChecklistPrefs(context) }
     var done by remember { mutableStateOf(checklistPrefs.doneIds()) }
     var scanJob by remember { mutableStateOf<Job?>(null) }
+    var guidedQueue by remember { mutableStateOf<List<LockdownItem>>(emptyList()) }
+    var guidedIndex by remember { mutableStateOf(0) }
+    var awaitingSettingsReturn by remember { mutableStateOf(false) }
 
     fun runDeepScan() {
         scanJob?.cancel()
@@ -168,6 +186,25 @@ fun DeviceShieldToolScreen(
             if (result != null) {
                 report = result
                 onCompleted(result.attentionCount)
+                if (awaitingSettingsReturn) {
+                    awaitingSettingsReturn = false
+                    val resolved = LockdownChecklist.autoResolvedIds(result)
+                    if (resolved.isNotEmpty()) {
+                        done = checklistPrefs.markDone(resolved)
+                        if (guidedQueue.isNotEmpty()) {
+                            val currentItem = guidedQueue.getOrNull(guidedIndex)
+                            if (currentItem != null && currentItem.id in done) {
+                                val nextIdx = guidedQueue.indexOfFirst { it.id !in done }
+                                if (nextIdx >= 0) {
+                                    guidedIndex = nextIdx
+                                } else {
+                                    guidedQueue = emptyList()
+                                    guidedIndex = 0
+                                }
+                            }
+                        }
+                    }
+                }
             }
             scanning = false
         }
@@ -192,12 +229,13 @@ fun DeviceShieldToolScreen(
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(SolWhaleColors.Canvas)
             .futuristicAmbientGlow(0.85f, SolWhaleColors.HudCyan),
     ) {
+        Column(modifier = Modifier.fillMaxSize()) {
         NativeToolTopBar(title = "Device Shield", onClose = onClose)
         Column(
             modifier = Modifier
@@ -350,12 +388,47 @@ fun DeviceShieldToolScreen(
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.3.sp,
                 )
-                Text(
-                    text = LockdownChecklist.progressLabel(done),
-                    color = SolWhaleColors.TextMuted,
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = LockdownChecklist.progressLabel(done),
+                        color = SolWhaleColors.TextMuted,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    val remaining = LockdownChecklist.items.filter { it.id !in done }
+                    if (remaining.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 30.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            SolWhaleColors.HudCyan.copy(alpha = 0.22f),
+                                            SolWhaleColors.HudSky.copy(alpha = 0.24f),
+                                        ),
+                                    ),
+                                )
+                                .border(1.dp, SolWhaleColors.HudCyan.copy(alpha = 0.52f), RoundedCornerShape(999.dp))
+                                .clickable {
+                                    guidedQueue = remaining
+                                    guidedIndex = 0
+                                }
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "Fix All",
+                                color = SolWhaleColors.TextPrimary,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
             }
             HudGlassCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -370,12 +443,51 @@ fun DeviceShieldToolScreen(
                             item = item,
                             checked = item.id in done,
                             onToggle = { done = checklistPrefs.toggle(item.id) },
-                            onOpenSettings = { openShieldSettings(context, item.settings) },
+                            onFix = {
+                                guidedQueue = listOf(item)
+                                guidedIndex = 0
+                            },
                         )
                     }
                 }
             }
             Spacer(modifier = Modifier.height(28.dp))
+        }
+        }
+
+        val activeGuidedItem = guidedQueue.getOrNull(guidedIndex)
+        if (activeGuidedItem != null) {
+            GuidedFixBottomSheet(
+                item = activeGuidedItem,
+                stepIndex = guidedIndex,
+                totalSteps = guidedQueue.size,
+                checked = activeGuidedItem.id in done,
+                onOpenToggle = {
+                    awaitingSettingsReturn = true
+                    openLockdownItemSettings(context, activeGuidedItem)
+                },
+                onMarkDone = {
+                    done = checklistPrefs.markDone(activeGuidedItem.id)
+                    if (guidedIndex + 1 < guidedQueue.size) {
+                        guidedIndex += 1
+                    } else {
+                        guidedQueue = emptyList()
+                        guidedIndex = 0
+                    }
+                },
+                onSkip = {
+                    if (guidedIndex + 1 < guidedQueue.size) {
+                        guidedIndex += 1
+                    } else {
+                        guidedQueue = emptyList()
+                        guidedIndex = 0
+                    }
+                },
+                onDismiss = {
+                    guidedQueue = emptyList()
+                    guidedIndex = 0
+                },
+            )
         }
     }
 }
@@ -597,7 +709,7 @@ private fun ChecklistRow(
     item: LockdownItem,
     checked: Boolean,
     onToggle: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onFix: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -634,23 +746,205 @@ private fun ChecklistRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (item.settings != ShieldSettings.NONE) {
-            Spacer(modifier = Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 32.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(SolWhaleColors.SurfaceElevated)
-                    .clickable(onClick = onOpenSettings)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "Settings",
-                    color = SolWhaleColors.TextSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
+        Spacer(modifier = Modifier.width(8.dp))
+        Box(
+            modifier = Modifier
+                .heightIn(min = 32.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(
+                    if (checked) SolWhaleColors.HudEmerald.copy(alpha = 0.12f)
+                    else SolWhaleColors.HudCyan.copy(alpha = 0.15f),
                 )
+                .border(
+                    width = 1.dp,
+                    color = if (checked) SolWhaleColors.HudEmerald.copy(alpha = 0.40f)
+                    else SolWhaleColors.HudCyan.copy(alpha = 0.50f),
+                    shape = RoundedCornerShape(999.dp),
+                )
+                .clickable(onClick = onFix)
+                .padding(horizontal = 13.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = if (checked) "Done" else "Fix",
+                color = if (checked) SolWhaleColors.HudEmerald else SolWhaleColors.TextPrimary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun GuidedFixBottomSheet(
+    item: LockdownItem,
+    stepIndex: Int,
+    totalSteps: Int,
+    checked: Boolean,
+    onOpenToggle: () -> Unit,
+    onMarkDone: () -> Unit,
+    onSkip: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val hasSystemToggle = item.settings != ShieldSettings.NONE
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.62f))
+            .clickable(onClick = onDismiss),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        HudGlassCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 16.dp)
+                .clickable(enabled = false) {},
+            cornerRadius = 24.dp,
+            accent = SolWhaleColors.HudCyan,
+            borderAlpha = 0.42f,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HudMonoChip(
+                        text = if (totalSteps > 1) "STEP ${stepIndex + 1} OF $totalSteps" else "GUIDED FIX",
+                        accent = SolWhaleColors.HudCyan,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(SolWhaleColors.SurfaceElevated)
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LineIcon(
+                            glyph = Glyph.CLOSE,
+                            tint = SolWhaleColors.TextSecondary,
+                            size = 14.dp,
+                            strokeWidth = 1.8.dp,
+                        )
+                    }
+                }
+                Text(
+                    text = item.label,
+                    color = SolWhaleColors.TextPrimary,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = item.toggleGuide,
+                    color = SolWhaleColors.HudCyan,
+                    fontSize = 13.sp,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (hasSystemToggle) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 44.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            SolWhaleColors.HudCyan.copy(alpha = 0.28f),
+                                            SolWhaleColors.HudSky.copy(alpha = 0.30f),
+                                        ),
+                                    ),
+                                )
+                                .border(1.dp, SolWhaleColors.HudCyan.copy(alpha = 0.65f), RoundedCornerShape(999.dp))
+                                .clickable(onClick = onOpenToggle)
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "Open Toggle",
+                                color = SolWhaleColors.TextPrimary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(SolWhaleColors.SurfaceElevated)
+                                .border(1.dp, SolWhaleColors.HairlineStrong, RoundedCornerShape(999.dp))
+                                .clickable(onClick = if (checked) onSkip else onMarkDone)
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (totalSteps > 1 && checked) "Next" else "Mark Done",
+                                color = SolWhaleColors.TextSecondary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 44.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            SolWhaleColors.HudEmerald.copy(alpha = 0.24f),
+                                            SolWhaleColors.HudCyan.copy(alpha = 0.24f),
+                                        ),
+                                    ),
+                                )
+                                .border(1.dp, SolWhaleColors.HudEmerald.copy(alpha = 0.60f), RoundedCornerShape(999.dp))
+                                .clickable(onClick = onMarkDone)
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "Mark Done",
+                                color = SolWhaleColors.TextPrimary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        if (totalSteps > 1) {
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(SolWhaleColors.SurfaceElevated)
+                                    .border(1.dp, SolWhaleColors.HairlineStrong, RoundedCornerShape(999.dp))
+                                    .clickable(onClick = onSkip)
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "Skip",
+                                    color = SolWhaleColors.TextSecondary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

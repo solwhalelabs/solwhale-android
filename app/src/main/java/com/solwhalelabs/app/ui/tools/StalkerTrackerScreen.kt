@@ -16,7 +16,9 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,12 +35,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,10 +60,13 @@ import androidx.core.content.ContextCompat
 import com.solwhalelabs.app.tools.tracker.DetectedTracker
 import com.solwhalelabs.app.tools.tracker.ProximityBand
 import com.solwhalelabs.app.tools.tracker.StalkerTrackerClassifier
+import com.solwhalelabs.app.tools.tracker.TrackerSoundEngine
+import com.solwhalelabs.app.tools.tracker.TrackerSoundState
 import com.solwhalelabs.app.ui.Glyph
 import com.solwhalelabs.app.ui.HudGlassCard
 import com.solwhalelabs.app.ui.HudMonoChip
 import com.solwhalelabs.app.ui.HudPulsingDot
+import com.solwhalelabs.app.ui.LineIcon
 import com.solwhalelabs.app.ui.OrbitalRadarCore
 import com.solwhalelabs.app.ui.SolWhaleColors
 import com.solwhalelabs.app.ui.futuristicAmbientGlow
@@ -91,9 +98,16 @@ fun StalkerTrackerScreen(
     var activeCallback by remember { mutableStateOf<ScanCallback?>(null) }
     var timerJob by remember { mutableStateOf<Job?>(null) }
 
+    val soundEngine = remember { TrackerSoundEngine(context.applicationContext, mainHandler) }
+    val soundStates = remember { mutableStateMapOf<String, TrackerSoundState>() }
+    var pendingSoundTracker by remember { mutableStateOf<DetectedTracker?>(null) }
+
     val requiredPerms = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            arrayOf(Manifest.permission.BLUETOOTH_SCAN)
+            arrayOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_CONNECT,
+            )
         } else {
             arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
         }
@@ -130,6 +144,8 @@ fun StalkerTrackerScreen(
             statusMessage = "Bluetooth Low Energy scanner is unavailable."
             return
         }
+        soundEngine.stopSound()
+        soundStates.clear()
         trackers = emptyList()
         packetsInspected = 0
         elapsedMs = 0L
@@ -190,7 +206,12 @@ fun StalkerTrackerScreen(
                     mainHandler.post {
                         packetsInspected = count
                         if (hit != null) {
-                            foundById[hit.id] = hit
+                            val prev = foundById[hit.dedupKey]
+                            foundById[hit.dedupKey] = if (prev != null) {
+                                hit.copy(seenCount = prev.seenCount + 1)
+                            } else {
+                                hit
+                            }
                             trackers = foundById.values.sortedByDescending { it.rssi }
                         }
                     }
@@ -252,16 +273,49 @@ fun StalkerTrackerScreen(
     val permLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) { results ->
-        val granted = results.values.all { it }
-        if (granted) {
+        val scanGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            results[Manifest.permission.BLUETOOTH_SCAN] == true
+        } else {
+            results.values.all { it }
+        }
+        if (scanGranted) {
             startScanNow()
         } else {
             statusMessage = "Bluetooth permission was declined. Allow nearby Bluetooth scanning to sweep for trackers."
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose { stopScan() }
+    val connectPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val target = pendingSoundTracker
+        pendingSoundTracker = null
+        if (granted && target != null) {
+            soundEngine.playSound(target)
+        } else if (target != null) {
+            soundStates[target.dedupKey] = TrackerSoundState.Error(
+                com.solwhalelabs.app.tools.tracker.TrackerSoundError.PERMISSION_DENIED,
+            )
+        }
+    }
+
+    fun triggerPlaySound(tracker: DetectedTracker) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !soundEngine.hasConnectPermission()) {
+            pendingSoundTracker = tracker
+            connectPermLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            return
+        }
+        soundEngine.playSound(tracker)
+    }
+
+    DisposableEffect(soundEngine) {
+        soundEngine.setStateListener { id, st ->
+            soundStates[id] = st
+        }
+        onDispose {
+            stopScan()
+            soundEngine.release()
+        }
     }
 
     Column(
@@ -441,12 +495,134 @@ fun StalkerTrackerScreen(
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,
                                 )
-                                HudMonoChip(text = t.proximity.label.uppercase(), accent = badgeColor)
+                                HudMonoChip(text = t.proximity.shortTag, accent = badgeColor)
                             }
-                            Text(t.reason, color = SolWhaleColors.TextSecondary, fontSize = 12.sp)
-                            t.nextSteps.forEach { step ->
-                                Text("• $step", color = SolWhaleColors.TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                            val macTag = StalkerTrackerClassifier.shortMac(t.bleAddress)
+                            val pktLabel = if (t.seenCount == 1) "1 packet" else "${t.seenCount} packets"
+                            Text(
+                                text = "MAC $macTag · ${t.rssi} dBm · $pktLabel",
+                                color = SolWhaleColors.TextSecondary,
+                                fontSize = 11.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                            val soundState = soundStates[t.dedupKey] ?: TrackerSoundState.Idle
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                when (soundState) {
+                                    is TrackerSoundState.Connecting -> {
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = SolWhaleColors.HudCyan.copy(alpha = 0.14f),
+                                            border = BorderStroke(1.dp, SolWhaleColors.HudCyan.copy(alpha = 0.45f)),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                HudPulsingDot(color = SolWhaleColors.HudCyan, size = 6.dp)
+                                                Text(
+                                                    text = "Connecting…",
+                                                    color = SolWhaleColors.HudCyan,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    is TrackerSoundState.Beeping -> {
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = SolWhaleColors.HudEmerald.copy(alpha = 0.14f),
+                                            border = BorderStroke(1.dp, SolWhaleColors.HudEmerald.copy(alpha = 0.48f)),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                HudPulsingDot(color = SolWhaleColors.HudEmerald, size = 6.dp)
+                                                Text(
+                                                    text = "Beeping",
+                                                    color = SolWhaleColors.HudEmerald,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                )
+                                            }
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = SolWhaleColors.HudRose.copy(alpha = 0.14f),
+                                            border = BorderStroke(1.dp, SolWhaleColors.HudRose.copy(alpha = 0.50f)),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .clickable { soundEngine.stopSound() },
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                            ) {
+                                                LineIcon(
+                                                    glyph = Glyph.STOP,
+                                                    tint = SolWhaleColors.HudRose,
+                                                    size = 13.dp,
+                                                    strokeWidth = 1.8.dp,
+                                                )
+                                                Text(
+                                                    text = "Stop",
+                                                    color = SolWhaleColors.HudRose,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    is TrackerSoundState.Idle,
+                                    is TrackerSoundState.Error,
+                                    -> {
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = SolWhaleColors.HudCyan.copy(alpha = 0.14f),
+                                            border = BorderStroke(1.dp, SolWhaleColors.HudCyan.copy(alpha = 0.52f)),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .clickable { triggerPlaySound(t) },
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                LineIcon(
+                                                    glyph = Glyph.SOUND,
+                                                    tint = SolWhaleColors.HudCyan,
+                                                    size = 14.dp,
+                                                    strokeWidth = 1.7.dp,
+                                                )
+                                                Text(
+                                                    text = "Play Sound",
+                                                    color = SolWhaleColors.TextPrimary,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                )
+                                            }
+                                        }
+                                        if (soundState is TrackerSoundState.Error) {
+                                            HudMonoChip(
+                                                text = soundState.label,
+                                                accent = SolWhaleColors.HudAmber,
+                                            )
+                                        }
+                                    }
+                                }
                             }
+
                         }
                     }
                 }

@@ -12,10 +12,10 @@ enum class TrackerBrand(val label: String) {
     UNKNOWN_TRACKER("Unknown Bluetooth Tracker"),
 }
 
-enum class ProximityBand(val label: String) {
-    VERY_CLOSE("Very close"),
-    NEARBY("Nearby"),
-    FAR("Far"),
+enum class ProximityBand(val label: String, val shortTag: String) {
+    VERY_CLOSE("Very close", "NEAR"),
+    NEARBY("Nearby", "MEDIUM"),
+    FAR("Far", "FAR"),
 }
 
 data class DetectedTracker(
@@ -27,14 +27,19 @@ data class DetectedTracker(
     val reason: String,
     val nextSteps: List<String>,
     val lastSeenMs: Long = System.currentTimeMillis(),
+    val bleAddress: String = id,
+    val dedupKey: String = id,
+    val seenCount: Int = 1,
 )
 
 /**
  * Pure-Kotlin classifier for nearby Bluetooth Low Energy item trackers.
  * Runs 100% on-device with zero server uploads.
  *
- * v2.5.0: strict matching so ordinary phones, tablets, computers, earbuds and
- * smart-home beacons are never reported as separated item trackers.
+ * v2.7.0: strict separated-tracker matching — ignores ordinary phones, tablets,
+ * computers, earbuds, generic Eddystone beacons, and normal-mode Google FMDN 0x40
+ * frames so only genuinely separated trackers (e.g. Apple Offline Finding AirTag/Find My
+ * and Google FMDN 0x41 Unwanted Tracking Protection frames) are flagged.
  */
 object StalkerTrackerClassifier {
     const val APPLE_COMPANY_ID = 0x004C
@@ -43,13 +48,26 @@ object StalkerTrackerClassifier {
     /** Apple Offline Finding: type 0x12, length 0x19 (25 bytes) -> 27 bytes total. */
     const val APPLE_OFFLINE_FINDING_MIN_HEX = 54
 
-    /** Google FMDN EID frame: frame type + 20-byte EID + flags -> 22 bytes minimum. */
+    /** Google FMDN EID frame: frame type (0x41) + 20-byte EID + flags -> 22 bytes minimum. */
     const val FMDN_EID_MIN_HEX = 44
 
     fun proximityForRssi(rssi: Int): ProximityBand = when {
         rssi >= -55 -> ProximityBand.VERY_CLOSE
         rssi >= -75 -> ProximityBand.NEARBY
         else -> ProximityBand.FAR
+    }
+
+    /** Formats a BLE MAC like AA:BB:CC:DD:A4:3F as "··:A4:3F" for compact hardware telemetry. */
+    fun shortMac(address: String?): String {
+        val clean = address?.trim()?.uppercase(Locale.ROOT).orEmpty()
+        val parts = clean.split(":")
+        return if (parts.size == 6) {
+            "··:${parts[4]}:${parts[5]}"
+        } else if (clean.length >= 6) {
+            "··:${clean.takeLast(5)}"
+        } else {
+            clean.ifBlank { "··:··" }
+        }
     }
 
     /** Returns the 16-bit short form ("fd5a") of a Bluetooth base UUID, or null for 128-bit vendor UUIDs. */
@@ -81,11 +99,16 @@ object StalkerTrackerClassifier {
         }
     }
 
-    /** Google Find My Device Network EID frame carried in 0xFEAA service data. */
+    /**
+     * Google Find My Device Network Unwanted Tracking Protection (UTP) frame carried
+     * in 0xFEAA service data. ONLY frame type 0x41 (separated tracker mode, >= 22 bytes)
+     * qualifies. Normal-mode 0x40 frames broadcast by everyday Android phones, tablets,
+     * Pixel Buds, and Fast Pair accessories are strictly ignored.
+     */
     fun isFmdnEidFrame(serviceDataHex: String?): Boolean {
         val hex = cleanHex(serviceDataHex)
         if (hex.length < FMDN_EID_MIN_HEX) return false
-        return hex.startsWith("40") || hex.startsWith("41")
+        return hex.startsWith("41")
     }
 
     fun classify(
@@ -111,7 +134,7 @@ object StalkerTrackerClassifier {
             data[s] = cleanHex(hex)
         }
 
-        fun hit(brand: TrackerBrand, reason: String, steps: List<String>) = DetectedTracker(
+        fun hit(brand: TrackerBrand, reason: String, dedupKey: String = key, steps: List<String> = emptyList()) = DetectedTracker(
             id = key,
             brand = brand,
             displayName = cleanName.ifBlank { brand.label },
@@ -120,84 +143,78 @@ object StalkerTrackerClassifier {
             reason = reason,
             nextSteps = steps,
             lastSeenMs = nowMs,
+            bleAddress = deviceId.ifBlank { key },
+            dedupKey = dedupKey,
+            seenCount = 1,
         )
 
         // 1. Apple AirTag / third-party Find My item tracker, separated from its owner.
         if (isSeparatedAppleTracker(manufacturerId, payloadHex)) {
+            val cleanPayload = cleanHex(payloadHex)
+            val appleDedup = if (cleanPayload.length >= APPLE_OFFLINE_FINDING_MIN_HEX) {
+                "apple:" + cleanPayload.substring(6, APPLE_OFFLINE_FINDING_MIN_HEX)
+            } else {
+                key
+            }
             return hit(
-                TrackerBrand.APPLE_FIND_MY,
-                "Separated Apple AirTag or Find My tracker broadcast.",
-                listOf(
-                    "Walk 50 metres away and scan again to check if it follows you.",
-                    "Check coat pockets, bags, luggage lining, and vehicle wheel wells.",
-                    "Hold the top of an NFC phone near a found AirTag to view its serial number.",
-                ),
+                brand = TrackerBrand.APPLE_FIND_MY,
+                reason = "Separated Apple Find My tracker",
+                dedupKey = appleDedup,
             )
         }
 
         // 2. Samsung SmartTag: service UUID 0xFD5A only.
         if ("fd5a" in shorts) {
+            val fd5a = data["fd5a"]
+            val dedup = if (!fd5a.isNullOrEmpty() && fd5a.length >= 16) "smarttag:${fd5a.take(24)}" else key
             return hit(
-                TrackerBrand.SAMSUNG_SMARTTAG,
-                "Matches a Samsung SmartTag tracker broadcast.",
-                listOf(
-                    "Move to a new location and run a second sweep to see if it stays with you.",
-                    "Inspect bags, jackets, and under car seats.",
-                    "Use SmartThings Find to ring or disable an unfamiliar SmartTag.",
-                ),
+                brand = TrackerBrand.SAMSUNG_SMARTTAG,
+                reason = "Samsung SmartTag broadcast",
+                dedupKey = dedup,
             )
         }
 
         // 3. Tile tracker: service UUID 0xFEED / 0xFEEC only.
         if ("feed" in shorts || "feec" in shorts) {
             return hit(
-                TrackerBrand.TILE,
-                "Matches a Tile item tracker broadcast.",
-                listOf(
-                    "Scan again after moving away to confirm whether it is travelling with you.",
-                    "Check bags, wallets, keyrings, and car compartments.",
-                    "Remove the battery if you find an unknown tracker you do not own.",
-                ),
+                brand = TrackerBrand.TILE,
+                reason = "Tile tracker broadcast",
             )
         }
 
         // 4. Chipolo tracker: service UUID 0xFE33 / 0xFD65 only.
         if ("fe33" in shorts || "fd65" in shorts) {
             return hit(
-                TrackerBrand.CHIPOLO,
-                "Matches a Chipolo item tracker broadcast.",
-                listOf(
-                    "Move 50 metres away and sweep again to check if it stays nearby.",
-                    "Inspect pockets, bags, and vehicle interior.",
-                ),
+                brand = TrackerBrand.CHIPOLO,
+                reason = "Chipolo tracker broadcast",
             )
         }
 
         // 5. Pebblebee tracker: service UUID 0xFD44 only.
         if ("fd44" in shorts) {
             return hit(
-                TrackerBrand.PEBBLEBEE,
-                "Matches a Pebblebee tracker broadcast.",
-                listOf(
-                    "Move away and run another sweep to confirm if it is moving with you.",
-                    "Check luggage, coats, and vehicle compartments.",
-                ),
+                brand = TrackerBrand.PEBBLEBEE,
+                reason = "Pebblebee tracker broadcast",
             )
         }
 
-        // 6. Google Find My Device Network: 0xFEAA only with an FMDN EID frame (0x40 / 0x41),
-        //    or 0xFCF1 with tracker service data. Generic Eddystone beacons are ignored.
+        // 6. Google Find My Device Network: 0xFEAA ONLY with separated UTP 0x41 EID frame (>= 22 bytes),
+        //    or 0xFCF1 with tracker service data. Normal-mode 0x40 phones/earbuds and generic Eddystone beacons are ignored.
         val feaa = data["feaa"]
         val fcf1 = data["fcf1"]
-        val isGoogleFmdn = isFmdnEidFrame(feaa) || ("fcf1" in shorts && !fcf1.isNullOrEmpty() && fcf1.length >= 2)
-        if (isGoogleFmdn) {
+        if (isFmdnEidFrame(feaa)) {
+            val eidDedup = "fmdn:" + feaa!!.substring(2, 42)
             return hit(
-                TrackerBrand.GOOGLE_FMDN,
-                "Matches a Google Find My Device tracker broadcast.",
-                listOf(
-                    "Walk away and rescan to check if this tracker follows you.",
-                    "Open Android Unknown Tracker Alerts in Settings for extra details.",
-                ),
+                brand = TrackerBrand.GOOGLE_FMDN,
+                reason = "Separated Google Find My tag",
+                dedupKey = eidDedup,
+            )
+        }
+        if ("fcf1" in shorts && !fcf1.isNullOrEmpty() && fcf1.length >= 2) {
+            return hit(
+                brand = TrackerBrand.GOOGLE_FMDN,
+                reason = "Google Find My tag",
+                dedupKey = "fcf1:$fcf1",
             )
         }
 

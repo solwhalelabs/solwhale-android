@@ -45,10 +45,10 @@ class SolWhaleV250UnitTest {
 
     @Test
     fun versionIs250() {
-        assertEquals("2.6.0", APP_VERSION_LABEL)
+        assertEquals("2.7.0", APP_VERSION_LABEL)
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 26"))
-        assertTrue(gradle.contains("versionName = \"2.6.0\""))
+        assertTrue(gradle.contains("versionCode = 27"))
+        assertTrue(gradle.contains("versionName = \"2.7.0\""))
     }
 
     @Test
@@ -116,12 +116,15 @@ class SolWhaleV250UnitTest {
 
     @Test
     fun googleFmdnEidFrameIsDetected() {
-        val eid = "40" + "22".repeat(20) + "00"
-        val hit = classify(
-            serviceUuids = listOf(uuid("feaa")),
-            serviceDataHex = mapOf(uuid("feaa") to eid),
+        // Normal-mode 0x40 (nearby Android phones, tablets, Pixel Buds, Fast Pair) must be ignored
+        val normalMode = "40" + "22".repeat(20) + "00"
+        assertNull(
+            classify(
+                serviceUuids = listOf(uuid("feaa")),
+                serviceDataHex = mapOf(uuid("feaa") to normalMode),
+            ),
         )
-        assertEquals(TrackerBrand.GOOGLE_FMDN, hit?.brand)
+        // Separated Unwanted Tracking Protection 0x41 (>= 22 bytes) IS detected
         val unwanted = "41" + "22".repeat(20) + "00"
         assertEquals(
             TrackerBrand.GOOGLE_FMDN,

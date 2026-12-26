@@ -24,6 +24,22 @@ class LockdownChecklistPrefs(context: Context) {
         return next
     }
 
+    fun markDone(id: String): Set<String> = markDone(listOf(id))
+
+    fun markDone(ids: Collection<String>): Set<String> {
+        if (ids.isEmpty()) return doneIds()
+        val next = doneIds().toMutableSet()
+        val changed = next.addAll(ids)
+        if (changed) {
+            try {
+                prefs.edit().putStringSet(KEY_DONE, next).apply()
+            } catch (_: Exception) {
+                // Keep the in-memory state even if the write fails.
+            }
+        }
+        return next
+    }
+
     companion object {
         private const val PREFS = "device_shield_lockdown"
         private const val KEY_DONE = "done_ids"
