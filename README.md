@@ -2,6 +2,16 @@
 
 Official **SolWhale** Android app (`com.solwhalelabs.app`) by SolWhale Labs.
 
+## Join Closed testing on Google Play
+
+SolWhale Android v2.2.0 is in Closed testing on Google Play. We are looking for Android testers to keep it installed for 14 days.
+
+1. [Join the Google Group](https://groups.google.com/g/solwhalelabs-testers) with the Google account on your Android phone.
+2. [Opt in on Google Play](https://play.google.com/apps/testing/com.solwhalelabs.app) and tap **Become a tester**.
+3. [Install from Google Play](https://play.google.com/store/apps/details?id=com.solwhalelabs.app).
+
+All steps: [solwhalelabs.com/nullspy/#google-play](https://solwhalelabs.com/nullspy/#google-play)
+
 ## v1.1.0
 - **Native Home search screen**: "What do you want to protect today?" with a pill search bar, `+` bottom sheet of all tools by category, quick shortcuts, rotating placeholder hints, and a local Recent checks strip that appears after the first completed check.
 - **4 native tabs**: Home, Scan, Apps (NullSpy, SolWhale Wi-Fi Radar, SolWhale PassGen with Open / Get app), Account.
