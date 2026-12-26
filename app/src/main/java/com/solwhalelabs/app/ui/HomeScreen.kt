@@ -71,6 +71,7 @@ fun HomeTopBar(
     planName: String,
     onOpenPlans: () -> Unit,
     lastDeviceExposure: Int? = null,
+    onOpenSettings: () -> Unit = {},
 ) {
     val statusText = when {
         lastDeviceExposure != null && lastDeviceExposure > 0 -> "ACTION NEEDED"
@@ -120,6 +121,18 @@ fun HomeTopBar(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
+            }
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(SolWhaleColors.GlassCardAlt)
+                    .border(1.dp, SolWhaleColors.GroupBorder, CircleShape)
+                    .clickable(onClick = onOpenSettings)
+                    .semantics { contentDescription = "Settings" },
+                contentAlignment = Alignment.Center,
+            ) {
+                LineIcon(Glyph.SETTINGS, SolWhaleColors.TextSecondary, size = 16.dp, strokeWidth = 1.7.dp)
             }
         }
     }

@@ -7,20 +7,33 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 
-private object SecureScreenCounter {
+object SecureScreenCounter {
     private var activeCount = 0
+    private var globalSecure = false
+
+    fun setGlobalSecure(activity: Activity?, enabled: Boolean) {
+        globalSecure = enabled
+        applyFlag(activity)
+    }
 
     fun acquire(activity: Activity?) {
         activity ?: return
         activeCount += 1
-        activity.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        applyFlag(activity)
     }
 
     fun release(activity: Activity?) {
         activity ?: return
         activeCount = (activeCount - 1).coerceAtLeast(0)
-        if (activeCount == 0) {
-            activity.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        applyFlag(activity)
+    }
+
+    private fun applyFlag(activity: Activity?) {
+        val win = activity?.window ?: return
+        if (globalSecure || activeCount > 0) {
+            win.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            win.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
 }

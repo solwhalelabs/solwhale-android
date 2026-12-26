@@ -61,6 +61,7 @@ fun VaultUnlockGate(
     subtitle: String,
     onUnlocked: () -> Unit,
     onUnlockedMode: ((VaultUnlockMode) -> Unit)? = null,
+    embeddedInScroll: Boolean = false,
 ) {
     val context = LocalContext.current
     SecureScreenEffect()
@@ -80,8 +81,7 @@ fun VaultUnlockGate(
             .clip(RoundedCornerShape(18.dp))
             .background(Color(0xFF141519))
             .border(1.dp, Color(0xFF232630), RoundedCornerShape(18.dp))
-            .verticalScroll(rememberScrollState())
-            .imePadding()
+            .then(if (embeddedInScroll) Modifier else Modifier.verticalScroll(rememberScrollState()).imePadding())
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

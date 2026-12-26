@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-enum class SuiteIcon { ROOM, TAP, SCAM, WIFI, KEY, QR, PHOTO, MAP, LEAK, MAIL, PHONE, SHIELD_EYE, X_MARK, CLOCK, LINK, USER, DOC, LIFEBUOY, USB }
+enum class SuiteIcon { ROOM, TAP, SCAM, WIFI, KEY, QR, PHOTO, MAP, LEAK, MAIL, PHONE, SHIELD_EYE, X_MARK, CLOCK, LINK, USER, DOC, LIFEBUOY, USB, SETTINGS, COMMUNITY, FINGERPRINT }
 
 enum class StatusTone { GREEN, SLATE, EMERALD }
 
@@ -382,6 +382,34 @@ fun SuiteGlyph(icon: SuiteIcon, color: Color, size: Dp, strokeDp: Dp? = null) {
                 line(0.5f, 0.54f, 0.74f, 0.38f)
                 drawRoundRect(color, p(0.68f, 0.30f), Size(w * 0.12f, h * 0.12f), CornerRadius(w * 0.02f), stroke)
                 drawCircle(color, w * 0.07f, p(0.5f, 0.86f))
+            }
+            SuiteIcon.SETTINGS -> {
+                drawCircle(color, w * 0.15f, p(0.5f, 0.5f), style = stroke)
+                drawCircle(color, w * 0.30f, p(0.5f, 0.5f), style = stroke)
+                line(0.5f, 0.10f, 0.5f, 0.20f)
+                line(0.5f, 0.80f, 0.5f, 0.90f)
+                line(0.10f, 0.5f, 0.20f, 0.5f)
+                line(0.80f, 0.5f, 0.90f, 0.5f)
+            }
+            SuiteIcon.COMMUNITY -> {
+                val bubble = Path().apply {
+                    moveTo(w * 0.18f, h * 0.22f)
+                    lineTo(w * 0.82f, h * 0.22f)
+                    lineTo(w * 0.82f, h * 0.66f)
+                    lineTo(w * 0.44f, h * 0.66f)
+                    lineTo(w * 0.26f, h * 0.82f)
+                    lineTo(w * 0.26f, h * 0.66f)
+                    lineTo(w * 0.18f, h * 0.66f)
+                    close()
+                }
+                drawPath(bubble, color, style = stroke)
+                line(0.32f, 0.39f, 0.68f, 0.39f)
+                line(0.32f, 0.51f, 0.56f, 0.51f)
+            }
+            SuiteIcon.FINGERPRINT -> {
+                drawArc(color, 200f, 140f, false, p(0.16f, 0.16f), Size(w * 0.68f, h * 0.68f), style = stroke)
+                drawArc(color, 190f, 160f, false, p(0.28f, 0.28f), Size(w * 0.44f, h * 0.48f), style = stroke)
+                line(0.50f, 0.50f, 0.50f, 0.82f)
             }
         }
     }

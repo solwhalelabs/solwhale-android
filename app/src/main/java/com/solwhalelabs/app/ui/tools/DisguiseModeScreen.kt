@@ -76,12 +76,14 @@ fun DisguiseModeScreen(
                 DisguisePreset.entries.forEach { preset ->
                     val selected = preset == activePreset
                     val iconRes = when (preset) {
-                        DisguisePreset.SOLWHALE -> R.drawable.solwhale_logo
+                        DisguisePreset.SOLWHALE -> R.drawable.ic_launcher_default_preview
+                        DisguisePreset.SOLWHALE_BLUE -> R.drawable.ic_launcher_blue_preview
                         DisguisePreset.CALCULATOR -> R.drawable.ic_disguise_calculator
                         DisguisePreset.NOTES -> R.drawable.ic_disguise_notes
                     }
                     val shortLabel = when (preset) {
                         DisguisePreset.SOLWHALE -> "SolWhale"
+                        DisguisePreset.SOLWHALE_BLUE -> "Blue"
                         DisguisePreset.CALCULATOR -> "Calculator"
                         DisguisePreset.NOTES -> "Notes"
                     }

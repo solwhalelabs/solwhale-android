@@ -51,6 +51,7 @@ sealed class TabletDestination {
     data class Tab(val tab: AppTab) : TabletDestination()
     data class Tool(val tool: NativeToolKind) : TabletDestination()
     data object Plans : TabletDestination()
+    data object Settings : TabletDestination()
 }
 
 data class TabletSidebarItem(
@@ -86,6 +87,14 @@ val tabletSidebarSections: List<TabletSidebarSection> = listOf(
                 icon = SuiteIcon.MAP,
                 destination = TabletDestination.Tab(AppTab.SCAN),
                 accent = SolWhaleColors.HudSky,
+            ),
+            TabletSidebarItem(
+                id = "tab-community",
+                title = "Community",
+                subtitle = "c/SolWhale & Solflaires",
+                icon = SuiteIcon.COMMUNITY,
+                destination = TabletDestination.Tab(AppTab.COMMUNITY),
+                accent = SolWhaleColors.HudCyan,
             ),
         ),
     ),
@@ -177,10 +186,18 @@ val tabletSidebarSections: List<TabletSidebarSection> = listOf(
             TabletSidebarItem(
                 id = "tab-account",
                 title = "Account",
-                subtitle = "Email, passkey & language",
+                subtitle = "Email, passkey & profile",
                 icon = SuiteIcon.USER,
                 destination = TabletDestination.Tab(AppTab.ACCOUNT),
                 accent = SolWhaleColors.HudViolet,
+            ),
+            TabletSidebarItem(
+                id = "settings",
+                title = "Settings",
+                subtitle = "App icon, lock & privacy",
+                icon = SuiteIcon.SETTINGS,
+                destination = TabletDestination.Settings,
+                accent = SolWhaleColors.HudCyan,
             ),
         ),
     ),
@@ -190,7 +207,9 @@ fun resolveActiveSidebarId(
     activeTab: AppTab,
     activeNativeTool: NativeToolKind?,
     showPlans: Boolean,
+    showSettings: Boolean = false,
 ): String {
+    if (showSettings) return "settings"
     if (showPlans) return "plans"
     if (activeNativeTool != null) {
         val direct = tabletSidebarSections.flatMap { it.items }
@@ -201,6 +220,7 @@ fun resolveActiveSidebarId(
         AppTab.HOME -> "tab-home"
         AppTab.SCAN -> "tab-scan"
         AppTab.APPS -> ""
+        AppTab.COMMUNITY -> "tab-community"
         AppTab.ACCOUNT -> "tab-account"
     }
 }
@@ -211,6 +231,7 @@ fun TabletTwoPaneShell(
     activeSidebarId: String,
     onSelectDestination: (TabletDestination) -> Unit,
     onOpenAccount: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     detailContent: @Composable () -> Unit,
 ) {
     val sidebarScroll = rememberScrollState()
@@ -267,6 +288,17 @@ fun TabletTwoPaneShell(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(SolWhaleColors.GlassCardAlt)
+                            .border(1.dp, SolWhaleColors.Hairline, RoundedCornerShape(10.dp))
+                            .clickable(onClick = onOpenSettings),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LineIcon(Glyph.SETTINGS, SolWhaleColors.TextSecondary, size = 17.dp, strokeWidth = 1.7.dp)
                     }
                     Box(
                         modifier = Modifier

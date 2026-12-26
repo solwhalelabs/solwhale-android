@@ -132,6 +132,11 @@ import com.solwhalelabs.app.ui.tools.DeviceHealthToolScreen
 import com.solwhalelabs.app.ui.tools.DeviceShieldToolScreen
 import com.solwhalelabs.app.ui.tools.UsbDriveScannerToolScreen
 import com.solwhalelabs.app.ui.tools.RoomSweepToolScreen
+import com.solwhalelabs.app.settings.AppLockPolicy
+import com.solwhalelabs.app.settings.AppSettingsStore
+import com.solwhalelabs.app.settings.AutoLockTimeout
+import com.solwhalelabs.app.settings.CommunityProfileStore
+import com.solwhalelabs.app.ui.tools.SecureScreenCounter
 import com.solwhalelabs.app.ui.tools.WiretapCheckToolScreen
 
 const val APP_VERSION_LABEL = com.solwhalelabs.app.BuildConfig.VERSION_NAME
@@ -140,6 +145,7 @@ enum class AppTab(val label: String, val glyph: Glyph) {
     HOME("Home", Glyph.HOME),
     SCAN("Scan", Glyph.SCAN),
     APPS("Tools", Glyph.APPS),
+    COMMUNITY("Community", Glyph.COMMUNITY),
     ACCOUNT("Account", Glyph.ACCOUNT),
 }
 
@@ -223,6 +229,50 @@ private fun SolWhaleAppContent(
     var scannerNonce by remember { mutableIntStateOf(0) }
     val billingState by actions.billingState.collectAsState()
     var showPlans by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showProfileEditor by remember { mutableStateOf(false) }
+    val settingsStore = remember(context) { AppSettingsStore(context) }
+    var appSettings by remember { mutableStateOf(settingsStore.load()) }
+    val profileStore = remember(context) { CommunityProfileStore(context) }
+    var communityProfile by remember { mutableStateOf(profileStore.load()) }
+    var appLocked by remember {
+        mutableStateOf(
+            AppLockPolicy.shouldLock(
+                lockEnabled = appSettings.biometricLockEnabled,
+                timeout = appSettings.autoLockTimeout,
+                backgroundedAtMs = settingsStore.lastBackgroundedAt(),
+                nowMs = System.currentTimeMillis(),
+                isColdStart = true,
+            ),
+        )
+    }
+    val appLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(appLifecycleOwner, appSettings.biometricLockEnabled, appSettings.autoLockTimeout) {
+        val obs = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    if (appSettings.biometricLockEnabled) {
+                        settingsStore.recordBackgroundedAt(System.currentTimeMillis())
+                    }
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (AppLockPolicy.shouldLock(
+                            lockEnabled = appSettings.biometricLockEnabled,
+                            timeout = appSettings.autoLockTimeout,
+                            backgroundedAtMs = settingsStore.lastBackgroundedAt(),
+                            nowMs = System.currentTimeMillis(),
+                            isColdStart = false,
+                        )
+                    ) {
+                        appLocked = true
+                    }
+                }
+                else -> Unit
+            }
+        }
+        appLifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { appLifecycleOwner.lifecycle.removeObserver(obs) }
+    }
     var upgradeFeature by remember { mutableStateOf<Pair<String, PlanTier>?>(null) }
     var scamShieldActive by remember { mutableStateOf(ScamShieldPrefs(context).isActive()) }
     var authSession by remember { mutableStateOf(actions.loadAuthSession()) }
@@ -301,6 +351,16 @@ private fun SolWhaleAppContent(
         }
     }
 
+    if (appLocked) {
+        AppLockOverlay(
+            onUnlocked = {
+                settingsStore.clearBackgroundedAt()
+                appLocked = false
+            },
+        )
+        return
+    }
+
     val signedIn = authSession
     if (signedIn == null) {
         SignInScreen(
@@ -319,6 +379,27 @@ private fun SolWhaleAppContent(
         )
         return
     }
+    if (!communityProfile.profileSetupComplete || showProfileEditor) {
+        val suggested = signedIn.xUsername?.ifBlank { null }
+            ?: signedIn.email.substringBefore("@").ifBlank { "whale" }
+        if (showProfileEditor && communityProfile.profileSetupComplete) {
+            BackHandler { showProfileEditor = false }
+        }
+        ProfileSetupScreen(
+            initialProfile = communityProfile,
+            suggestedHandle = suggested,
+            isEditing = showProfileEditor && communityProfile.profileSetupComplete,
+            onSave = { handle, colorHex, bio, photoPath ->
+                communityProfile = profileStore.save(handle, colorHex, bio, photoPath)
+                showProfileEditor = false
+            },
+            onClose = if (showProfileEditor && communityProfile.profileSetupComplete) {
+                { showProfileEditor = false }
+            } else null,
+        )
+        return
+    }
+
     if (signedIn.needsEmail || (!syncingSession && signedIn.email.isBlank())) {
         CompleteEmailScreen(
             session = signedIn,
@@ -720,6 +801,13 @@ private fun SolWhaleAppContent(
                         onOpenX = { actions.onOpenExternal(ShareText.X_URL) },
                         scrollState = appsScrollState,
                     )
+                    AppTab.COMMUNITY -> CommunityScreen(
+                        authSession = signedIn,
+                        profile = communityProfile,
+                        onOpenSignIn = { signOut() },
+                        onEditProfile = { showProfileEditor = true },
+                        onShare = actions.onShare,
+                    )
                     AppTab.ACCOUNT -> AccountScreen(
                         authSession = signedIn,
                         authClient = actions.authClient,
@@ -739,6 +827,9 @@ private fun SolWhaleAppContent(
                         restoring = billingState.isLoading,
                         currentLanguage = appLanguage,
                         onOpenLanguagePicker = onOpenLanguagePicker,
+                        profileHandle = communityProfile.communityHandle,
+                        onOpenSettings = { showSettings = true },
+                        onOpenEditProfile = { showProfileEditor = true },
                         scrollState = accountScrollState,
                     )
                 }
@@ -746,8 +837,9 @@ private fun SolWhaleAppContent(
 
     val isTablet = isTabletLayout(LocalConfiguration.current.screenWidthDp)
     if (isTablet) {
-        BackHandler(enabled = showPlans || activeScanner != null || activeNativeTool != null || webTarget != null || activeTab != AppTab.HOME) {
+        BackHandler(enabled = showSettings || showPlans || activeScanner != null || activeNativeTool != null || webTarget != null || activeTab != AppTab.HOME) {
             when {
+                showSettings -> showSettings = false
                 showPlans -> showPlans = false
                 activeScanner != null -> activeScanner = null
                 activeNativeTool != null -> activeNativeTool = null
@@ -757,38 +849,78 @@ private fun SolWhaleAppContent(
         }
         TabletTwoPaneShell(
             planName = effectiveTier.displayName,
-            activeSidebarId = resolveActiveSidebarId(activeTab, activeNativeTool, showPlans),
+            activeSidebarId = resolveActiveSidebarId(activeTab, activeNativeTool, showPlans, showSettings),
             onSelectDestination = { dest ->
                 activeScanner = null
                 webTarget = null
                 when (dest) {
                     is TabletDestination.Tab -> {
+                        showSettings = false
                         showPlans = false
                         activeNativeTool = null
                         activeTab = dest.tab
                     }
                     is TabletDestination.Tool -> {
+                        showSettings = false
                         showPlans = false
                         activeNativeTool = dest.tool
                     }
                     TabletDestination.Plans -> {
+                        showSettings = false
                         activeNativeTool = null
                         showPlans = true
+                    }
+                    TabletDestination.Settings -> {
+                        showPlans = false
+                        activeNativeTool = null
+                        showSettings = true
                     }
                 }
             },
             onOpenAccount = {
+                showSettings = false
                 showPlans = false
                 activeNativeTool = null
                 activeScanner = null
                 webTarget = null
                 activeTab = AppTab.ACCOUNT
             },
+            onOpenSettings = {
+                showPlans = false
+                activeNativeTool = null
+                activeScanner = null
+                webTarget = null
+                showSettings = true
+            },
         ) {
             val scanner = activeScanner
             val nativeTool = activeNativeTool
             val web = webTarget
             when {
+                showSettings -> SettingsScreen(
+                    settings = appSettings,
+                    appLanguage = appLanguage,
+                    profileHandle = communityProfile.communityHandle,
+                    onOpenEditProfile = { showProfileEditor = true },
+                    onToggleBiometricLock = { enabled ->
+                        appSettings = settingsStore.setBiometricLockEnabled(enabled)
+                    },
+                    onSelectAutoLockTimeout = { timeout ->
+                        appSettings = settingsStore.setAutoLockTimeout(timeout)
+                    },
+                    onToggleHideInRecents = { enabled ->
+                        appSettings = settingsStore.setHideInRecents(enabled)
+                        SecureScreenCounter.setGlobalSecure(context.findFragmentActivity(), enabled)
+                    },
+                    onOpenLanguagePicker = onOpenLanguagePicker,
+                    onClearLocalData = {
+                        actions.clearRecentChecks()
+                        recent = emptyList()
+                        recentRisks = emptyMap()
+                        lastScanRisk = false
+                    },
+                    onClose = { showSettings = false },
+                )
                 showPlans -> PlansScreen(
                     billingState = billingState.copy(activeTier = effectiveTier),
                     onSubscribe = actions.onSubscribe,
@@ -853,6 +985,43 @@ private fun SolWhaleAppContent(
                     actions.onClearBillingStatus()
                     upgradeFeature = null
                 },
+            )
+        }
+        return
+    }
+
+    if (showSettings) {
+        BackHandler { showSettings = false }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(SolWhaleColors.Canvas)
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+        ) {
+            SettingsScreen(
+                settings = appSettings,
+                appLanguage = appLanguage,
+                profileHandle = communityProfile.communityHandle,
+                onOpenEditProfile = { showProfileEditor = true },
+                onToggleBiometricLock = { enabled ->
+                    appSettings = settingsStore.setBiometricLockEnabled(enabled)
+                },
+                onSelectAutoLockTimeout = { timeout ->
+                    appSettings = settingsStore.setAutoLockTimeout(timeout)
+                },
+                onToggleHideInRecents = { enabled ->
+                    appSettings = settingsStore.setHideInRecents(enabled)
+                    SecureScreenCounter.setGlobalSecure(context.findFragmentActivity(), enabled)
+                },
+                onOpenLanguagePicker = onOpenLanguagePicker,
+                onClearLocalData = {
+                    actions.clearRecentChecks()
+                    recent = emptyList()
+                    recentRisks = emptyMap()
+                    lastScanRisk = false
+                },
+                onClose = { showSettings = false },
             )
         }
         return
@@ -995,7 +1164,7 @@ private fun SolWhaleAppContent(
                 .statusBarsPadding(),
         ) {
             if (activeTab == AppTab.HOME) {
-                HomeTopBar(planName = effectiveTier.displayName, onOpenPlans = { showPlans = true }, lastDeviceExposure = lastDeviceExposure)
+                HomeTopBar(planName = effectiveTier.displayName, onOpenPlans = { showPlans = true }, lastDeviceExposure = lastDeviceExposure, onOpenSettings = { showSettings = true })
             }
             Box(modifier = Modifier.weight(1f)) {
                 when (activeTab) {
@@ -1055,6 +1224,13 @@ private fun SolWhaleAppContent(
                         onOpenX = { actions.onOpenExternal(ShareText.X_URL) },
                         scrollState = appsScrollState,
                     )
+                    AppTab.COMMUNITY -> CommunityScreen(
+                        authSession = signedIn,
+                        profile = communityProfile,
+                        onOpenSignIn = { signOut() },
+                        onEditProfile = { showProfileEditor = true },
+                        onShare = actions.onShare,
+                    )
                     AppTab.ACCOUNT -> AccountScreen(
                         authSession = signedIn,
                         authClient = actions.authClient,
@@ -1074,6 +1250,9 @@ private fun SolWhaleAppContent(
                         restoring = billingState.isLoading,
                         currentLanguage = appLanguage,
                         onOpenLanguagePicker = onOpenLanguagePicker,
+                        profileHandle = communityProfile.communityHandle,
+                        onOpenSettings = { showSettings = true },
+                        onOpenEditProfile = { showProfileEditor = true },
                         scrollState = accountScrollState,
                     )
                 }
@@ -1117,8 +1296,8 @@ private fun BottomNavBar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(56.dp)
-                            .height(32.dp)
+                            .width(46.dp)
+                            .height(30.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .background(
                                 if (selected) SolWhaleColors.HudCyan.copy(alpha = 0.14f)
@@ -1136,9 +1315,11 @@ private fun BottomNavBar(
                     }
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
-                        text = when (tab) { AppTab.HOME -> strings.navHome; AppTab.SCAN -> strings.navScan; AppTab.APPS -> strings.navTools; AppTab.ACCOUNT -> strings.navAccount },
+                        text = when (tab) { AppTab.HOME -> strings.navHome; AppTab.SCAN -> strings.navScan; AppTab.APPS -> strings.navTools; AppTab.COMMUNITY -> "Community"; AppTab.ACCOUNT -> strings.navAccount },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         color = labelTint,
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     )
                 }
@@ -1164,6 +1345,9 @@ private fun AccountScreen(
     currentLanguage: AppLanguage = AppLanguage.EN,
     onOpenLanguagePicker: () -> Unit = {},
     authClientForPasskey: AuthApiClient = authClient,
+    profileHandle: String = "",
+    onOpenSettings: () -> Unit = {},
+    onOpenEditProfile: () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
 ) {
     val strings = LocalAppStrings.current
@@ -1482,6 +1666,27 @@ private fun AccountScreen(
                 }
             }
 
+            Spacer(modifier = Modifier.height(20.dp))
+            SectionLabel("Settings & Profile")
+            GroupedContainer {
+                GroupedRow(
+                    icon = SuiteIcon.SETTINGS,
+                    accent = SolWhaleColors.HudCyan,
+                    tileColor = SolWhaleColors.HudCyan,
+                    title = "Settings",
+                    subtitle = "App icon, fingerprint lock & privacy",
+                    onClick = onOpenSettings,
+                )
+                GroupDivider()
+                GroupedRow(
+                    icon = SuiteIcon.USER,
+                    accent = ToolsPalette.Violet,
+                    tileColor = ToolsPalette.Violet,
+                    title = "Edit Profile",
+                    subtitle = if (profileHandle.isNotBlank()) "u/" + profileHandle else "Set your c/SolWhale handle",
+                    onClick = onOpenEditProfile,
+                )
+            }
             Spacer(modifier = Modifier.height(20.dp))
             SectionLabel(strings.addPasskey)
             GroupedContainer {

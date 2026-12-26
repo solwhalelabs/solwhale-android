@@ -45,7 +45,7 @@ class PasswordVaultStore(
 
     fun loadAll(): List<VaultPasswordEntry> {
         val enc = blobStore.readBlob() ?: return emptyList()
-        val json = cipher.decrypt(enc) ?: return emptyList()
+        val json = runCatching { cipher.decrypt(enc) }.getOrNull() ?: return emptyList()
         return runCatching {
             val arr = JSONArray(json)
             buildList {

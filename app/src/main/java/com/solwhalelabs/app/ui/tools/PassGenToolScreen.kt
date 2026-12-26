@@ -587,6 +587,7 @@ private fun PassGenVaultPanel(
         VaultUnlockGate(
             title = "Unlock PassGen Vault",
             subtitle = "Your passwords stay encrypted on this device",
+            embeddedInScroll = true,
             onUnlocked = {},
             onUnlockedMode = { mode ->
                 unlockMode = mode

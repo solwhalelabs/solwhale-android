@@ -4,6 +4,8 @@
 -keep class com.solwhalelabs.app.billing.** { *; }
 -keep class com.solwhalelabs.app.auth.** { *; }
 -keep class com.solwhalelabs.app.tools.** { *; }
+-keep class com.solwhalelabs.app.community.** { *; }
+-keep class com.solwhalelabs.app.settings.** { *; }
 -keepclassmembers enum * {
     public static **[] values();
     public static ** valueOf(java.lang.String);

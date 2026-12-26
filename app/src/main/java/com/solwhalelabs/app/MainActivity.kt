@@ -24,7 +24,9 @@ import com.solwhalelabs.app.data.LocalHistoryStore
 import com.solwhalelabs.app.tools.passgen.PassphraseGenerator
 import com.solwhalelabs.app.ui.AppActions
 import com.solwhalelabs.app.ui.SolWhaleApp
+import com.solwhalelabs.app.settings.AppSettingsStore
 import com.solwhalelabs.app.ui.SolWhaleTheme
+import com.solwhalelabs.app.ui.tools.SecureScreenCounter
 
 class MainActivity : FragmentActivity() {
     private lateinit var history: LocalHistoryStore
@@ -35,6 +37,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SecureScreenCounter.setGlobalSecure(this, AppSettingsStore(this).load().hideInRecents)
         history = LocalHistoryStore(this)
         authStore = AuthSessionStore(this)
         com.solwhalelabs.app.auth.OAuthPkceStore.attach(this)
@@ -183,9 +186,9 @@ class MainActivity : FragmentActivity() {
 
     private fun setScreenshotBlock(enabled: Boolean) {
         if (enabled) {
-            window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+            SecureScreenCounter.acquire(this)
         } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            SecureScreenCounter.release(this)
         }
     }
 

@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Thin monochrome line icons drawn on Canvas (no icon dependency needed). */
-enum class Glyph { PLUS, ARROW_UP, ARROW_RIGHT, BACK, RELOAD, SHARE, HOME, SCAN, APPS, ACCOUNT, SHIELD, CLOSE, X_LOGO, SOUND, STOP }
+enum class Glyph { PLUS, ARROW_UP, ARROW_RIGHT, BACK, RELOAD, SHARE, HOME, SCAN, APPS, ACCOUNT, SHIELD, CLOSE, X_LOGO, SOUND, STOP, SETTINGS, COMMUNITY, FINGERPRINT, COMMENT, MORE_HORIZ, UPVOTE, CHECK, MEDIA, PLAY }
 
 @Composable
 fun LineIcon(
@@ -185,6 +185,134 @@ fun LineIcon(
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.12f, h * 0.12f),
                     style = stroke,
                 )
+            }
+            Glyph.SETTINGS -> {
+                drawCircle(tint, radius = w * 0.16f, center = p(0.5f, 0.5f), style = stroke)
+                drawCircle(tint, radius = w * 0.30f, center = p(0.5f, 0.5f), style = stroke)
+                val ticks = listOf(
+                    (0.5f to 0.10f) to (0.5f to 0.20f),
+                    (0.5f to 0.80f) to (0.5f to 0.90f),
+                    (0.10f to 0.5f) to (0.20f to 0.5f),
+                    (0.80f to 0.5f) to (0.90f to 0.5f),
+                    (0.22f to 0.22f) to (0.29f to 0.29f),
+                    (0.71f to 0.71f) to (0.78f to 0.78f),
+                    (0.78f to 0.22f) to (0.71f to 0.29f),
+                    (0.29f to 0.71f) to (0.22f to 0.78f),
+                )
+                ticks.forEach { (a, b) ->
+                    drawLine(tint, p(a.first, a.second), p(b.first, b.second), sw, StrokeCap.Round)
+                }
+            }
+            Glyph.COMMUNITY -> {
+                val bubble = Path().apply {
+                    moveTo(w * 0.18f, h * 0.24f)
+                    lineTo(w * 0.82f, h * 0.24f)
+                    lineTo(w * 0.82f, h * 0.66f)
+                    lineTo(w * 0.44f, h * 0.66f)
+                    lineTo(w * 0.26f, h * 0.82f)
+                    lineTo(w * 0.26f, h * 0.66f)
+                    lineTo(w * 0.18f, h * 0.66f)
+                    close()
+                }
+                drawPath(bubble, tint, style = stroke)
+                drawLine(tint, p(0.32f, 0.40f), p(0.68f, 0.40f), sw, StrokeCap.Round)
+                drawLine(tint, p(0.32f, 0.52f), p(0.56f, 0.52f), sw, StrokeCap.Round)
+            }
+            Glyph.FINGERPRINT -> {
+                drawArc(
+                    color = tint,
+                    startAngle = 200f,
+                    sweepAngle = 140f,
+                    useCenter = false,
+                    topLeft = p(0.16f, 0.16f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.68f, h * 0.68f),
+                    style = stroke,
+                )
+                drawArc(
+                    color = tint,
+                    startAngle = 190f,
+                    sweepAngle = 160f,
+                    useCenter = false,
+                    topLeft = p(0.28f, 0.28f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.44f, h * 0.48f),
+                    style = stroke,
+                )
+                drawArc(
+                    color = tint,
+                    startAngle = 200f,
+                    sweepAngle = 145f,
+                    useCenter = false,
+                    topLeft = p(0.40f, 0.40f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.20f, h * 0.34f),
+                    style = stroke,
+                )
+                drawLine(tint, p(0.50f, 0.52f), p(0.50f, 0.82f), sw, StrokeCap.Round)
+            }
+            Glyph.COMMENT -> {
+                val bubble = Path().apply {
+                    moveTo(w * 0.16f, h * 0.22f)
+                    lineTo(w * 0.84f, h * 0.22f)
+                    lineTo(w * 0.84f, h * 0.68f)
+                    lineTo(w * 0.46f, h * 0.68f)
+                    lineTo(w * 0.26f, h * 0.84f)
+                    lineTo(w * 0.26f, h * 0.68f)
+                    lineTo(w * 0.16f, h * 0.68f)
+                    close()
+                }
+                drawPath(bubble, tint, style = stroke)
+            }
+            Glyph.MORE_HORIZ -> {
+                drawCircle(tint, radius = w * 0.075f, center = p(0.24f, 0.5f))
+                drawCircle(tint, radius = w * 0.075f, center = p(0.50f, 0.5f))
+                drawCircle(tint, radius = w * 0.075f, center = p(0.76f, 0.5f))
+            }
+            Glyph.UPVOTE -> {
+                val arrow = Path().apply {
+                    moveTo(w * 0.50f, h * 0.18f)
+                    lineTo(w * 0.82f, h * 0.54f)
+                    lineTo(w * 0.62f, h * 0.54f)
+                    lineTo(w * 0.62f, h * 0.84f)
+                    lineTo(w * 0.38f, h * 0.84f)
+                    lineTo(w * 0.38f, h * 0.54f)
+                    lineTo(w * 0.18f, h * 0.54f)
+                    close()
+                }
+                drawPath(arrow, tint, style = stroke)
+            }
+            Glyph.CHECK -> {
+                val check = Path().apply {
+                    moveTo(w * 0.20f, h * 0.52f)
+                    lineTo(w * 0.42f, h * 0.74f)
+                    lineTo(w * 0.82f, h * 0.28f)
+                }
+                drawPath(check, tint, style = stroke)
+            }
+            Glyph.MEDIA -> {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = p(0.14f, 0.20f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.72f, h * 0.60f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.10f, h * 0.10f),
+                    style = stroke,
+                )
+                drawCircle(tint, radius = w * 0.07f, center = p(0.34f, 0.38f))
+                val mtn = Path().apply {
+                    moveTo(w * 0.18f, h * 0.74f)
+                    lineTo(w * 0.44f, h * 0.50f)
+                    lineTo(w * 0.60f, h * 0.64f)
+                    lineTo(w * 0.70f, h * 0.54f)
+                    lineTo(w * 0.84f, h * 0.74f)
+                }
+                drawPath(mtn, tint, style = stroke)
+            }
+            Glyph.PLAY -> {
+                val tri = Path().apply {
+                    moveTo(w * 0.30f, h * 0.20f)
+                    lineTo(w * 0.80f, h * 0.50f)
+                    lineTo(w * 0.30f, h * 0.80f)
+                    close()
+                }
+                drawPath(tri, tint, style = stroke)
             }
         }
     }

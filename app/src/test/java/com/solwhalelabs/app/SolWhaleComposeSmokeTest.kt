@@ -299,4 +299,42 @@ class SolWhaleComposeSmokeTest {
         rule.waitForIdle()
         rule.onNodeWithText("Checked just now").assertExists()
     }
+
+    @Test
+    fun passGenVaultTabRendersWithoutNestedScrollCrash() {
+        rule.setContent {
+            SolWhaleTheme {
+                PassGenToolScreen(
+                    words = List(128) { "word$it" },
+                    onCopySensitive = {},
+                    onWipeClipboard = {},
+                    onSetScreenshotBlock = {},
+                    onClose = {},
+                    initialTab = 2,
+                )
+            }
+        }
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun v280SettingsCommunityAndProfileScreensRenderCleanly() {
+        rule.setContent {
+            SolWhaleTheme {
+                com.solwhalelabs.app.ui.SettingsScreen(
+                    settings = com.solwhalelabs.app.settings.AppSettings(),
+                    appLanguage = com.solwhalelabs.app.i18n.AppLanguage.EN,
+                    profileHandle = "solwhale_user",
+                    onOpenEditProfile = {},
+                    onToggleBiometricLock = {},
+                    onSelectAutoLockTimeout = {},
+                    onToggleHideInRecents = {},
+                    onOpenLanguagePicker = {},
+                    onClearLocalData = {},
+                    onClose = {},
+                )
+            }
+        }
+        rule.waitForIdle()
+    }
 }

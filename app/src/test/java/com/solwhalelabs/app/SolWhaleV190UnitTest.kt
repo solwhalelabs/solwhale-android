@@ -45,10 +45,10 @@ class SolWhaleV190UnitTest {
 
     @Test
     fun versionManifestAliasesAndDirectoryConfiguredForV190() {
-        assertEquals("2.7.0", APP_VERSION_LABEL)
+        assertEquals("2.8.0", APP_VERSION_LABEL)
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 27"))
-        assertTrue(gradle.contains("""versionName = "2.7.0""""))
+        assertTrue(gradle.contains("versionCode = 28"))
+        assertTrue(gradle.contains("""versionName = "2.8.0""""))
         assertTrue(gradle.contains("com.android.billingclient:billing:8.3.0"))
 
         val manifest = File("src/main/AndroidManifest.xml").readText()
@@ -62,7 +62,7 @@ class SolWhaleV190UnitTest {
         assertFalse(manifest.contains("android.permission.RECORD_AUDIO"))
         assertFalse(manifest.contains("ACCESS_BACKGROUND_LOCATION"))
 
-        assertEquals(listOf("solwhale", "calculator", "notes"), DisguisePreset.entries.map { it.id })
+        assertEquals(listOf("solwhale", "solwhale_blue", "calculator", "notes"), DisguisePreset.entries.map { it.id })
 
         val allIds = (protectionRows + utilityRows).map { it.toolId }.toSet()
         listOf("disguise-mode", "burner-aliases", "usb-guard", "intruder-log", "drainer-sim").forEach { id ->

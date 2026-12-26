@@ -54,6 +54,6 @@ class SolWhaleV230UnitTest {
 
     @Test
     fun version_is230() {
-        assertEquals("2.7.0", com.solwhalelabs.app.ui.APP_VERSION_LABEL)
+        assertEquals("2.8.0", com.solwhalelabs.app.ui.APP_VERSION_LABEL)
     }
 }
